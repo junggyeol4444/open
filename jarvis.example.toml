@@ -7,6 +7,9 @@ sleep_vram_mb = 10240   # 수면(학습) 때 그래픽 메모리 한도. PC를 �
 
 [mind]
 working_slots = 5       # 작업 기억 칸 수
+learn_by_itself = true  # 쉴 때 스스로 인터넷을 보고 배우기
+learn_idle_minutes = 20
+learn_pages_per_day = 30
 
 [proactive]
 heartbeat_minutes = 30  # 먼저 말 걸기 검토 주기
@@ -18,7 +21,13 @@ idle_minutes_before_sleep = 30
 ollama_url = "http://127.0.0.1:11434"
 language_model = "qwen3:1.7b"  # 0.6b 는 더 가볍지만 윈도우 확인에서 코드 결과가 틀렸어요
 vision_model = "qwen3-vl:2b"
-searxng_url = ""        # 예: "http://127.0.0.1:8080" (SearXNG 를 띄우고 json 출력을 켜야 함)
+searxng_url = ""        # 비어 있으면 ddgs 로 검색 (막히면 위키백과)
+embed_model = "qwen3-embedding:0.6b"  # 뜻으로 기억 찾기
+stt_engine = "faster-whisper"  # faster-whisper | sherpa-onnx (한국어 전용, 가벼움)
+wake_engine = "korean"  # korean ("자비스") | english ("hey jarvis")
+wake_words = ["자비스"]
+watch_user = true       # 채팅 창을 켜 두면 정결 님 조작을 보고 배우기
+ask_if_active_seconds = 30  # 이 안에 PC를 쓰셨으면 예약 일이 화면을 조작하기 전에 물어봄
 whisper_model = "small"
 tts_engine = "windows"  # windows | melo
 barge_in = true         # 자비스가 말할 때 끼어들면 멈추기
@@ -26,3 +35,10 @@ barge_in_level = 0.06   # 스피커 소리 때문에 잘못 멈추면 값을 올
 hotkey = "<ctrl>+<alt>+j"
 agent_max_steps = 15
 code_max_tries = 3
+
+[selflm]
+enabled = true
+use_gpu = true          # 잘 때 그래픽카드로 학습 (budget.sleep_vram_mb 안에서)
+sleep_minutes = 30      # 한 번 잘 때 학습 시간
+max_params = 150000000  # 이 크기까지만 커짐
+handoff_threshold = 0.9 # 일 종류별로 Qwen3 와 이만큼 같으면 넘겨받음
