@@ -226,3 +226,46 @@ def test_selflm_learns_from_real_teacher_answers(jcfg):
         assert rec["val_after"] < rec["val_before"]
     finally:
         j.close()
+
+
+def test_chat_window_streams_and_reads_dropped_file(jcfg):
+    """실제 Qwen3 로 채팅 창 대답이 조각으로 오는지, 끌어다 놓은 파일을 읽고 답하는지."""
+    import json
+    import threading
+    import urllib.request
+    from urllib.parse import quote
+
+    from jarvis.app import Jarvis
+    from jarvis.ui.server import ChatApp
+
+    jcfg.parts.watch_user = False
+    a = ChatApp(lambda ask, notify: Jarvis(jcfg, ask=ask, notify=notify))
+    threading.Thread(target=a.serve, kwargs={"open_window": False}, daemon=True).start()
+    time.sleep(0.5)
+
+    def req(path, body=None, raw=None, headers=None):
+        h = {"X-Jarvis-Token": a.token, "Content-Type": "application/json", **(headers or {})}
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        r = urllib.request.Request(a.url.rstrip("/") + path, data=data, headers=h, method="POST" if data else "GET")
+        with urllib.request.urlopen(r, timeout=60) as f:
+            return json.loads(f.read().decode())
+
+    try:
+        up = req("/api/upload", raw="회의 장소: 3층 보라 회의실\n시간: 오후 4시".encode("utf-8"),
+                 headers={"X-File-Name": quote("회의.txt"), "Content-Type": "application/octet-stream"})
+        req("/api/send", {"text": "이 파일에서 회의 시간이 몇 시야? 짧게 답해", "files": [up["path"]]})
+        end, seen, after = time.time() + 300, [], 0
+        while time.time() < end:
+            evs = req(f"/api/events?after={after}")
+            seen += evs
+            after = max([after] + [e["id"] for e in evs])
+            if any(e["type"] == "reply" and "자비스예요" not in e["text"] for e in seen):
+                break
+        reply = [e for e in seen if e["type"] == "reply" and "자비스예요" not in e["text"]][-1]["text"]
+        deltas = [e for e in seen if e["type"] == "delta"]
+        print("파일 대답:", reply, "/ 조각 수:", len(deltas))
+        assert "4" in reply or "네 시" in reply, reply
+        assert len(deltas) >= 2  # 글자씩(조각으로) 옴
+    finally:
+        a.server.shutdown()
+        a.j.close()
