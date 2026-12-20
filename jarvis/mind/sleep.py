@@ -63,6 +63,8 @@ class SleepReport:
             return f"\n자체 모델: {s.get('skipped') or s.get('error')}"
         line = (f"\n자체 모델: {s['params']:,}개 파라미터, 시험 손실 {s['val_before']:.3f} -> {s['val_after']:.3f}"
                 f" ({s['steps']}걸음)")
+        if s.get("stopped_early"):
+            line += ", PC 를 다시 쓰셔서 중간에 멈추고 저장함"
         if s.get("grew"):
             line += f", 커짐: {s['grew']}"
         if s.get("handoff"):

@@ -89,7 +89,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: install.ps1 자동 실행 (Ollama, OCR, MeloTTS 제외)
-        run: powershell -ExecutionPolicy Bypass -File .\install.ps1 -Yes -SkipOllama -SkipOcr -SkipMelo -SkipBrowser -SkipTorch
+        run: powershell -ExecutionPolicy Bypass -File .\install.ps1 -Yes -SkipOllama -SkipOcr -SkipMelo -SkipBrowser -SkipTorch -SkipAutostart
       - name: run.bat 으로 실행 확인
         shell: cmd
         run: |

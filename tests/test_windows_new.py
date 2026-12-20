@@ -232,3 +232,44 @@ def test_chat_window_opens_in_edge(wcfg):
     finally:
         a.server.shutdown()
         subprocess.run(["taskkill", "/IM", "msedge.exe", "/F"], capture_output=True)
+
+
+@win
+def test_autostart_file(wcfg, tmp_path, monkeypatch):
+    from jarvis.ui import tray
+
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    print(tray.set_autostart(True))
+    f = tray.startup_file()
+    body = f.read_text(encoding="utf-16")
+    print(body)
+    assert f.exists() and "-m jarvis tray" in body and "pythonw" in body.lower()
+    tray.set_autostart(False)
+    assert not f.exists()
+
+
+@win
+def test_tray_mode_starts_chat_server(tmp_path):
+    """jarvis tray 를 실제로 띄우면 알림 영역 아이콘과 채팅 서버가 켜지는지 (서버 응답으로 확인)."""
+    pytest.importorskip("pystray")
+    import subprocess
+    import time as _t
+    import urllib.request
+
+    home = str(tmp_path / "home").replace("\\", "/")
+    cfgf = tmp_path / "j.toml"
+    cfgf.write_text(f'home = "{home}"\n[parts]\nui_port = 8799\nwatch_user = false\n', encoding="utf-8")
+    p = subprocess.Popen([sys.executable, "-m", "jarvis", "tray", "--config", str(cfgf)])
+    try:
+        html = ""
+        for _ in range(40):
+            _t.sleep(0.5)
+            try:
+                html = urllib.request.urlopen("http://127.0.0.1:8799/", timeout=2).read().decode("utf-8")
+                break
+            except Exception:
+                continue
+        assert "자비스" in html
+        assert p.poll() is None  # 아이콘이 떠 있는 동안 계속 돌아감
+    finally:
+        p.kill()

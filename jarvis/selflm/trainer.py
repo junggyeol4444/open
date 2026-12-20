@@ -95,7 +95,8 @@ class SelfTrainer:
         return tot / max(n, 1)
 
     # --- 학습 ---------------------------------------------------------------
-    def train_session(self, max_minutes: float | None = None) -> dict:
+    def train_session(self, max_minutes: float | None = None, should_stop=None) -> dict:
+        """should_stop(): True 면 (정결 님이 PC 를 다시 쓰시면) 그때까지 배운 걸 저장하고 바로 멈춘다."""
         items = list(examples(self.data_dir))
         if len(items) < self.scfg.min_examples:
             return {"skipped": f"재료가 아직 적어요 ({len(items)}/{self.scfg.min_examples}개)"}
@@ -108,6 +109,7 @@ class SelfTrainer:
         opt = torch.optim.AdamW(self.model.parameters(), lr=self.scfg.lr, weight_decay=0.01)
         end = time.monotonic() + 60 * (max_minutes if max_minutes is not None else self.scfg.sleep_minutes)
         steps, tokens = 0, 0
+        stopped = False
         use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
         while time.monotonic() < end:
             for inp, tgt, msk in batches(train, self.scfg.batch_size, self.model.cfg["max_len"], dev):
@@ -120,17 +122,21 @@ class SelfTrainer:
                 opt.step()
                 steps += 1
                 tokens += int(msk.sum())
+                if should_stop is not None and steps % 10 == 0 and should_stop():
+                    stopped = True
+                    break
                 if time.monotonic() >= end or (self.scfg.max_steps and steps >= self.scfg.max_steps):
                     break
-            if self.scfg.max_steps and steps >= self.scfg.max_steps:
+            if stopped or (self.scfg.max_steps and steps >= self.scfg.max_steps):
                 break
-        after = self.evaluate(test, dev)
+        after = self.evaluate(test, dev, max_items=64 if stopped else 400)
         rec = {"t": time.time(), "params": self.model.n_params(), "steps": steps, "tokens": tokens,
-               "val_before": before, "val_after": after, "examples": len(items)}
-        self.stats["history"].append(rec)
+               "val_before": before, "val_after": after, "examples": len(items), "stopped_early": stopped}
+        if not stopped:
+            self.stats["history"].append(rec)  # 커지기 판단은 끝까지 학습한 수면만 본다
         self.stats["tokens_since_grow"] += tokens
         self.stats["tokens_total"] += tokens
-        rec["grew"] = self.maybe_grow(test, dev)
+        rec["grew"] = "" if stopped else self.maybe_grow(test, dev)  # 중간에 멈춘 수면은 커지기 판단에서 뺌
         self.model.to("cpu")
         if dev.type == "cuda":
             torch.cuda.empty_cache()

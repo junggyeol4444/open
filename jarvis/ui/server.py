@@ -230,7 +230,12 @@ class ChatApp:
                 pass
         webbrowser.open(url)
 
-    def serve(self, open_window: bool = True) -> None:
+    def start_background(self, open_window: bool = False) -> None:
+        """서버를 뒤에서 돌린다 (알림 영역 아이콘과 같이 쓸 때)."""
+        self._prepare(open_window)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def _prepare(self, open_window: bool) -> None:
         threading.Thread(target=self._heartbeat, daemon=True).start()
         if self.j.cfg.parts.watch_user:
             if self.j.start_watching():
@@ -238,6 +243,9 @@ class ChatApp:
         self.events.push("reply", "자비스예요. 무엇을 도와드릴까요? /도움 으로 명령어를 볼 수 있어요.")
         if open_window:
             self.open_window()
+
+    def serve(self, open_window: bool = True) -> None:
+        self._prepare(open_window)
         print(f"채팅 창: {self.url}  (끄려면 이 창에서 Ctrl+C)")
         try:
             self.server.serve_forever()
@@ -247,7 +255,13 @@ class ChatApp:
             self.close()
 
     def close(self) -> None:
+        if self._stop.is_set():
+            return
         self._stop.set()
         self.voice_on = False
+        try:
+            self.server.shutdown()
+        except Exception:
+            pass
         self.server.server_close()
         self.j.close()

@@ -177,8 +177,13 @@ class Jarvis:
             if p.kind in (Kind.LANGUAGE, Kind.SEE, Kind.EMBED, Kind.SELFLM):
                 p.stop()
         tr = SelfTrainer(self.cfg.data_dir, sc, vram_mb=self.cfg.budget.sleep_vram_mb)
-        rec = tr.train_session(max_minutes)
-        if "skipped" in rec or self.router is None:
+        from jarvis.core.activity import ACTIVITY
+
+        def user_back() -> bool:  # 정결 님이 PC 를 다시 쓰시면 학습을 멈춰서 그래픽카드를 돌려드림
+            return ACTIVITY.user_active(sc.stop_if_active_seconds)
+
+        rec = tr.train_session(max_minutes, should_stop=user_back if sc.stop_when_user_back else None)
+        if "skipped" in rec or self.router is None or rec.get("stopped_early"):
             return rec
         _, test = split(list(examples(self.cfg.data_dir)))
         scores = self.router.handoff.evaluate(tr.model, test)

@@ -26,7 +26,32 @@ class Activity:
         return True
 
     def user_active(self, within_s: float) -> bool:
-        return self.last_user_input > 0 and time.monotonic() - self.last_user_input <= within_s
+        if self.last_user_input > 0 and time.monotonic() - self.last_user_input <= within_s:
+            return True
+        idle = system_idle_seconds()
+        return idle is not None and idle <= within_s and time.monotonic() > self.acting_until + within_s
+
+
+def system_idle_seconds() -> float | None:
+    """윈도우 전체에서 마지막 마우스·키보드 입력 뒤 지난 초 (GetLastInputInfo). 윈도우가 아니면 None.
+
+    자비스가 켜 둔 감시(pynput)가 없어도 쓸 수 있어서, 잘 때 학습하다가 PC 를 다시 쓰시는지 볼 때 쓴다.
+    """
+    import sys
+
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+    info = LASTINPUTINFO()
+    info.cbSize = ctypes.sizeof(info)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        return None
+    now = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
+    return ((now - info.dwTime) & 0xFFFFFFFF) / 1000.0
 
 
 ACTIVITY = Activity()

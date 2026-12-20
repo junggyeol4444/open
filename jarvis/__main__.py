@@ -6,6 +6,8 @@
   jarvis sleep      지금 기억 정리(수면) 한 번 실행
   jarvis models     한국어 호출어·음성 인식 모델 받기 (약 133MB)
   jarvis app        채팅 창 열기 (글로 대화 + 음성 켜기 단추 + 보고 배우기)
+  jarvis tray       알림 영역(시계 옆) 아이콘으로 뒤에서 켜 두기 (윈도우 시작 때 켜기도 여기서)
+  jarvis autostart on|off   윈도우 시작할 때 알림 영역에 같이 켜기
 """
 
 from __future__ import annotations
@@ -153,9 +155,10 @@ def _windows_setup() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="jarvis")
-    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models", "app"])
+    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models", "app", "tray", "autostart"])
     ap.add_argument("--voice", action="store_true")
     ap.add_argument("--no-window", action="store_true", help="app: 창을 띄우지 않고 서버만")
+    ap.add_argument("value", nargs="?", default="", help="autostart: on 또는 off")
     ap.add_argument("--config")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
@@ -163,6 +166,18 @@ def main(argv: list[str] | None = None) -> int:
     if sys.platform == "win32":
         _windows_setup()
 
+    if args.command == "autostart":
+        from jarvis.ui.tray import set_autostart
+
+        print(set_autostart(args.value != "off"))
+        return 0
+    if args.command == "tray":
+        from jarvis.ui.server import ChatApp
+        from jarvis.ui.tray import run_tray
+
+        cfg = load_config(args.config)
+        run_tray(ChatApp(lambda ask, notify: Jarvis(cfg, ask=ask, notify=notify), port=cfg.parts.ui_port))
+        return 0
     if args.command == "app":
         from jarvis.ui.server import ChatApp
 

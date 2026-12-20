@@ -91,6 +91,8 @@ class SelfLMConfig:
     handoff_min: int = 50              # 시험 예제가 이만큼 이상일 때만
     handoff_confirm: int = 2           # 이만큼 연달아 넘으면 넘겨받음
     spot_check_every: int = 10         # 넘겨받은 뒤 몇 번에 한 번 Qwen3 와 비교
+    stop_when_user_back: bool = True   # 학습 중 PC 를 다시 쓰시면 바로 멈춤 (게임 방해 안 하게)
+    stop_if_active_seconds: float = 5.0
 
 
 @dataclass

@@ -8,8 +8,9 @@
 #   -SkipMelo   : MeloTTS 건너뛰기
 #   -SkipBrowser: 브라우저 조작(크로미엄) 건너뛰기
 #   -SkipTorch  : 자체 언어 모델 학습용 PyTorch 건너뛰기
+#   -SkipAutostart : 윈도우 시작할 때 켜기 건너뛰기
 
-param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo, [switch]$SkipBrowser, [switch]$SkipTorch)
+param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo, [switch]$SkipBrowser, [switch]$SkipTorch, [switch]$SkipAutostart)
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -105,6 +106,11 @@ if (-not (Test-Path $cfg)) {
 }
 
 Write-Host "== 7. 점검 =="
+Write-Host "== 윈도우 시작할 때 켜기 =="
+if ((-not $SkipAutostart) -and (Ask "윈도우를 켤 때 자비스를 알림 영역(시계 옆)에 같이 켤까요? (켜져 있어야 잘 때 정리·학습을 해요)")) {
+    & $venvPy -m jarvis autostart on
+}
+
 & $venvPy -m jarvis doctor
 if ($LASTEXITCODE -ne 0) { Write-Host "점검에 실패했어요."; exit 1 }
 Write-Host ""

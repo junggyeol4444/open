@@ -99,3 +99,24 @@ def test_growth_triggers_after_plateau(cfg, tmp_path):
     desc = tr.maybe_grow(test, torch.device("cpu"))
     assert "층 쌓기" in desc and tr.model.n_params() > n0
     assert (cfg.data_dir / "selflm" / "before_grow_1.pt").exists()  # 커지기 직전 모델 보관
+
+
+def test_training_stops_when_user_comes_back(cfg):
+    from jarvis.selflm.trainer import SelfTrainer
+
+    sc = cfg.selflm
+    sc.min_examples, sc.sleep_minutes, sc.use_gpu = 20, 5, False
+    for i in range(60):
+        append(cfg.data_dir, "teacher", {"mode": "understand", "text": f"말 {i}", "content": "", "context": "",
+                                         "out": {"intent": "chat"}})
+    calls = {"n": 0}
+
+    def user_back():
+        calls["n"] += 1
+        return calls["n"] >= 3  # 30걸음쯤에서 정결 님이 돌아옴
+
+    tr = SelfTrainer(cfg.data_dir, sc)
+    rec = tr.train_session(should_stop=user_back)
+    assert rec["stopped_early"] and rec["steps"] == 30
+    assert (cfg.data_dir / "selflm" / "current.pt").exists()  # 배운 만큼은 저장
+    assert tr.stats["history"] == []  # 중간에 멈춘 수면은 커지기 판단에 안 씀
