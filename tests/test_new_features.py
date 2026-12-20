@@ -418,7 +418,10 @@ def test_screen_question_uses_screen(cfg):
     j.close()
 
 
-def test_sleeps_whenever_idle_not_twice_in_a_row(cfg):
+def test_sleeps_whenever_idle_not_twice_in_a_row(cfg, monkeypatch):
+    import jarvis.core.activity as act
+
+    monkeypatch.setattr(act, "system_idle_seconds", lambda: None)  # 윈도우 실제 입력 시각 대신 자비스 기준으로 시험
     cfg.mind.learn_by_itself = False
     j = Jarvis(cfg, register_parts=False)
     p = j.proactive
@@ -431,4 +434,15 @@ def test_sleeps_whenever_idle_not_twice_in_a_row(cfg):
     j.thinker.last_input_time = now + 700  # 다시 씀
     p.tick(now + 800)
     assert any(m.kind == "sleep" for m in p.tick(now + 700 + 61 * 60))  # 쓰고 나서 또 1시간 쉬면 다시 잠
+    j.close()
+
+
+def test_real_pc_use_blocks_sleep(cfg, monkeypatch):
+    import jarvis.core.activity as act
+
+    monkeypatch.setattr(act, "system_idle_seconds", lambda: 5.0)  # 자비스에겐 말 안 했어도 PC 는 방금 씀(게임 등)
+    cfg.mind.learn_by_itself = False
+    j = Jarvis(cfg, register_parts=False)
+    j.thinker.last_input_time = time.time() - 5 * 3600
+    assert not any(m.kind == "sleep" for m in j.proactive.tick())
     j.close()
