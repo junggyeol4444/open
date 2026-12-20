@@ -3,7 +3,7 @@
 OpenClaw의 예약 실행(한 번/주기)과 하트비트 방식을 작게 따라 했다.
 하트비트마다 살펴보는 것:
 - 시간이 된 알림
-- 호기심 목록: 계속 많이 틀리는 분야 -> "알려 주시거나 검색해 볼까요?" (같은 분야는 하루 한 번만)
+- 스스로 배우기: 한동안 안 쓰면 자주 틀리는 분야·답 못 한 질문을 인터넷에서 찾아 읽고 배운 걸 알려 준다
 - 수면 시간: 정해진 시각이고 사용자가 한동안 안 쓰면 기억 정리 시작
 점수가 기준(speak_threshold) 이상일 때만 먼저 말한다. 너무 자주 말 걸지 않으려는 것.
 """
@@ -19,7 +19,7 @@ from datetime import datetime
 class Message:
     text: str
     score: float
-    kind: str  # reminder | schedule | curiosity | sleep
+    kind: str  # reminder | schedule | learned | sleep
 
 
 class Proactive:
@@ -46,17 +46,18 @@ class Proactive:
                 result = self.j.handle(text)  # 일을 하면서도 안전 장치는 그대로 거친다
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
 
-        for topic, err in self.j.reward.curiosity():
-            last = self._asked_topic.get(topic, 0.0)
-            if now - last < 86400:
-                continue
-            self._asked_topic[topic] = now
-            out.append(Message(f"'{topic}' 쪽은 제가 자주 틀려요. 알려 주시거나 제가 검색해 봐도 될까요?", min(1.0, err), "curiosity"))
-            break  # 한 번에 하나만
+        idle_min = (now - self.j.thinker.last_input_time) / 60
+        mc = self.j.cfg.mind
+        if mc.learn_by_itself and idle_min >= mc.learn_idle_minutes:
+            # 쉬는 동안 스스로 인터넷을 보고 배운다 (한 번에 주제 하나)
+            topic = self.j.learner.next_topic()
+            if topic:
+                rep = self.j.learner.learn(topic)
+                if rep.facts:
+                    out.append(Message("쉬는 동안 배웠어요. " + rep.summary(), 0.65, "learned"))
 
         today = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
         hour = datetime.fromtimestamp(now).hour
-        idle_min = (now - self.j.thinker.last_input_time) / 60
         if hour == cfg.sleep_hour and idle_min >= cfg.idle_minutes_before_sleep and self._last_sleep_day != today:
             self._last_sleep_day = today
             report = self.j.sleep_now()

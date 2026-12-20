@@ -56,6 +56,11 @@ class Jarvis:
             agent_max_steps=self.cfg.parts.agent_max_steps, code_max_tries=self.cfg.parts.code_max_tries,
         )
         self.thinker.backups_dir = d / "backups"
+        self.thinker.data_dir = d
+        from jarvis.mind.learn import WebLearner
+
+        self.learner = WebLearner(self)
+        self.thinker.learner = self.learner
         self.proactive = Proactive(self)
         self.memory.embedder = self._embed
         self.load_memory_file()
@@ -87,6 +92,15 @@ class Jarvis:
             )
             self.knowledge = new_k
             self.thinker.knowledge = new_k
+            try:
+                from jarvis.core.part import Kind
+                from jarvis.mind.reflect import reflect
+
+                lang = self.thinker._part(Kind.LANGUAGE)
+                got = reflect(self.memory, lang, self.cfg.data_dir / "reflect_state.json")
+                rep.lessons, rep.habits = got["lessons"], got["habits"]
+            except Exception as e:
+                log.info("돌아보기 실패: %s", e)
             try:
                 rep.embedded = self.memory.embed_pending()
             except Exception as e:

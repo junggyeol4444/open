@@ -181,3 +181,22 @@ def test_vision_locates_on_screen(jcfg):
         assert r.left - 30 <= pt[0] <= r.right + 30 and r.top - 30 <= pt[1] <= r.bottom + 30
     finally:
         app.kill()
+
+
+def test_learns_from_real_web(jcfg):
+    """실제 인터넷에서 검색하고 읽고, Qwen3 로 사실을 뽑아 기억하고, 본문·선생 답을 배움 재료로 남긴다."""
+    pytest.importorskip("ddgs")
+    from jarvis.app import Jarvis
+    from jarvis.mind.corpus import read
+
+    j = Jarvis(jcfg)
+    try:
+        rep = j.learner.learn("아이언맨", pages=2)
+        print("웹 학습:", rep.summary(), rep.pages)
+        assert rep.pages, "읽은 페이지가 없음"
+        assert rep.facts, "뽑은 사실이 없음"
+        assert list(read(jcfg.data_dir, "web"))
+        assert any(r.get("mode") == "json" for r in read(jcfg.data_dir, "teacher"))
+        print("기억:", j.memory.facts("아이언맨", k=3))
+    finally:
+        j.close()

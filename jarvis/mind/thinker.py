@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
-    "remember", "forget", "remind", "act", "browse", "schedule", "code_project",
+    "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
 ]
 
 
@@ -70,6 +70,8 @@ class Thinker:
         self.agent = ComputerAgent(registry, gate, memory, agent_max_steps)
         self.browser_agent = BrowserAgent(registry, gate, memory, agent_max_steps)
         self.backups_dir = None  # app 이 정해 줌
+        self.data_dir = None     # app 이 정해 줌 (배움 재료 창고)
+        self.learner = None      # app 이 정해 줌 (인터넷 스스로 학습)
         self.last_backup: str = ""
 
     # --- 이해 ------------------------------------------------------------
@@ -128,6 +130,12 @@ class Thinker:
             meta={"text": text, "result": out.text[:500], "goal": goal, **{k: v for k, v in out.data.items() if k == "code"}},
         )
         self.memory.add("assistant", out.text)
+        if self.data_dir is not None:
+            from jarvis.mind.corpus import append
+
+            append(self.data_dir, "chat", {"user": text, "reply": out.text, "action": action, "ok": out.ok})
+        if not out.ok and action == "chat" and self.learner is not None:
+            self.learner.want(u.get("topic") or goal)  # 답하지 못한 건 나중에 찾아서 배운다
         return out.text
 
     def choose(self, u: dict, context: str) -> tuple[str, float]:
@@ -170,8 +178,15 @@ class Thinker:
         a = u.get("args", {}) or {}
         try:
             if action.startswith("run_skill:"):
-                r = self.skills.run(action.split(":", 1)[1], **a.get("skill_args", {}))
-                return Outcome(r.ok, str(r.output) if r.ok else f"기술 실행 실패: {r.error}")
+                name = action.split(":", 1)[1]
+                kw = a.get("skill_args", {})
+                r = self.skills.run(name, **kw)
+                if r.ok:
+                    return Outcome(True, str(r.output))
+                fixed = self._repair_skill(name, r.error, kw)
+                if fixed is not None:
+                    return fixed
+                return Outcome(False, f"기술 실행 실패: {r.error}")
             fn = getattr(self, f"_do_{action}", None)
             if fn is None:
                 return Outcome(False, f"아직 '{action}'은(는) 할 줄 몰라요.")
@@ -383,7 +398,46 @@ class Thinker:
         return Outcome(False, "실행 중 오류:\n" + r.stderr.strip())
 
     # --- 피드백 ------------------------------------------------------------
+    def _repair_skill(self, name: str, error: str, kwargs: dict) -> Outcome | None:
+        """기술이 실패하면 오류를 보고 고쳐서 새 버전으로 저장한다 (Hermes Agent 의 '쓰면서 고치기').
+
+        고친 코드는 격리 폴더에서 다시 돌려 보고 성공할 때만 저장한다. 예전 버전은 versions 폴더에 남는다.
+        """
+        lang = self._part(Kind.LANGUAGE)
+        meta = self.skills.meta(name)
+        if lang is None or meta is None:
+            return None
+        if not self.gate.allow("save_skill", f"기술 '{name}'이(가) 실패해서 고쳐 볼게요."):
+            return None
+        old = (self.skills._dir(name) / "skill.py").read_text(encoding="utf-8")
+        for _ in range(self.code_max_tries):
+            code = str(lang.call(mode="code", text=(
+                f"아래 기술 코드가 실패했다. 같은 일을 하도록 고쳐라. run(**kwargs) 함수를 꼭 남겨라. 목적: {meta.description}"),
+                context=f"코드:\n{old}\n오류:\n{error[-1500:]}"))
+            if "def run(" not in code:
+                continue
+            backup = (self.skills._dir(name) / "skill.py").read_text(encoding="utf-8")
+            self.skills.save(name, meta.description, code, triggers=meta.triggers)
+            r = self.skills.run(name, **kwargs)
+            if r.ok:
+                return Outcome(True, f"기술 '{name}'이(가) 실패해서 고쳤어요 (새 버전 저장).\n{r.output}")
+            # 고친 것도 실패하면 이전 코드로 되돌리고(버전 기록은 남음) 다시 시도
+            self.skills.save(name, meta.description, backup, triggers=meta.triggers)
+            old, error = code, r.error
+        return None
+
+    def _do_learn(self, a, u, text) -> Outcome:
+        if self.learner is None:
+            return Outcome(False, "배우기 기능이 준비되지 않았어요.")
+        topic = (a.get("topic") or u.get("topic") or u.get("goal") or text).strip()
+        rep = self.learner.learn(topic)
+        return Outcome(bool(rep.pages), rep.summary())
+
     def _feedback(self, fb: float) -> str:
+        if self.data_dir is not None:
+            from jarvis.mind.corpus import append
+
+            append(self.data_dir, "chat", {"feedback": fb})
         if self.last_action_episode is None:
             return "알겠어요."
         ep = self.memory.get(self.last_action_episode)

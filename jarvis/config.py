@@ -28,6 +28,9 @@ class MindConfig:
     curiosity_threshold: float = 0.5  # 이 이상 자주 틀리는 분야는 호기심 목록에
     knowledge_dim: int = 2048         # 느린 지식 입력 크기 (해시 특징 수)
     knowledge_hidden: int = 64        # 느린 지식 숨은 층 크기
+    learn_by_itself: bool = True      # 쉬는 동안 스스로 인터넷을 보고 배우기
+    learn_idle_minutes: float = 20.0  # 이만큼 안 쓰면 배우기 시작
+    learn_pages_per_day: int = 30     # 하루에 읽을 웹 페이지 최대 수
 
 
 @dataclass

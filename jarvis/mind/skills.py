@@ -82,6 +82,10 @@ class SkillLibrary:
         if old:
             meta.success, meta.fail, meta.created = old.success, old.fail, old.created
             meta.version = old.version + 1
+            prev = d / "skill.py"
+            if prev.exists():  # 예전 버전은 지우지 않고 남긴다
+                (d / "versions").mkdir(exist_ok=True)
+                (d / "versions" / f"v{old.version}.py").write_text(prev.read_text(encoding="utf-8"), encoding="utf-8")
         (d / "skill.py").write_text(code, encoding="utf-8")
         (d / "meta.json").write_text(json.dumps(asdict(meta), ensure_ascii=False, indent=2), encoding="utf-8")
         return meta

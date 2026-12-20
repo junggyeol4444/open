@@ -23,7 +23,7 @@ class Level(IntEnum):
     ASK = 2
 
 
-_LEVEL0 = {"chat", "answer", "search_web", "read_web", "read_screen", "remember", "recall", "ask_user", "remind", "schedule"}
+_LEVEL0 = {"chat", "answer", "search_web", "read_web", "read_screen", "remember", "recall", "ask_user", "remind", "schedule", "learn"}
 _LEVEL1 = {
     "run_code", "write_code", "run_skill", "save_skill", "forget",
     "act", "computer_task", "click", "type_text", "press_key", "hotkey", "scroll", "open_app", "open_url",

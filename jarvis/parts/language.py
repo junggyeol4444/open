@@ -103,6 +103,17 @@ class OllamaLanguage(Part):
         return out.get("message", {}).get("content", "")
 
     def _call(self, mode: str, text: str = "", content: str = "", context: str = "") -> object:
+        out = self._run(mode, text, content, context)
+        try:  # 선생 답으로 배움 재료 창고에 남긴다 (자비스 자체 모델 학습용)
+            from jarvis.mind.corpus import append
+
+            append(self.config.data_dir, "teacher", {"mode": mode, "text": text, "content": content[:4000],
+                                                     "context": context[:4000], "out": out, "model": self.model})
+        except Exception:
+            pass
+        return out
+
+    def _run(self, mode: str, text: str, content: str, context: str) -> object:
         if mode == "understand":
             raw = self._chat(_UNDERSTAND, text, as_json=True)
             try:

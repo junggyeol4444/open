@@ -40,6 +40,10 @@ def rule_understand(text: str) -> dict:
     if sch:
         out.update(intent="schedule", args=sch)
         return out
+    m = re.search(r"^(.+?)\s*(?:에\s*대해(?:서)?|을|를|좀)?\s*(?:공부해|배워|학습해|알아봐\s*둬|찾아서 익혀)", t)
+    if m:
+        out.update(intent="learn", args={"topic": m.group(1).strip(" .,")}, topic=m.group(1).strip(" .,"))
+        return out
     m = _FOLDER.search(t)
     if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t):
         out.update(intent="code_project", args={"folder": m.group(1).strip().strip('"'), "goal": t})
