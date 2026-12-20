@@ -1,0 +1,102 @@
+"""설정. jarvis.toml 이 있으면 덮어쓴다.
+
+기본값은 정결 님이 정한 자원 한도(2026-12-20)를 따른다.
+- 평소 램: 10GB
+- 게임과 같이 쓸 때 그래픽 메모리: 절반(약 6GB)
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields, is_dataclass
+from pathlib import Path
+
+
+@dataclass
+class Budget:
+    ram_mb: int = 10_240          # 자비스 전체가 평소에 쓸 램 한도
+    vram_mb: int = 6_144          # 평소(게임 중 포함) 그래픽 메모리 한도
+    sleep_vram_mb: int = 10_240   # 수면(학습) 때 그래픽 메모리 한도. PC를 안 쓸 때만.
+    check_seconds: float = 5.0    # 사용량 확인 주기
+
+
+@dataclass
+class MindConfig:
+    working_slots: int = 5            # 작업 기억 칸 수 (사람 기준 3~5덩어리)
+    replay_per_sleep: int = 512       # 수면 한 번에 다시 볼 기억 수
+    old_mix_ratio: float = 0.5        # 수면 때 예전 기억을 섞는 비율 (덮어쓰기 방지)
+    curiosity_threshold: float = 0.5  # 이 이상 자주 틀리는 분야는 호기심 목록에
+    knowledge_dim: int = 2048         # 느린 지식 입력 크기 (해시 특징 수)
+    knowledge_hidden: int = 64        # 느린 지식 숨은 층 크기
+
+
+@dataclass
+class ProactiveConfig:
+    heartbeat_minutes: float = 30.0   # 먼저 말 걸기 검토 주기
+    speak_threshold: float = 0.6      # 이 점수 이상일 때만 먼저 말함
+    sleep_hour: int = 4               # 수면(정리) 시작 시각 (0~23). 정결 님 확정 전 임시값
+    idle_minutes_before_sleep: float = 30.0
+
+
+@dataclass
+class PartsConfig:
+    ollama_url: str = "http://127.0.0.1:11434"
+    language_model: str = "qwen3:0.6b"     # 언어 부품 (학습시키지 않음)
+    vision_model: str = "qwen3-vl:2b"      # 화면 이해 예비 부품
+    searxng_url: str = ""                  # 비어 있으면 웹 검색 부품을 끔
+    stt_engine: str = "faster-whisper"     # faster-whisper | sherpa-onnx
+    whisper_model: str = "small"
+    tts_engine: str = "windows"            # windows | melo  (먼저 쓸 음성 출력. MeloTTS는 윈도우 공식 지원이 아님)
+    barge_in: bool = True                  # 말하는 중 사용자가 말하면 끊기
+    barge_in_level: float = 0.06           # 끊는 소리 크기 기준 (스피커 소리에 잘못 끊기면 올리기)
+    hotkey: str = "<ctrl>+<alt>+j"         # 호출어 대신 부르는 단축키
+    agent_max_steps: int = 15              # 화면 조작 한 번에 최대 몇 걸음
+    code_max_tries: int = 3                # 코드 쓰고 고치기 최대 횟수
+    screen_fps_while_talking: float = 1.0  # 대화 중 화면 확인 속도 (바뀐 화면만)
+    screen_fps_idle: float = 0.2
+
+
+@dataclass
+class Config:
+    home: Path = field(default_factory=lambda: Path.home() / ".jarvis")
+    budget: Budget = field(default_factory=Budget)
+    mind: MindConfig = field(default_factory=MindConfig)
+    proactive: ProactiveConfig = field(default_factory=ProactiveConfig)
+    parts: PartsConfig = field(default_factory=PartsConfig)
+
+    @property
+    def data_dir(self) -> Path:
+        self.home.mkdir(parents=True, exist_ok=True)
+        return self.home
+
+    @property
+    def sandbox_dir(self) -> Path:
+        """1단계 권한(알리고 진행)으로 코드를 쓰고 실행하는 격리 폴더."""
+        p = self.data_dir / "sandbox"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+
+def _merge(obj, data: dict) -> None:
+    for f in fields(obj):
+        if f.name not in data:
+            continue
+        cur = getattr(obj, f.name)
+        val = data[f.name]
+        if is_dataclass(cur) and isinstance(val, dict):
+            _merge(cur, val)
+        elif isinstance(cur, Path):
+            setattr(obj, f.name, Path(val).expanduser())
+        else:
+            setattr(obj, f.name, type(cur)(val) if cur is not None else val)
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    cfg = Config()
+    candidates = [Path(path)] if path else [Path("jarvis.toml"), cfg.home / "jarvis.toml"]
+    for p in candidates:
+        if p.is_file():
+            with p.open("rb") as fh:
+                _merge(cfg, tomllib.load(fh))
+            break
+    return cfg

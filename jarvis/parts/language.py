@@ -1,0 +1,114 @@
+"""언어 부품 (빌려 쓰는 부분).
+
+정결 님 결정: 말을 알아듣고 문장으로 만드는 일만 작은 오픈 모델이 맡는다.
+판단과 학습은 처음부터 만든 두뇌가 한다. 그래서 이 부품은 학습시키지 않는다.
+
+Ollama(MIT)의 /api/chat 을 부른다. 기본 모델은 Qwen3 0.6B(Apache-2.0, 한국어 지원).
+끌 때는 keep_alive=0 으로 모델을 메모리에서 내린다 (Ollama 공식 FAQ 방식).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from jarvis.core.part import Kind, Needs, Part
+from jarvis.parts._http import post_json, reachable
+
+INTENTS = [
+    "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
+    "remember", "forget", "remind", "feedback", "act",
+]
+
+_UNDERSTAND = (
+    "너는 번역기다. 사용자의 말을 아래 JSON 하나로만 바꿔라. 판단하거나 대답하지 마라.\n"
+    '{"intent": 다음 중 하나 ' + json.dumps(INTENTS) + ', "goal": 사용자가 원하는 것 한 줄, '
+    '"topic": 분야 한두 단어, "args": {필요한 값}, "feedback": -1~1 사이 숫자(칭찬 1, 지적 -1, 없으면 0)}'
+)
+
+_DECIDE = (
+    "너는 자비스의 손을 움직이는 번역기다. 목표와 지금 화면 요소 목록을 보고 다음 한 걸음만 JSON 하나로 답해라.\n"
+    '{"do": "click"|"type"|"key"|"hotkey"|"scroll"|"open_app"|"open_url"|"wait"|"done"|"fail", '
+    '"number": 누를 요소 번호, "text": 입력할 글, "key": 누를 키(enter 등) 또는 단축키(ctrl+c 등), '
+    '"amount": 스크롤 칸 수(아래는 음수), "app": 열 프로그램 이름, "url": 열 주소, "why": 이유 한 줄}\n'
+    "목표를 이미 이뤘으면 done, 할 수 없으면 fail. 목록에 없는 번호는 쓰지 마라."
+)
+
+_CODE_PROMPT = (
+    "너는 파이썬 코드를 쓰는 손이다. 요청을 이루는 파이썬 3 코드 하나만 ```python 블록으로 답해라. "
+    "표준 라이브러리만 쓰고, 결과는 print 로 출력해라. 파일을 지우거나 네트워크로 보내는 코드는 쓰지 마라."
+)
+
+_PHRASE = (
+    "너는 자비스의 입이다. 아래 '전할 내용'을 한국어로 짧고 자연스럽게 말해라. "
+    "내용을 바꾸거나 새 사실을 더하지 마라. 모르면 모른다고 말해라."
+)
+
+
+class OllamaLanguage(Part):
+    kind = Kind.LANGUAGE
+    name = "ollama-language"
+    # 0.6B 모델의 실제 사용량은 정결 님 PC에서 재야 함. 아래는 보수적으로 잡은 예상치.
+    needs = Needs(ram_mb=1024, vram_mb=1024)
+    source = "https://github.com/ollama/ollama + Qwen3"
+    license = "MIT (Ollama), Apache-2.0 (Qwen3)"
+
+    def __init__(self, config) -> None:
+        super().__init__(config)
+        self.url = config.parts.ollama_url.rstrip("/")
+        self.model = config.parts.language_model
+
+    def available(self) -> bool:
+        return reachable(self.url + "/api/tags")
+
+    def _stop(self) -> None:
+        try:
+            post_json(self.url + "/api/generate", {"model": self.model, "keep_alive": 0}, timeout=10)
+        except Exception:
+            pass
+
+    def _chat(self, system: str, user: str, as_json: bool = False) -> str:
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0.2},
+        }
+        if as_json:
+            body["format"] = "json"
+        out = post_json(self.url + "/api/chat", body)
+        return out.get("message", {}).get("content", "")
+
+    def _call(self, mode: str, text: str = "", content: str = "", context: str = "") -> object:
+        if mode == "understand":
+            raw = self._chat(_UNDERSTAND, text, as_json=True)
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError:
+                m = re.search(r"\{.*\}", raw, re.S)
+                data = json.loads(m.group(0)) if m else {}
+            if data.get("intent") not in INTENTS:
+                data["intent"] = "chat"
+            return data
+        if mode == "decide":
+            raw = self._chat(_DECIDE, f"목표: {text}\n\n{context}", as_json=True)
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                m = re.search(r"\{.*\}", raw, re.S)
+                return json.loads(m.group(0)) if m else {"do": "fail", "why": "답을 이해 못 함"}
+        if mode == "code":
+            prompt = text if not context else f"{text}\n\n이전 코드와 오류:\n{context}"
+            raw = self._chat(_CODE_PROMPT, prompt)
+            m = re.search(r"```(?:python|py)?\s*\n(.*?)```", raw, re.S)
+            return m.group(1) if m else raw
+        if mode == "phrase":
+            return self._chat(_PHRASE, f"전할 내용:\n{content}")
+        if mode == "chat":
+            sys_prompt = (
+                "너는 자비스다. 아래 기억만 참고해서 한국어로 짧게 답해라. "
+                "기억에 없는 사실은 지어내지 말고 모른다고 해라.\n" + context
+            )
+            return self._chat(sys_prompt, text)
+        raise ValueError(mode)

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-open"
+version = "0.1.0"
+description = "사람처럼 배우는 작은 개인 AI 비서. 여러 오픈소스 기능을 같은 규격의 부품으로 합친다."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+# 귀: faster-whisper(MIT), 호출어 openWakeWord(코드 Apache-2.0, 기본 모델 CC BY-NC-SA 4.0), 마이크 sounddevice(MIT)
+# 입: 윈도우 기본 음성(SAPI5)을 pyttsx3(MPL-2.0)로. MeloTTS(MIT)는 선택, 공식 안내대로 따로 설치
+voice = ["faster-whisper>=1.0", "openwakeword>=0.6", "sounddevice>=0.4", "pyttsx3>=2.90; sys_platform == 'win32'"]
+# 눈·손: mss(MIT), pywinauto(BSD-3, 윈도우 전용), pynput(LGPL-3.0), Pillow
+screen = ["mss>=9.0", "pillow>=10.0", "pynput>=1.7", "pywinauto>=0.6.8; sys_platform == 'win32'"]
+# 화면 글자 읽기: PaddleOCR(Apache-2.0)
+ocr = ["paddlepaddle>=3.0", "paddleocr>=3.0"]
+# 그래픽 메모리 측정: nvidia-ml-py(BSD-3)
+gpu = ["nvidia-ml-py>=12.0"]
+dev = ["pytest>=8.0"]
+all = ["jarvis-open[voice,screen,ocr,gpu]"]
+
+[project.scripts]
+jarvis = "jarvis.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["jarvis*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

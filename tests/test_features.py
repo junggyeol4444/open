@@ -1,0 +1,145 @@
+"""화면 조작 고리, 코드 쓰고 고치기, 글자 인식 결과 읽기, 소리 판단, 자동 기술 테스트.
+실제 부품 대신 같은 규격의 가짜 부품을 끼워서 두뇌 쪽 흐름을 확인한다."""
+
+import numpy as np
+
+from jarvis.app import Jarvis
+from jarvis.core.part import Kind, Needs, Part
+from jarvis.mind.episodic import EpisodicMemory
+from jarvis.mind.skills import SkillLibrary
+from jarvis.mind.sleep import auto_skills
+from jarvis.mind.understand import rule_understand
+from jarvis.parts.audio import rms, speech_segment
+from jarvis.parts.control import resolve_app
+from jarvis.parts.ocr import parse_ocr_result
+from jarvis.parts.screen import UiElement, UiaReader
+
+
+class FakeLanguage(Part):
+    kind = Kind.LANGUAGE
+    name = "fake-language"
+    needs = Needs(10, 0)
+
+    def __init__(self, script):
+        super().__init__(None)
+        self.script = list(script)
+        self.calls = []
+
+    def _call(self, mode, text="", context="", **kw):
+        self.calls.append((mode, text, context))
+        if mode == "understand":
+            return {"intent": "chat", "goal": text, "topic": "", "args": {}, "feedback": 0}
+        return self.script.pop(0)
+
+
+class FakeHand(Part):
+    kind = Kind.ACT
+    name = "fake-hand"
+
+    def __init__(self):
+        super().__init__(None)
+        self.gate = None
+        self.done = []
+
+    def _call(self, **kw):
+        if self.gate is not None and self.gate.stopped:
+            return False
+        self.done.append(kw)
+        return True
+
+
+class FakeUia(UiaReader):
+    def available(self):
+        return True
+
+    def _call(self, **kw):
+        return {"window": "메모장", "elements": [UiElement(1, "Button", "저장", (0, 0, 10, 10)),
+                                                 UiElement(2, "Button", "보내기", (20, 0, 40, 10))]}
+
+
+def make(cfg, script, ask=lambda q: True):
+    j = Jarvis(cfg, ask=ask, register_parts=False)
+    lang, hand = FakeLanguage(script), FakeHand()
+    for p in (lang, hand, FakeUia(cfg)):
+        j.registry.add(p)
+    from jarvis.parts.code import SandboxCoder
+    j.registry.add(SandboxCoder(cfg))
+    return j, lang, hand
+
+
+def test_computer_task_clicks_and_finishes(cfg):
+    j, lang, hand = make(cfg, [{"do": "click", "number": 1, "why": "저장"}, {"do": "done", "why": "저장함"}])
+    out = j.handle("화면에서 저장 버튼 눌러줘")
+    assert "저장함" in out
+    assert hand.done[0]["op"] == "click" and hand.done[0]["x"] == 5
+    j.close()
+
+
+def test_computer_task_asks_before_risky_click(cfg):
+    asked = []
+    j, lang, hand = make(cfg, [{"do": "click", "number": 2}, {"do": "fail", "why": "허락 못 받음"}],
+                         ask=lambda q: asked.append(q) or False)
+    j.handle("화면에서 보내기 눌러줘")
+    assert any("보내기" in q for q in asked)
+    assert hand.done == []  # 허락 없이는 안 누름
+    j.close()
+
+
+def test_computer_task_stops_when_user_moves_mouse(cfg):
+    j, lang, hand = make(cfg, [{"do": "click", "number": 1}] * 3)
+    j.gate.stopped = True
+    out = j.handle("화면에서 저장 눌러줘")
+    assert hand.done == [] and ("멈" in out)
+    j.close()
+
+
+def test_write_code_fixes_error(cfg):
+    bad = "print(1/0)"
+    good = "print(sum(range(10)))"
+    j, lang, hand = make(cfg, [bad, good])
+    out = j.handle("1부터 9까지 더하는 코드 짜줘")
+    assert "45" in out and "2번 만에" in out
+    assert "ZeroDivisionError" in lang.calls[-1][2]  # 두 번째엔 오류를 보여 줌
+    ep = j.memory.get(j.thinker.last_action_episode)
+    assert ep.meta.get("code") == good
+    j.close()
+
+
+def test_auto_skill_from_repeated_success(tmp_path):
+    m = EpisodicMemory(tmp_path / "m.sqlite")
+    lib = SkillLibrary(tmp_path / "skills", tmp_path)
+    for _ in range(2):
+        m.add("action", "숫자 합계 계산", "write_code", 0.5, 1.0, 0.5, 0.5,
+              meta={"goal": "숫자 합계 계산", "code": "print(sum(range(5)))"})
+    made = auto_skills(m.recent(10), lib)
+    assert made
+    r = lib.run(made[0])
+    assert r.ok and r.output.strip() == "10"
+    assert auto_skills(m.recent(10), lib) == []  # 이미 있으면 다시 안 만듦
+
+
+def test_parse_ocr_result_v2_and_v3():
+    v2 = [[[[[0, 0], [10, 0], [10, 10], [0, 10]], ("확인", 0.99)], [[[0, 0], [1, 0], [1, 1], [0, 1]], ("x", 0.1)]]]
+    els = parse_ocr_result(v2, offset=(100, 0))
+    assert [e.name for e in els] == ["확인"] and els[0].center == (105, 5)
+    v3 = [{"rec_texts": ["취소", "확인"], "rec_scores": [0.9, 0.8],
+           "rec_polys": [np.array([[0, 0], [4, 0], [4, 4], [0, 4]]), np.array([[10, 10], [20, 10], [20, 20], [10, 20]])]}]
+    els = parse_ocr_result(v3)
+    assert [e.name for e in els] == ["취소", "확인"] and els[1].center == (15, 15)
+
+
+def test_audio_helpers():
+    assert rms(np.zeros(100, dtype=np.int16)) == 0.0
+    assert abs(rms(np.full(100, 16384, dtype=np.int16)) - 0.5) < 1e-3
+    quiet, loud = 0.001, 0.1
+    assert speech_segment([quiet] * 5, 0.02, 3) == (False, False)
+    assert speech_segment([quiet, loud, loud, quiet], 0.02, 3) == (True, False)
+    assert speech_segment([quiet, loud, quiet, quiet, quiet], 0.02, 3) == (True, True)
+
+
+def test_more_rules():
+    assert rule_understand("메모장 열어줘")["args"] == {"op": "open_app", "target": "메모장"}
+    assert rule_understand("ctrl+s 눌러줘")["args"]["key"] == "ctrl+s"
+    assert rule_understand("화면에서 크롬으로 날씨 찾아줘")["intent"] == "computer_task"
+    assert rule_understand("엑셀 정리하는 코드 짜줘")["intent"] == "write_code"
+    assert resolve_app("메모장") == "notepad" and resolve_app("크롬") == "chrome"

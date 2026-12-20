@@ -1,0 +1,38 @@
+"""오픈소스 기능을 같은 규격(core.part.Part)으로 감싼 부품들.
+
+어느 부품도 오픈소스 코드를 복사해 넣지 않는다. 각 라이브러리를 설치해서 부르고,
+라이브러리가 없으면 available() 이 False 가 되어 자비스는 그 부품 없이 돌아간다.
+"""
+
+from jarvis.config import Config
+from jarvis.core.registry import Registry
+
+
+def register_default_parts(reg: Registry, cfg: Config) -> None:
+    from jarvis.parts.code import SandboxCoder
+    from jarvis.parts.control import InputController
+    from jarvis.parts.hear import FasterWhisperHear
+    from jarvis.parts.language import OllamaLanguage
+    from jarvis.parts.ocr import PaddleOcrReader
+    from jarvis.parts.screen import ScreenWatcher, UiaReader, OllamaVision
+    from jarvis.parts.speak import MeloSpeak, WindowsSpeak
+    from jarvis.parts.wake import OpenWakeWord
+    from jarvis.parts.web import SearxngSearch, WebReader
+
+    # 같은 종류는 먼저 넣은 게 우선
+    reg.add(OllamaLanguage(cfg))
+    reg.add(FasterWhisperHear(cfg))
+    speakers = [MeloSpeak(cfg), WindowsSpeak(cfg)]
+    if cfg.parts.tts_engine == "windows":
+        speakers.reverse()
+    for sp in speakers:
+        reg.add(sp)
+    reg.add(OpenWakeWord(cfg))
+    reg.add(UiaReader(cfg))        # 윈도우가 알려 주는 화면 구조 (가벼움)
+    reg.add(ScreenWatcher(cfg))    # 바뀐 화면만 잡기
+    reg.add(PaddleOcrReader(cfg))  # 화면 글자 읽기 (구조가 안 보일 때)
+    reg.add(OllamaVision(cfg))     # 화면 이해 (필요할 때만)
+    reg.add(InputController(cfg))
+    reg.add(SearxngSearch(cfg))
+    reg.add(WebReader(cfg))
+    reg.add(SandboxCoder(cfg))

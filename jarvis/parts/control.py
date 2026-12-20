@@ -1,0 +1,126 @@
+"""손: 마우스·키보드 조작, 프로그램·주소 열기 (윈도우 기준).
+
+pynput(LGPL-3.0)을 라이브러리로 부른다 (코드를 복사하지 않음).
+스카이다이브처럼 사용자가 마우스를 움직이면 자비스는 바로 멈춘다 (gate.stopped = True).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+
+from jarvis.core.part import Kind, Needs, Part
+
+# 한국어로 부르는 윈도우 기본 프로그램 이름
+APP_ALIASES = {
+    "메모장": "notepad", "계산기": "calc", "그림판": "mspaint", "탐색기": "explorer",
+    "파일 탐색기": "explorer", "명령 프롬프트": "cmd", "터미널": "wt", "파워셸": "powershell",
+    "작업 관리자": "taskmgr", "제어판": "control", "설정": "ms-settings:", "크롬": "chrome",
+    "엣지": "msedge", "워드": "winword", "엑셀": "excel", "파워포인트": "powerpnt",
+}
+
+_KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", "스페이스": "space",
+                "백스페이스": "backspace", "delete": "delete", "control": "ctrl", "컨트롤": "ctrl",
+                "알트": "alt", "시프트": "shift", "윈도우": "cmd", "win": "cmd"}
+
+
+def resolve_app(name: str) -> str:
+    n = name.strip()
+    return APP_ALIASES.get(n, APP_ALIASES.get(n.replace(" ", ""), n))
+
+
+class InputController(Part):
+    kind = Kind.ACT
+    name = "pynput-input"
+    needs = Needs(ram_mb=50, vram_mb=0)
+    source = "https://github.com/moses-palmer/pynput"
+    license = "LGPL-3.0"
+
+    def __init__(self, config) -> None:
+        super().__init__(config)
+        self.gate = None             # app 이 연결해 줌
+        self._own_move_until = 0.0   # 자비스가 직접 움직인 직후는 사용자 움직임으로 치지 않음
+        self._listener = None
+        self._lock = threading.Lock()
+
+    def available(self) -> bool:
+        return importlib.util.find_spec("pynput") is not None
+
+    def _start(self) -> None:
+        from pynput import keyboard, mouse
+
+        self.mouse = mouse.Controller()
+        self.keyboard = keyboard.Controller()
+        self._Button = mouse.Button
+        self._Key = keyboard.Key
+
+        def on_move(x, y):
+            if time.monotonic() > self._own_move_until and self.gate is not None:
+                self.gate.stopped = True  # 사용자가 제어권을 가져감
+
+        self._listener = mouse.Listener(on_move=on_move)
+        self._listener.daemon = True
+        self._listener.start()
+
+    def _stop(self) -> None:
+        if self._listener:
+            self._listener.stop()
+
+    def _key(self, name: str):
+        n = _KEY_ALIASES.get(name.strip().lower(), name.strip().lower())
+        if len(n) == 1:
+            return n
+        return getattr(self._Key, n, n)
+
+    def _call(self, op: str, x: int | None = None, y: int | None = None, text: str = "",
+              key: str = "", amount: int = -3, target: str = "") -> bool:
+        if self.gate is not None and self.gate.stopped:
+            return False
+        with self._lock:
+            self._own_move_until = time.monotonic() + 0.6
+            if op == "click":
+                self.mouse.position = (int(x), int(y))
+                time.sleep(0.05)
+                self.mouse.click(self._Button.left, 1)
+            elif op == "double_click":
+                self.mouse.position = (int(x), int(y))
+                self.mouse.click(self._Button.left, 2)
+            elif op == "type":
+                self.keyboard.type(text)
+            elif op == "key":
+                k = self._key(key)
+                self.keyboard.press(k)
+                self.keyboard.release(k)
+            elif op == "hotkey":
+                keys = [self._key(k) for k in key.replace(" ", "").split("+") if k]
+                for k in keys:
+                    self.keyboard.press(k)
+                for k in reversed(keys):
+                    self.keyboard.release(k)
+            elif op == "scroll":
+                self.mouse.scroll(0, int(amount))
+            elif op == "open_app":
+                open_app(target)
+            elif op == "open_url":
+                if not target.startswith(("http://", "https://")):
+                    raise ValueError("http(s) 주소만 열어요")
+                webbrowser.open(target)
+            else:
+                raise ValueError(op)
+        return True
+
+
+def open_app(name: str) -> None:
+    target = resolve_app(name)
+    if sys.platform == "win32":
+        # start 는 PATH 와 App Paths 에 등록된 프로그램, ms-settings: 같은 주소도 연다
+        subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-a", target])
+    else:
+        subprocess.Popen([target])

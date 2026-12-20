@@ -1,0 +1,28 @@
+# 자비스 설정 예시. %USERPROFILE%\.jarvis\jarvis.toml 로 복사해서 고쳐 쓰세요.
+
+[budget]
+ram_mb = 10240          # 평소 램 한도 (정결 님: 10GB)
+vram_mb = 6144          # 게임과 같이 쓸 때 그래픽 메모리 한도 (정결 님: 절반 정도)
+sleep_vram_mb = 10240   # 수면(학습) 때 그래픽 메모리 한도. PC를 안 쓸 때만.
+
+[mind]
+working_slots = 5       # 작업 기억 칸 수
+
+[proactive]
+heartbeat_minutes = 30  # 먼저 말 걸기 검토 주기
+speak_threshold = 0.6
+sleep_hour = 4          # 수면(기억 정리) 시각. 정결 님이 정하면 바꾸기
+idle_minutes_before_sleep = 30
+
+[parts]
+ollama_url = "http://127.0.0.1:11434"
+language_model = "qwen3:0.6b"
+vision_model = "qwen3-vl:2b"
+searxng_url = ""        # 예: "http://127.0.0.1:8080" (SearXNG 를 띄우고 json 출력을 켜야 함)
+whisper_model = "small"
+tts_engine = "windows"  # windows | melo
+barge_in = true         # 자비스가 말할 때 끼어들면 멈추기
+barge_in_level = 0.06   # 스피커 소리 때문에 잘못 멈추면 값을 올리기
+hotkey = "<ctrl>+<alt>+j"
+agent_max_steps = 15
+code_max_tries = 3
