@@ -111,14 +111,14 @@ class WindowsSpeak(Part):
     def to_wav(self, text: str, path: str | Path, speed: float = 1.0) -> Path:
         stream = self._client.CreateObject("SAPI.SpFileStream")
         stream.Open(str(path), 3)  # 3 = 쓰기용으로 만들기
-        old = self.voice.AudioOutputStream
+        # 스피커 장치가 없는 PC(테스트 환경 등)에서는 기존 출력 장치를 읽기만 해도 오류(0x8004503A)가 나서
+        # 원래 장치로 되돌리지 않고, 소리는 파일로만 만든 뒤 sounddevice 로 재생한다.
         try:
             self.voice.AudioOutputStream = stream
             self.voice.Rate = max(-10, min(10, int(round((speed - 1.0) * 10))))
             self.voice.Speak(text)
         finally:
             stream.Close()
-            self.voice.AudioOutputStream = old
         return Path(path)
 
     def _call(self, text: str, speed: float = 1.0, play: bool = True) -> bool:
