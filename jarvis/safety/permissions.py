@@ -31,6 +31,11 @@ _LEVEL1 = {
 }
 # edit_files(격리 폴더 밖 파일 고치기), run_command(프로젝트에서 명령 실행)는 목록에 없어서 늘 먼저 묻는다
 
+# 메일·일정·스마트홈: 읽기와 준비는 자동, 일정 추가·기기 켜고 끄기는 알리고, 메일 보내기·일정 지우기·
+# 도어락 같은 위험 기기(home_risky)는 늘 묻는다. 읽기는 '메일'이라는 낱말이 있어도 묻지 않는다.
+_SAFE_READ = {"mail_prepare", "calendar_prepare", "home_prepare", "mail_read", "calendar_read", "home_list"}
+_LEVEL1 |= {"calendar_add", "home"}
+
 # 말 속에 이런 낱말이 있으면 무조건 2단계
 _RISKY = re.compile(
     r"(삭제|지워|지우|포맷|설치|결제|송금|이체|구매|주문|보내|전송|메일|문자|비밀번호|로그인|계정|탈퇴|"
@@ -41,6 +46,10 @@ _RISKY = re.compile(
 
 def classify(action: str, detail: str = "") -> Level:
     base = action.split(":")[0]
+    if base in _SAFE_READ:
+        return Level.AUTO
+    if base in ("mail_send", "calendar_delete", "home_risky"):
+        return Level.ASK
     if _RISKY.search(detail or ""):
         return Level.ASK
     if base in _LEVEL0:

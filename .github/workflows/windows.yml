@@ -41,8 +41,10 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
-      - run: pip install ".[dev,voice,screen,web,browser,selflm]"
+      - run: pip install ".[dev,voice,screen,web,browser,selflm,connect]"
       - run: python -m playwright install chromium
+      - name: 연결 테스트 (메일·일정·스마트홈·텔레그램·휴대폰, 진짜 CalDAV 서버 Radicale)
+        run: python -m pytest -v -s -rs tests/test_connect.py
       - name: 자체 언어 모델 테스트 (처음부터 학습, 커지기, 넘겨받기)
         run: python -m pytest -v -s -rs tests/test_selflm.py
       - name: 새 부품 테스트 (검색 서버 없이 검색, 본문 뽑기, 브라우저 조작, 한국어 음성·호출어·말소리 감지)

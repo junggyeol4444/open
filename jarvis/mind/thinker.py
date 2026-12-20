@@ -35,6 +35,7 @@ _SCREEN_WORDS = _re.compile(r"(이거|이게|이건|요거|저거|여기|지금\
 BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
+    "mail", "calendar", "home",
 ]
 
 
@@ -79,6 +80,8 @@ class Thinker:
         self.learner = None      # app 이 정해 줌 (인터넷 스스로 학습)
         self.stream_cb = None    # 채팅 창이 정해 줌: 대답을 글자씩 보내기
         self.last_backup: str = ""
+        self.last_mails: list[dict] = []   # 마지막으로 보여 준 메일 목록 ("2번 메일 읽어줘")
+        self.last_events: list[dict] = []  # 마지막으로 보여 준 일정 목록
 
     # --- 이해 ------------------------------------------------------------
     def _part(self, kind: Kind):
@@ -124,6 +127,8 @@ class Thinker:
         action, predicted = self.choose(u, context)
         detail = self._detail(action, u)
         gate_action = "run_macro" if action.startswith("run_skill:macro_") else action  # 매크로는 마우스·키보드를 씀
+        if action in ("mail", "calendar", "home"):
+            gate_action = action + "_prepare"  # 보내기·지우기·켜고 끄기는 실행할 때 따로 묻는다
         if not self.gate.allow(gate_action, detail):
             out = Outcome(False, "알겠어요, 그 일은 하지 않을게요." if not self.gate.stopped else "마우스를 움직이셔서 멈췄어요. 이어서 하려면 '/계속'이라고 해 주세요.")
         else:
@@ -137,7 +142,7 @@ class Thinker:
             meta={"text": text, "result": out.text[:500], "goal": goal, **{k: v for k, v in out.data.items() if k == "code"}},
         )
         self.memory.add("assistant", out.text)
-        if self.data_dir is not None:
+        if self.data_dir is not None and not (action == "mail" and self._mail_private()):
             from jarvis.mind.corpus import append
 
             append(self.data_dir, "chat", {"user": text, "reply": out.text, "action": action, "ok": out.ok})
@@ -399,6 +404,9 @@ class Thinker:
             ok = part.call(op="type", text=a.get("text", ""))
             return Outcome(ok, "입력했어요." if ok else "멈춘 상태라 입력하지 않았어요.")
         if op == "open_app":
+            home = self._home_for(a.get("target", ""))
+            if home is not None:  # '거실 스탠드 켜줘' 처럼 스마트홈 기기 이름이면 기기를 켠다
+                return self._do_home({"op": "act", "device": a.get("target", ""), "action": "on"}, u, text)
             ok = part.call(op="open_app", target=a.get("target", ""))
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
         if op == "hotkey":
@@ -408,6 +416,222 @@ class Thinker:
             ok = part.call(op="scroll", amount=int(a.get("amount", -5)))
             return Outcome(ok, "스크롤했어요." if ok else "멈춘 상태라 스크롤하지 않았어요.")
         return Outcome(False, "어떤 조작인지 모르겠어요.")
+
+    # --- 메일 ------------------------------------------------------------
+    def _mail_private(self) -> bool:
+        """메일 본문을 학습 재료로 남기지 않을지 (설정 connect.learn_from_mail, 기본은 안 남김)."""
+        return not getattr(self, "learn_from_mail", False)
+
+    def _mail_pick(self, n: int) -> dict | None:
+        return self.last_mails[n - 1] if 1 <= n <= len(self.last_mails) else None
+
+    def _mail_list_text(self, items: list[dict], title: str) -> str:
+        self.last_mails = items
+        lines = [title] + [f"{i}. {m['sender']} - {m['subject']} ({m['date']}, {m['account']})" for i, m in enumerate(items, 1)]
+        return "\n".join(lines) + "\n'2번 메일 읽어줘'처럼 말하면 내용을 보여 드려요."
+
+    def _do_mail(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import mail_args
+
+        hub = self._part(Kind.MAIL)
+        if hub is None:
+            return Outcome(False, "연결된 메일 계정이 없어요. `연결.bat`(jarvis 연결)에서 메일 계정을 추가해 주세요.")
+        if not a.get("op"):
+            a = {**mail_args(text), **a}
+        op = a["op"]
+        if op in ("recent", "search"):
+            r = hub.call(op=op, limit=10, unread_only=a.get("unread_only", True), query=a.get("query", ""))
+            items, err = r["items"], ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not items:
+                what = "안 읽은 새 메일이 없어요." if op == "recent" else f"'{a.get('query', '')}' 메일을 못 찾았어요 (최근 60일)."
+                return Outcome(not r["errors"], what + err)
+            title = f"안 읽은 메일 {len(items)}통" if op == "recent" and a.get("unread_only", True) else f"메일 {len(items)}통"
+            return Outcome(True, self._mail_list_text(items, title) + err)
+        if op == "read":
+            m = self._mail_pick(int(a.get("number", 0)))
+            if m is None:
+                return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            full = hub.call(op="read", account=m["account"], uid=m["uid"])
+            body = full["text"][:3000]
+            att = ("\n첨부: " + ", ".join(full["attachments"])) if full["attachments"] else ""
+            out = f"보낸 사람: {full['from']}\n제목: {full['subject']}\n\n{body}{att}"
+            lang = self._part(Kind.LANGUAGE)
+            if lang is not None and len(full["text"]) > 1500:
+                try:
+                    summary = str(lang.call(mode="chat", text="이 메일을 세 줄로 요약해줘. 해야 할 일과 기한이 있으면 꼭 넣어.",
+                                            context=f"[메일]\n제목: {full['subject']}\n{full['text'][:8000]}", private=self._mail_private()))
+                    out = f"요약:\n{summary}\n\n---\n" + out
+                except Exception:
+                    pass
+            return Outcome(True, out)
+        if op in ("send", "reply"):
+            return self._mail_send(hub, a, text)
+        return Outcome(False, "메일로 무엇을 할지 모르겠어요.")
+
+    def _mail_send(self, hub, a, text) -> Outcome:
+        import re as re_
+
+        orig = None
+        if a["op"] == "reply":
+            m = self._mail_pick(int(a.get("number", 0)))
+            if m is None:
+                return Outcome(False, "몇 번 메일에 답장할지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            orig = hub.call(op="read", account=m["account"], uid=m["uid"])
+        lang = self._part(Kind.LANGUAGE)
+        to = a.get("to", "")
+        if to and to not in text:  # 언어 부품이 지어낸 주소는 쓰지 않는다
+            to = ""
+        subject, body = a.get("subject", ""), a.get("body", "")
+        if lang is not None and not body:
+            ctx = (f"[답장할 메일]\n보낸 사람: {orig['from']}\n제목: {orig['subject']}\n{orig['text'][:3000]}" if orig else "")
+            try:
+                d = lang.call(mode="json", text=(
+                    "정결 님 대신 보낼 메일 초안을 써라. 정결 님 말투로, 정중하게, 짧게. "
+                    'JSON: {"subject": 제목, "body": 본문}. 받는 사람 주소는 쓰지 마라.\n요청: ' + text), context=ctx,
+                    private=self._mail_private())
+                subject = subject or str(d.get("subject", "")).strip()
+                body = str(d.get("body", "")).strip()
+            except Exception as e:
+                log.info("메일 초안 실패: %s", e)
+        if not body:
+            body = re_.sub(r"(메일|이메일|보내\S*|답장\S*|회신\S*|\d+\s*번|[\w.+-]+@[\w.-]+)", "", text).strip(" .,:")
+        if orig is not None:
+            import email.utils as eu
+
+            to = eu.parseaddr(orig.get("reply_to") or orig["from"])[1]
+            subject = subject or ("Re: " + orig["subject"] if not orig["subject"].lower().startswith("re:") else orig["subject"])
+        # 받는 사람 주소는 정결 님 말이나 기억(정결 님이 알려 준 것)에 있는 것만 쓴다
+        if not to:
+            for f in self.memory.facts(text, k=10):
+                mm = re_.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", f)
+                if mm and any(w in f for w in re_.findall(r"[가-힣A-Za-z]{2,}", text)):
+                    to = mm.group(0)
+                    break
+        if not to:
+            return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요.")
+        acc = (orig or {}).get("account") or a.get("account", "")
+        hub_accounts = hub.call(op="accounts")
+        acc = acc or (hub_accounts[0]["id"] if hub_accounts else "")
+        draft = f"메일을 보낼까요?\n보내는 계정: {acc}\n받는 사람: {to}\n제목: {subject or '(제목 없음)'}\n\n{body}"
+        if not self.gate.allow("mail_send", draft):
+            return Outcome(False, "알겠어요, 메일은 보내지 않았어요.")
+        hub.call(op="send", account=acc, to=to, subject=subject, body=body,
+                 in_reply_to=(orig or {}).get("message_id", ""))
+        return Outcome(True, f"{to} 에게 메일을 보냈어요. (제목: {subject or '(제목 없음)'})")
+
+    # --- 일정 ------------------------------------------------------------
+    def _event_title(self, text: str) -> str:
+        import re as re_
+
+        t = re_.sub(r"(오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일|[월화수목금토일]요일|"
+                    r"오전|오후|아침|저녁|밤|새벽|낮|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|부터|까지|~|\d+\s*시간\s*(동안)?)", " ", text)
+        t = re_.sub(r"(일정|스케줄|약속|캘린더|달력)?\s*(을|를|에|으로|로)?\s*(추가|잡아|넣어|등록|만들어|기록해|적어|취소|지워|삭제|빼|없애)\S*", " ", t)
+        t = re_.sub(r"\s+(일정|약속|스케줄)\s*$", "", t)
+        return re_.sub(r"\s+", " ", t).strip(" .,에")
+
+    def _events_text(self, items: list[dict], start, end) -> str:
+        from datetime import datetime as dt_, timedelta as td_
+
+        self.last_events = items
+        span = start.strftime("%m-%d") if (end - start).days <= 1 else f"{start:%m-%d}~{(end - td_(days=1)):%m-%d}"
+        if not items:
+            return f"{span} 일정이 없어요."
+        lines = [f"{span} 일정 {len(items)}개"]
+        for i, e in enumerate(items, 1):
+            s, en = dt_.fromisoformat(e["start"]), dt_.fromisoformat(e["end"])
+            when = s.strftime("%m-%d(%a)") + (" 하루 종일" if e["all_day"] else f" {s:%H:%M}~{en:%H:%M}")
+            lines.append(f"{i}. {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + f" ({e['account']})")
+        return "\n".join(lines)
+
+    def _do_calendar(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import calendar_args
+        from jarvis.mind.when import day_range, parse_when
+
+        hub = self._part(Kind.CALENDAR)
+        if hub is None:
+            return Outcome(False, "연결된 캘린더가 없어요. `연결.bat`(jarvis 연결)에서 캘린더를 추가해 주세요.")
+        if not a.get("op"):
+            a = {**calendar_args(text), **a}
+        w = parse_when(text)
+        if a["op"] == "list":
+            start, end = day_range(w)
+            r = hub.call(op="events", start=start, end=end)
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            return Outcome(not (r["errors"] and not r["items"]), self._events_text(r["items"], start, end) + err)
+        if a["op"] == "add":
+            if not w.has_time and not w.day:
+                return Outcome(False, "언제인지 모르겠어요. '내일 오후 3시 치과 일정 추가해줘'처럼 말해 주세요.")
+            from datetime import datetime as dt_, time as tm_, timedelta as td_
+
+            title = a.get("title") or self._event_title(text) or "일정"
+            start = w.start or dt_.combine(w.day, tm_(9, 0))
+            end = w.end or start + td_(hours=1)
+            detail = f"일정 추가: {start:%m-%d %H:%M}~{end:%H:%M} {title}"
+            if not self.gate.allow("calendar_add", detail):
+                return Outcome(False, "알겠어요, 일정은 넣지 않았어요.")
+            ev = hub.call(op="add", title=title, start=start, end=end, account=a.get("account", ""))
+            return Outcome(True, f"{ev['account']}에 일정을 넣었어요: {start:%m-%d(%a) %H:%M}~{end:%H:%M} {title}")
+        if a["op"] == "delete":
+            start, end = day_range(w)
+            title = self._event_title(text)
+            r = hub.call(op="events", start=start, end=end)
+            cands = [e for e in r["items"] if title and (title in e["title"] or e["title"] in title)] or (r["items"] if not title else [])
+            if not cands:
+                return Outcome(False, f"{start:%m-%d}에 '{title}' 일정을 못 찾았어요.")
+            if len(cands) > 1:
+                return Outcome(False, "여러 개가 맞아요. 더 자세히 말해 주세요.\n" + self._events_text(cands, start, end))
+            e = cands[0]
+            if not self.gate.allow("calendar_delete", f"일정을 지울까요? {e['start'][5:16].replace('T', ' ')} {e['title']} ({e['account']})"):
+                return Outcome(False, "알겠어요, 지우지 않았어요.")
+            hub.call(op="delete", account=e["account"], event_id=e["id"])
+            return Outcome(True, f"'{e['title']}' 일정을 지웠어요.")
+        return Outcome(False, "일정으로 무엇을 할지 모르겠어요.")
+
+    # --- 스마트홈 ----------------------------------------------------------
+    def _home_for(self, said: str):
+        if not said or self.reg is None:
+            return None
+        try:
+            hub = self.reg.get(Kind.HOME)
+        except Exception:
+            return None
+        try:
+            found, _ = hub.find(said)
+        except Exception:
+            return None
+        return found[0] if len(found) == 1 else None
+
+    def _do_home(self, a, u, text) -> Outcome:
+        from dataclasses import asdict
+        from jarvis.mind.understand import home_args
+
+        hub = self._part(Kind.HOME)
+        if hub is None:
+            return Outcome(False, "연결된 스마트홈이 없어요. `연결.bat`(jarvis 연결)에서 Home Assistant, SmartThings, 휴, 투야 중 하나를 추가해 주세요.")
+        if not a.get("op"):
+            a = {**(home_args(text) or {"op": "list"}), **a}
+        if a["op"] == "list":
+            r = hub.call(op="devices")
+            if not r["items"]:
+                return Outcome(False, "기기를 못 찾았어요." + ("\n" + "; ".join(r["errors"]) if r["errors"] else ""))
+            lines = [f"- {d['name']} ({d['kind']}{', ' + d['state'] if d['state'] else ''})" for d in r["items"]]
+            return Outcome(True, f"기기 {len(lines)}개\n" + "\n".join(lines))
+        found, errors = hub.find(a.get("device", ""))
+        if not found:
+            return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요. '집 기기 목록 보여줘'로 이름을 확인해 주세요."
+                           + ("\n" + "; ".join(errors) if errors else ""))
+        if len(found) > 1 and not any(w in text for w in ("다", "전부", "모두", "모든")):
+            return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))
+        action, value = a.get("action", "on"), a.get("value")
+        say = {"on": "켜기", "off": "끄기", "brightness": f"밝기 {value}%", "temperature": f"온도 {value}도"}.get(action, action)
+        done = []
+        for d in found:
+            gate_name = "home_risky" if d.risky else "home"
+            if not self.gate.allow(gate_name, f"{d.name} {say}"):
+                done.append(f"{d.name}: 하지 않음")
+                continue
+            done.append(hub.call(op="act", device=asdict(d), action=action, value=value))
+        return Outcome(all("하지 않음" not in x for x in done), "\n".join(done))
 
     def _do_computer_task(self, a, u, text) -> Outcome:
         if self._part(Kind.LANGUAGE) is None:

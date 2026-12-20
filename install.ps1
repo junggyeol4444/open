@@ -40,7 +40,7 @@ $venvPy = ".\.venv\Scripts\python.exe"
 & $venvPy -m pip install --upgrade pip
 
 Write-Host "== 3. 자비스와 기본 부품 설치 (음성, 화면, 조작, 그래픽 메모리 측정) =="
-& $venvPy -m pip install -e ".[voice,screen,web,gpu]"
+& $venvPy -m pip install -e ".[voice,screen,web,gpu,connect]"
 
 Write-Host "== 3-1. 한국어 호출어 '자비스'·한국어 음성 인식 모델 (약 133MB) =="
 if (Ask "한국어 음성 모델을 받을까요? (없으면 영어 'hey jarvis'로만 부를 수 있어요)") {

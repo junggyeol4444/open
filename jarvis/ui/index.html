@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>자비스</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2563eb">
 <style>
   :root { --bg:#f7f7f8; --panel:#fff; --text:#1f2328; --muted:#6b7280; --me:#2563eb; --me-text:#fff; --line:#e5e7eb; --ask:#fff7ed; --ask-line:#fdba74; }
   @media (prefers-color-scheme: dark) {
@@ -26,6 +29,12 @@
   .ask .yes { background:var(--me); color:#fff; } .ask .no { background:var(--line); color:var(--text); }
   pre { background:rgba(127,127,127,.12); padding:8px; border-radius:8px; overflow-x:auto; margin:6px 0; white-space:pre; font-family: Consolas, monospace; font-size:13px; }
   .voice:before { content:"🎤 "; }
+  .phone:before { content:"📱 "; }
+  @media (max-width: 600px) {
+    header { flex-wrap: wrap; } header h1 { flex-basis:100%; }
+    header button { padding:4px 8px; } .msg { max-width:92%; }
+    body { height: 100dvh; }
+  }
   #status { font-size:12px; color:var(--muted); padding:0 16px 4px; min-height:16px; }
   footer { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); background:var(--panel); }
   textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:14px; background:var(--bg); color:var(--text); max-height:160px; }
@@ -111,7 +120,7 @@ async function loadHistory() {
   for (const r of rows) {
     const dd = dayOf(r.t);
     if (dd !== day) { const s = document.createElement("div"); s.className = "day"; s.textContent = dd; frag.appendChild(s); day = dd; }
-    frag.appendChild(bubble(r.type === "user" ? "msg me" : "msg bot", r.text, r.voice ? " voice" : "", r.files));
+    frag.appendChild(bubble(r.type === "user" ? "msg me" : "msg bot", r.text, r.voice ? " voice" : r.phone ? " phone" : "", r.files));
   }
   if (rows.length >= 100) { const b = document.createElement("button"); b.id = "more"; b.textContent = "더 보기"; b.onclick = () => { const h = log.scrollHeight; loadHistory().then(() => { log.scrollTop = log.scrollHeight - h; }); }; frag.prepend(b); }
   const first = log.firstChild;
@@ -154,7 +163,7 @@ async function poll() {
       const evs = await api("/api/events?after=" + after);
       for (const ev of evs) {
         after = Math.max(after, ev.id);
-        if (ev.type === "user") add("msg me", ev.text, ev.voice ? " voice" : "", ev.files, ev.t);
+        if (ev.type === "user") add("msg me", ev.text, ev.voice ? " voice" : ev.phone ? " phone" : "", ev.files, ev.t);
         else if (ev.type === "delta") addDelta(ev.text);
         else if (ev.type === "reply") finishReply(ev);
         else if (ev.type === "proactive") add("msg bot", ev.text, "", null, ev.t);

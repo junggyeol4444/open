@@ -58,3 +58,10 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     reg.add(SandboxCoder(cfg))
     reg.add(PlaywrightBrowser(cfg))
     reg.add(OllamaEmbed(cfg))
+    from jarvis.parts.calendar import CalendarHub
+    from jarvis.parts.home import HomeHub
+    from jarvis.parts.mail import MailHub
+
+    reg.add(MailHub(cfg))       # 연결한 메일 계정이 있을 때만 켜짐
+    reg.add(CalendarHub(cfg))
+    reg.add(HomeHub(cfg))

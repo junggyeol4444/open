@@ -31,6 +31,9 @@ class Kind(str, Enum):
     BROWSE = "browse"           # 브라우저 조작
     EMBED = "embed"             # 뜻으로 찾기용 숫자 벡터 만들기
     SELFLM = "selflm"           # 자비스 자체 언어 모델 (처음부터 만들고 스스로 커짐)
+    MAIL = "mail"               # 메일 읽기·보내기 (여러 계정)
+    CALENDAR = "calendar"       # 일정 보기·추가 (여러 서비스)
+    HOME = "home"               # 스마트홈 기기 (여러 플랫폼)
 
 
 @dataclass(frozen=True)

@@ -320,3 +320,30 @@ def test_check_auto_measures_parts_and_gpu(tmp_path):
     assert any(v["ram_mb"] > 50 for v in rep["measured"].values())
     assert rep.get("gpu", {}).get("results")
     assert (tmp_path / "home" / "measured.json").exists()
+
+
+@win
+def test_secrets_in_windows_credential_manager(tmp_path):
+    """비밀번호·토큰이 윈도우 자격 증명 관리자에 들어가고, 파일에는 평문이 안 남는지."""
+    pytest.importorskip("keyring")
+    from jarvis.connect.secrets import SecretStore
+
+    s = SecretStore(tmp_path)
+    assert s.kr is not None and s.where == "윈도우 자격 증명 관리자"
+    name = f"test:{tmp_path.name}"
+    s.set(name, "앱비번 1234")
+    try:
+        import keyring
+
+        assert keyring.get_password("jarvis", name) == "앱비번 1234"
+        assert not (tmp_path / "connect" / "secrets.bin").exists()
+        # 긴 토큰(자격 증명 관리자 한 칸보다 큼)은 DPAPI 암호화 파일로
+        long = "t" * 6000
+        s.set(name + ":long", long)
+        assert s.get(name + ":long") == long
+        raw = (tmp_path / "connect" / "secrets.bin").read_bytes()
+        assert b"tttttttttt" not in raw
+    finally:
+        s.delete(name)
+        s.delete(name + ":long")
+    assert s.get(name) is None

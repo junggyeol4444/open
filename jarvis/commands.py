@@ -17,6 +17,9 @@ HELP = """명령어
   /예약취소 번호   반복 예약 끄기
   /되돌리기  방금 자비스가 고친 프로젝트 파일 되돌리기
   /계속      마우스를 잡아서 멈춘 뒤 다시 이어서 하기
+  /연결      연결한 메일·일정·스마트홈 목록 (추가는 연결.bat)
+  /휴대폰    휴대폰에서 쓰는 주소 보기 (/휴대폰 켜기, /휴대폰 끄기) - 채팅 창에서
+말로: "새 메일 있어?", "2번 메일 읽어줘", "내일 일정", "내일 3시 치과 일정 추가해줘", "거실 불 꺼줘"
   /끝        끝내기"""
 
 
@@ -53,6 +56,17 @@ def run_command(j, line: str) -> str | None:
         return "  사용법: /기술저장 이름 설명" if len(parts) < 3 else j.save_last_code_as_skill(parts[1], parts[2])
     if line in ("/자체모델", "/selflm"):
         return j.selflm_report()
+    if line in ("/연결", "/connect"):
+        from jarvis.connect.accounts import Accounts
+
+        d = Accounts(j.cfg.data_dir).load()
+        rows = [f"  {t}: " + (", ".join(a["id"] for a in d.get(k, [])) or "없음")
+                for k, t in (("mail", "메일"), ("calendar", "일정"), ("home", "스마트홈"))]
+        tg = (d.get("telegram") or {}).get("chat_id")
+        rows.append("  텔레그램: " + ("연결됨" if tg else "없음"))
+        return "연결한 것\n" + "\n".join(rows) + "\n추가·지우기: 연결.bat (jarvis 연결)"
+    if line.startswith("/휴대폰"):
+        return "휴대폰 주소는 채팅 창(run-app.bat)에서 '/휴대폰 켜기'로 열어요."
     if line in ("/보고배우기", "/watch"):
         if getattr(j, "watcher", None) is not None and j.watcher.on:
             j.stop_watching()

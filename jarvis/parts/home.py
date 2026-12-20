@@ -1,0 +1,317 @@
+"""스마트홈 부품: 여러 플랫폼의 기기를 한 목록으로 보고 켜고 끈다.
+
+- Home Assistant : 주소 + 긴 수명 토큰 (REST API: /api/states, /api/services/<도메인>/<서비스>)
+                   여기에 붙인 기기(Matter, 구글 홈에 붙은 기기 일부, 샤오미 등)는 모두 이 길로 다룸
+- SmartThings    : 개인 토큰 (api.smartthings.com/v1). 2024-12-30 뒤 만든 개인 토큰은 24시간만 유효 (SmartThings 문서)
+- 필립스 휴      : 브리지 주소 + 앱 키 (브리지 버튼 누르고 `jarvis 연결` 에서 받기, CLIP API v2)
+- 투야/스마트 라이프 : tinytuya(MIT) 로 집 안에서 직접 (기기 ID·주소·로컬 키는 `python -m tinytuya wizard` 결과 devices.json)
+- 구글 홈        : 구글이 PC 프로그램용 기기 조작 API 를 내지 않아서(Home API 는 안드로이드·iOS 용) Home Assistant 를 거쳐서 씀
+
+도어락·가스·보일러·히터·차고문·경보 같은 기기는 늘 먼저 물어본다 (안전 장치).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import ssl
+import urllib.request
+from dataclasses import asdict, dataclass
+
+from jarvis.core.part import Kind, Needs, Part
+
+log = logging.getLogger(__name__)
+
+PROVIDERS = {
+    "homeassistant": {"label": "Home Assistant", "help": "Home Assistant 주소(예: http://192.168.0.10:8123)와 프로필 > 보안 > '장기 액세스 토큰'을 넣으세요."},
+    "smartthings": {"label": "SmartThings", "help": "account.smartthings.com/tokens 에서 기기 읽기·조작 권한으로 토큰을 만들어 넣으세요. 새로 만든 토큰은 24시간만 쓸 수 있어요."},
+    "hue": {"label": "필립스 휴", "help": "브리지 IP 를 넣고, 브리지 가운데 버튼을 누른 뒤 30초 안에 Enter 를 누르세요."},
+    "tuya": {"label": "투야 / 스마트 라이프", "help": "`python -m tinytuya wizard` 로 만든 devices.json 경로를 넣으세요 (투야 IoT 개발자 계정 필요, tinytuya 안내)."},
+}
+
+# 말로 부르는 기기 종류 -> 표준 종류
+KIND_WORDS = {
+    "light": ("불", "조명", "전등", "전구", "라이트", "램프", "스탠드", "무드등", "형광등"),
+    "switch": ("플러그", "콘센트", "스위치", "멀티탭"),
+    "fan": ("선풍기", "환풍기", "팬", "서큘레이터"),
+    "climate": ("에어컨", "냉방", "난방", "보일러", "히터", "온도"),
+    "cover": ("커튼", "블라인드", "셔터", "차고"),
+    "media": ("티비", "tv", "텔레비전", "스피커"),
+    "vacuum": ("청소기", "로봇청소기"),
+    "lock": ("도어락", "현관", "잠금", "자물쇠"),
+}
+RISKY_WORDS = re.compile(r"(도어락|현관|잠금|자물쇠|가스|보일러|히터|난로|전기레인지|인덕션|오븐|차고|대문|경보|금고|lock|garage|gas|heater|oven|alarm)", re.I)
+RISKY_KINDS = {"lock", "alarm"}
+
+
+@dataclass
+class Device:
+    backend: str
+    id: str
+    name: str
+    kind: str
+    state: str = ""
+    extra: dict | None = None
+
+    @property
+    def risky(self) -> bool:
+        return self.kind in RISKY_KINDS or bool(RISKY_WORDS.search(self.name)) or (self.extra or {}).get("risky", False)
+
+
+def _req(url, method="GET", body=None, headers=None, insecure=False):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json", **(headers or {})})
+    ctx = None
+    if insecure:  # 휴 브리지는 집 안 기기라 인증서를 브라우저처럼 확인할 수 없음
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+        raw = r.read()
+    return json.loads(raw) if raw else None
+
+
+class _Backend:
+    def __init__(self, acc: dict, store) -> None:
+        self.acc, self.store = acc, store
+
+    @property
+    def name(self) -> str:
+        return self.acc["id"]
+
+    def secret(self) -> str:
+        return self.store.get(f"home:{self.name}") or ""
+
+
+class HomeAssistant(_Backend):
+    DOMAIN_KIND = {"light": "light", "switch": "switch", "fan": "fan", "climate": "climate", "cover": "cover",
+                   "media_player": "media", "vacuum": "vacuum", "lock": "lock", "alarm_control_panel": "alarm",
+                   "input_boolean": "switch", "scene": "scene", "script": "script", "humidifier": "switch", "water_heater": "climate"}
+
+    def _h(self):
+        return {"Authorization": f"Bearer {self.secret()}"}
+
+    def devices(self) -> list[Device]:
+        out = []
+        for st in _req(self.acc["url"].rstrip("/") + "/api/states", headers=self._h()) or []:
+            dom = st["entity_id"].split(".", 1)[0]
+            if dom not in self.DOMAIN_KIND:
+                continue
+            attrs = st.get("attributes", {})
+            risky = attrs.get("device_class") in ("garage", "gate", "door", "gas")
+            out.append(Device(self.name, st["entity_id"], attrs.get("friendly_name", st["entity_id"]), self.DOMAIN_KIND[dom],
+                              st.get("state", ""), {"domain": dom, "risky": risky}))
+        return out
+
+    def act(self, dev: Device, action: str, value=None) -> str:
+        dom = dev.extra["domain"]
+        svc, data = None, {"entity_id": dev.id}
+        if action in ("on", "off"):
+            if dom == "lock":
+                svc = "unlock" if action == "on" else "lock"
+            elif dom == "cover":
+                svc = "open_cover" if action == "on" else "close_cover"
+            elif dom in ("scene", "script"):
+                svc = "turn_on"
+            else:
+                svc = f"turn_{action}"
+        elif action == "brightness":
+            dom, svc, data["brightness_pct"] = "light", "turn_on", int(value)
+        elif action == "temperature":
+            dom, svc, data["temperature"] = "climate", "set_temperature", float(value)
+        else:
+            raise ValueError(f"모르는 조작: {action}")
+        _req(f"{self.acc['url'].rstrip('/')}/api/services/{dom}/{svc}", "POST", data, self._h())
+        return f"{dev.name}: {svc}"
+
+
+class SmartThings(_Backend):
+    BASE = "https://api.smartthings.com/v1"
+
+    def _h(self):
+        return {"Authorization": f"Bearer {self.secret()}"}
+
+    def _base(self):
+        return self.acc.get("url", self.BASE).rstrip("/")
+
+    def devices(self) -> list[Device]:
+        out = []
+        data = _req(self._base() + "/devices", headers=self._h()) or {}
+        for d in data.get("items", []):
+            caps = {c.get("id") for comp in d.get("components", []) for c in comp.get("capabilities", [])}
+            kind = ("lock" if "lock" in caps else "light" if "switchLevel" in caps or "colorControl" in caps
+                    else "climate" if "thermostatCoolingSetpoint" in caps or "airConditionerMode" in caps
+                    else "media" if "mediaPlayback" in caps or "tvChannel" in caps
+                    else "vacuum" if "robotCleanerMovement" in caps else "switch" if "switch" in caps else "other")
+            if kind == "other":
+                continue
+            out.append(Device(self.name, d["deviceId"], d.get("label") or d.get("name", d["deviceId"]), kind, "", {"caps": sorted(caps)}))
+        return out
+
+    def act(self, dev: Device, action: str, value=None) -> str:
+        if action in ("on", "off"):
+            if dev.kind == "lock":
+                cmd = {"capability": "lock", "command": "unlock" if action == "on" else "lock", "arguments": []}
+            else:
+                cmd = {"capability": "switch", "command": action, "arguments": []}
+        elif action == "brightness":
+            cmd = {"capability": "switchLevel", "command": "setLevel", "arguments": [int(value)]}
+        elif action == "temperature":
+            cmd = {"capability": "thermostatCoolingSetpoint", "command": "setCoolingSetpoint", "arguments": [float(value)]}
+        else:
+            raise ValueError(f"모르는 조작: {action}")
+        _req(f"{self._base()}/devices/{dev.id}/commands", "POST", {"commands": [{"component": "main", **cmd}]}, self._h())
+        return f"{dev.name}: {cmd['command']}"
+
+
+class Hue(_Backend):
+    def _base(self):
+        return self.acc.get("url") or f"https://{self.acc['bridge']}"
+
+    def _h(self):
+        return {"hue-application-key": self.secret()}
+
+    def devices(self) -> list[Device]:
+        out = []
+        data = _req(self._base() + "/clip/v2/resource/device", headers=self._h(), insecure=True) or {}
+        for d in data.get("data", []):
+            for s in d.get("services", []):
+                if s.get("rtype") == "light":
+                    out.append(Device(self.name, s["rid"], d.get("metadata", {}).get("name", s["rid"]), "light"))
+        return out
+
+    def act(self, dev: Device, action: str, value=None) -> str:
+        if action in ("on", "off"):
+            body = {"on": {"on": action == "on"}}
+        elif action == "brightness":
+            body = {"on": {"on": True}, "dimming": {"brightness": float(value)}}
+        else:
+            raise ValueError("휴 전구는 켜기·끄기·밝기만 돼요")
+        _req(f"{self._base()}/clip/v2/resource/light/{dev.id}", "PUT", body, self._h(), insecure=True)
+        return f"{dev.name}: {action}"
+
+    @staticmethod
+    def pair(bridge: str, url: str = "") -> str:
+        """브리지 버튼을 누른 뒤 부르면 앱 키를 받는다 (Hue 문서: POST /api, generateclientkey)."""
+        r = _req((url or f"https://{bridge}") + "/api", "POST", {"devicetype": "jarvis#pc", "generateclientkey": True}, insecure=True)
+        item = (r or [{}])[0]
+        if "success" not in item:
+            raise RuntimeError(f"브리지가 거절했어요: {item.get('error', {}).get('description', item)} (버튼을 누른 뒤 30초 안에 해 주세요)")
+        return item["success"]["username"]
+
+
+class Tuya(_Backend):
+    def _devs(self) -> list[dict]:
+        with open(self.acc["devices_json"], encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def devices(self) -> list[Device]:
+        out = []
+        for d in self._devs():
+            name = d.get("name") or d["id"]
+            cat = d.get("category", "")
+            kind = "light" if cat in ("dj", "dd", "xdd", "fwd") or "bulb" in name.lower() else "switch"
+            out.append(Device(self.name, d["id"], name, kind, "", {"ip": d.get("ip", ""), "key": d.get("key", ""),
+                                                                 "version": float(d.get("version") or 3.3)}))
+        return out
+
+    def act(self, dev: Device, action: str, value=None) -> str:
+        import tinytuya
+
+        x = dev.extra
+        cls = tinytuya.BulbDevice if dev.kind == "light" else tinytuya.OutletDevice
+        t = cls(dev.id, x["ip"] or "Auto", x["key"], version=x["version"])
+        if action == "on":
+            t.turn_on()
+        elif action == "off":
+            t.turn_off()
+        elif action == "brightness" and dev.kind == "light":
+            t.set_brightness_percentage(int(value))
+        else:
+            raise ValueError("투야 기기는 켜기·끄기(전구는 밝기)만 돼요")
+        return f"{dev.name}: {action}"
+
+
+BACKENDS = {"homeassistant": HomeAssistant, "smartthings": SmartThings, "hue": Hue, "tuya": Tuya}
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", "", s.lower())
+
+
+def match(devices: list[Device], said: str) -> list[Device]:
+    """'거실 불', '에어컨', '침대 옆 스탠드' 같은 말과 맞는 기기들. 이름이 겹치면 가장 많이 겹치는 것들."""
+    s = _norm(said)
+    if not s:
+        return []
+    exact = [d for d in devices if _norm(d.name) == s]
+    if exact:
+        return exact
+    want_kind = next((k for k, ws in KIND_WORDS.items() if any(w in s for w in ws)), None)
+    scored = []
+    for d in devices:
+        n = _norm(d.name)
+        score = 0.0
+        if n and (n in s or s in n):
+            score += 3
+        # 이름 글자 2개씩 겹치는 정도
+        grams = {n[i:i + 2] for i in range(len(n) - 1)}
+        score += sum(1 for i in range(len(s) - 1) if s[i:i + 2] in grams) * 0.5
+        if want_kind and d.kind == want_kind:
+            score += 1.5
+        elif want_kind and d.kind != want_kind:
+            score -= 2
+        if score > 0.9:
+            scored.append((score, d))
+    if not scored:
+        return []
+    best = max(sc for sc, _ in scored)
+    return [d for sc, d in scored if sc >= best - 0.01]
+
+
+class HomeHub(Part):
+    kind = Kind.HOME
+    name = "home-hub"
+    needs = Needs(30, 0)
+    source = "Home Assistant REST API, SmartThings API, Philips Hue CLIP v2, tinytuya"
+    license = "API 사용, tinytuya MIT"
+
+    def __init__(self, config, accounts=None, store=None) -> None:
+        super().__init__(config)
+        from jarvis.connect.accounts import Accounts
+        from jarvis.connect.secrets import SecretStore
+
+        self.accounts = accounts or Accounts(config.data_dir)
+        self.store = store or SecretStore(config.data_dir)
+
+    def available(self) -> bool:
+        return bool(self.accounts.list("home"))
+
+    def backends(self):
+        return [BACKENDS[a["provider"]](a, self.store) for a in self.accounts.list("home") if a.get("provider") in BACKENDS]
+
+    def all_devices(self) -> tuple[list[Device], list[str]]:
+        devs, errors = [], []
+        for b in self.backends():
+            try:
+                devs += b.devices()
+            except Exception as e:
+                errors.append(f"{b.name}: {e}")
+        return devs, errors
+
+    def find(self, said: str) -> tuple[list[Device], list[str]]:
+        devs, errors = self.all_devices()
+        return match(devs, said), errors
+
+    def _call(self, op: str = "devices", **kw):
+        if op == "devices":
+            devs, errors = self.all_devices()
+            return {"items": [asdict(d) | {"risky": d.risky} for d in devs], "errors": errors}
+        if op == "act":
+            dev = kw["device"]
+            if isinstance(dev, dict):
+                dev = Device(**{k: v for k, v in dev.items() if k in Device.__dataclass_fields__})
+            b = next(x for x in self.backends() if x.name == dev.backend)
+            return b.act(dev, kw["action"], kw.get("value"))
+        raise ValueError(f"모르는 스마트홈 일: {op}")

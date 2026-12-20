@@ -50,6 +50,38 @@ class Proactive:
             return False
         return True
 
+    def connected_news(self) -> list[Message]:
+        """연결한 메일·일정에서 먼저 알릴 것: 곧 시작하는 일정, 새로 온 메일 (제목만)."""
+        from jarvis.core.part import Kind
+
+        out: list[Message] = []
+        cc = self.j.cfg.connect
+        reg = self.j.registry
+        if cc.remind_events_minutes > 0 and reg.has(Kind.CALENDAR):
+            try:
+                r = reg.get(Kind.CALENDAR).call(op="upcoming", minutes=cc.remind_events_minutes)
+                for e in r["items"]:
+                    out.append(Message(f"곧 일정이 있어요: {e['start'][11:16]} {e['title']}" + (f" @{e['location']}" if e.get("location") else ""),
+                                       1.0, "event"))
+            except Exception as e:
+                import logging
+
+                logging.getLogger(__name__).info("일정 확인 실패: %s", e)
+        if cc.notify_new_mail and reg.has(Kind.MAIL):
+            try:
+                r = reg.get(Kind.MAIL).call(op="new_since_last")
+                items = r["items"]
+                if items:
+                    self.j.thinker.last_mails = items
+                    lines = [f"{i}. {m['sender']} - {m['subject']}" for i, m in enumerate(items[:5], 1)]
+                    more = f"\n외 {len(items) - 5}통" if len(items) > 5 else ""
+                    out.append(Message(f"새 메일 {len(items)}통\n" + "\n".join(lines) + more, 0.8, "mail"))
+            except Exception as e:
+                import logging
+
+                logging.getLogger(__name__).info("메일 확인 실패: %s", e)
+        return out
+
     def tick(self, now: float | None = None) -> list[Message]:
         now = time.time() if now is None else now
         cfg = self.j.cfg.proactive
@@ -67,6 +99,8 @@ class Proactive:
             else:
                 result = self.j.handle(text, unattended=True)  # 안전 장치를 거치고, 쓰고 계시면 먼저 물어봄
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
+
+        out += self.connected_news()
 
         idle_min = (now - self.j.thinker.last_input_time) / 60
         mc = self.j.cfg.mind

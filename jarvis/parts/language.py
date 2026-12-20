@@ -20,12 +20,17 @@ INTENTS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
+    "mail", "calendar", "home",
 ]
 
 _UNDERSTAND = (
     "너는 번역기다. 사용자의 말을 아래 JSON 하나로만 바꿔라. 판단하거나 대답하지 마라.\n"
     '{"intent": 다음 중 하나 ' + json.dumps(INTENTS) + ', "goal": 사용자가 원하는 것 한 줄, '
-    '"topic": 분야 한두 단어, "args": {필요한 값}, "feedback": -1~1 사이 숫자(칭찬 1, 지적 -1, 없으면 0)}'
+    '"topic": 분야 한두 단어, "args": {필요한 값}, "feedback": -1~1 사이 숫자(칭찬 1, 지적 -1, 없으면 0)}\n'
+    'mail(메일 확인·찾기·읽기·보내기·답장): args {"op": "recent"|"search"|"read"|"send"|"reply", "query", "number", "to"}. '
+    'calendar(일정 보기·추가·취소): args {"op": "list"|"add"|"delete"}. '
+    'home(집 기기 켜고 끄기): args {"op": "list"|"act", "device": 기기 이름, "action": "on"|"off"|"brightness"|"temperature", "value": 숫자}. '
+    '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 
 _DECIDE = (
@@ -122,9 +127,12 @@ class OllamaLanguage(Part):
                     break
         return "".join(parts)
 
-    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None) -> object:
+    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None, private: bool = False) -> object:
+        """private: 메일 본문처럼 학습 재료로 남기지 않을 것."""
         self._stream = stream if mode == "chat" else None
         out = self._run(mode, text, content, context)
+        if private:
+            return out
         try:  # 선생 답으로 배움 재료 창고에 남긴다 (자비스 자체 모델 학습용)
             from jarvis.mind.corpus import append
 

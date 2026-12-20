@@ -42,7 +42,7 @@ class LanguageRouter(Part):
     def _teacher(self, **kw):
         return self.reg.use(self.teacher).call(**kw)
 
-    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None) -> object:
+    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None, private: bool = False) -> object:
         kw = dict(mode=mode, text=text, content=content, context=context)
         if self._student_ready() and self.handoff is not None and self.handoff.owns(mode):
             try:
@@ -68,6 +68,8 @@ class LanguageRouter(Part):
             raise PartUnavailable("언어 부품(Ollama)이 꺼져 있고, 자체 모델은 이 일을 아직 맡지 않았어요")
         if stream is not None:
             kw["stream"] = stream
+        if private:
+            kw["private"] = True
         return self._teacher(**kw)
 
 
@@ -111,7 +113,7 @@ class SelfLMPart(Part):
         if self.running:
             self._start()
 
-    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None) -> object:
+    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None, private: bool = False) -> object:
         from jarvis.selflm.data import prompt_of
         from jarvis.selflm.handoff import parse_json
 

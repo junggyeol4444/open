@@ -49,7 +49,7 @@ class Events:
         if keep and self.data_dir is not None and kind in self.KEEP:
             from jarvis.mind.corpus import append
 
-            append(self.data_dir, "ui", {"type": kind, "text": text, **{k: v for k, v in extra.items() if k in ("files", "voice")}})
+            append(self.data_dir, "ui", {"type": kind, "text": text, **{k: v for k, v in extra.items() if k in ("files", "voice", "phone")}})
         return ev
 
     def after(self, n: int, wait: float = 25.0) -> list[dict]:
@@ -103,11 +103,27 @@ class _Streamer:
             self._send()
 
 
+PHONE_PAGE = """<!doctype html><html lang="ko"><meta charset="utf-8"><title>휴대폰으로 자비스</title>
+<style>body{font-family:'Malgun Gothic',system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.6}
+.box{border:1px solid #ddd;border-radius:12px;padding:14px;margin:12px 0}.box svg{width:200px;height:200px}code{word-break:break-all}</style>
+<h2>휴대폰에서 자비스 쓰기</h2>__BODY__</html>"""
+
+
 class ChatApp:
     def __init__(self, jarvis_factory, port: int = 0) -> None:
         self.events = Events()
-        self.token = secrets.token_urlsafe(16)
-        self.j = jarvis_factory(ask=self.events.ask, notify=lambda m: self.events.push("notify", m))
+        self._origin = threading.local()   # 지금 일을 시킨 곳 (창 / 텔레그램)
+        self.telegram = None
+        self.phone_server = None
+        self.j = jarvis_factory(ask=self._ask, notify=lambda m: self.events.push("notify", m))
+        from jarvis.connect.accounts import Accounts
+        from jarvis.connect.secrets import SecretStore
+
+        self.store = SecretStore(self.j.cfg.data_dir)
+        self.accounts = Accounts(self.j.cfg.data_dir)
+        # 휴대폰에 저장한 링크가 다시 켜도 되도록 비밀 키를 유지
+        self.token = self.store.get("ui:token") or secrets.token_urlsafe(24)
+        self.store.set("ui:token", self.token)
         self.events.data_dir = self.j.cfg.data_dir
         self.inbox = self.j.cfg.data_dir / "inbox"
         self.started = time.time()
@@ -131,8 +147,32 @@ class ChatApp:
             def _ok_token(self) -> bool:
                 return secrets.compare_digest(self.headers.get("X-Jarvis-Token", ""), app.token)
 
+            def _local(self) -> bool:
+                return self.client_address[0] in ("127.0.0.1", "::1")
+
+            def _html(self, code: int, html: str) -> None:
+                body = html.encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_GET(self):
-                if self.path.split("?")[0] == "/":
+                from urllib.parse import parse_qs, urlparse
+
+                u = urlparse(self.path)
+                if u.path == "/manifest.json":
+                    return self._json(200, {"name": "자비스", "short_name": "자비스", "start_url": "/", "display": "standalone",
+                                            "background_color": "#16181d", "theme_color": "#2563eb"})
+                if u.path == "/phone":
+                    if not self._local():
+                        return self._json(403, {"error": "PC 에서만 볼 수 있어요"})
+                    return self._html(200, app.phone_page())
+                if u.path == "/":
+                    k = (parse_qs(u.query).get("k") or [""])[0]
+                    if not self._local() and not secrets.compare_digest(k, app.token):
+                        return self._html(403, "<meta charset=utf-8><p>PC 의 자비스가 보여 준 링크(QR 코드)로 열어 주세요.</p>")
                     html = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", app.token)
                     body = html.encode("utf-8")
                     self.send_response(200)
@@ -178,8 +218,98 @@ class ChatApp:
                     return self._json(200, {"text": app.toggle(str(data.get("what", "")))})
                 self._json(404, {})
 
+        self._handler = H
+        self._serving = False
         self.server = ThreadingHTTPServer(("127.0.0.1", port), H)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}/"
+
+    # --- 허락 묻기: 텔레그램에서 시킨 일은 텔레그램으로, 나머지는 창으로 ------------------
+    def _ask(self, question: str) -> bool:
+        if getattr(self._origin, "src", "") == "telegram" and self.telegram is not None:
+            return self.telegram.ask(question)
+        return self.events.ask(question)
+
+    # --- 휴대폰 ------------------------------------------------------------
+    def phone_links(self) -> list[tuple[str, str]]:
+        from jarvis.remote.phone import lan_addresses
+
+        if self.phone_server is None:
+            return []
+        port = self.phone_server.server_address[1]
+        bind = self.phone_server.server_address[0]
+        addrs = lan_addresses() if bind in ("0.0.0.0", "") else [(bind, "지정한 주소")]
+        return [(f"http://{ip}:{port}/?k={self.token}", label) for ip, label in addrs]
+
+    def phone_on(self) -> str:
+        if self.phone_server is not None:
+            return self.phone_text()
+        cc = self.j.cfg.connect
+        try:
+            self.phone_server = ThreadingHTTPServer((cc.phone_bind, cc.phone_port), self._handler)
+        except OSError as e:
+            return f"휴대폰용 주소를 열지 못했어요 ({cc.phone_bind}:{cc.phone_port}): {e}"
+        threading.Thread(target=self.phone_server.serve_forever, daemon=True).start()
+        self.accounts.set_extra("phone_lan", True)
+        return self.phone_text()
+
+    def phone_off(self) -> str:
+        if self.phone_server is not None:
+            self.phone_server.shutdown()
+            self.phone_server.server_close()
+            self.phone_server = None
+        self.accounts.set_extra("phone_lan", False)
+        return "휴대폰용 주소를 닫았어요. 이제 이 PC 에서만 열려요."
+
+    def phone_text(self) -> str:
+        links = self.phone_links()
+        lines = ["휴대폰용 주소가 열려 있어요. PC 에서 아래 주소를 열면 QR 코드가 보여요 (휴대폰 카메라로 찍으면 열림):",
+                 self.url.rstrip("/") + "/phone"]
+        if not any("Tailscale" in l for _, l in links):
+            lines.append("밖(데이터)에서도 쓰려면 PC 와 휴대폰에 Tailscale 을 깔고 같은 계정으로 로그인하세요. 그러면 Tailscale 주소가 여기에 생겨요.")
+        tg = (self.accounts.get_extra("telegram") or {}).get("chat_id")
+        lines.append("텔레그램: " + ("연결됨 (밖에서도 대화 가능)" if tg else "`연결.bat` > 텔레그램 연결로 붙이면 공유기 설정 없이 밖에서도 대화할 수 있어요."))
+        lines.append("처음 열 때 윈도우 방화벽이 물으면 '개인 네트워크'만 허용해 주세요.")
+        return "\n".join(lines)
+
+    def phone_page(self) -> str:
+        from html import escape
+
+        from jarvis.remote.phone import qr_svg
+
+        links = self.phone_links()
+        if not links:
+            body = "<p>휴대폰용 주소가 닫혀 있어요. 채팅 창에 <b>/휴대폰 켜기</b> 라고 보내 주세요.</p>"
+        else:
+            body = "".join(f"<div class=box><b>{escape(label)}</b><br>{qr_svg(url)}<br><code>{escape(url)}</code></div>" for url, label in links)
+            body += ("<p>이 링크에는 비밀 키가 들어 있어요. 다른 사람에게 보내지 마세요. 휴대폰 크롬 메뉴의 '홈 화면에 추가'로 앱처럼 쓸 수 있어요.</p>"
+                     "<p>밖에서: PC 와 휴대폰에 Tailscale 을 깔고 같은 계정으로 로그인하면 'Tailscale' 주소가 생겨요.</p>")
+        return PHONE_PAGE.replace("__BODY__", body)
+
+    def phone_command(self, text: str) -> str:
+        if "끄기" in text or "닫" in text:
+            return self.phone_off()
+        if "켜기" in text or "열" in text:
+            return self.phone_on()
+        return self.phone_text() if self.phone_server else "휴대폰용 주소가 닫혀 있어요. '/휴대폰 켜기' 로 열 수 있어요 (같은 와이파이·Tailscale)."
+
+    # --- 텔레그램 -----------------------------------------------------------
+    def start_telegram(self, api: str | None = None, poll_timeout: int = 50) -> bool:
+        from jarvis.remote.telegram import API, TelegramBridge
+
+        if not self.j.cfg.connect.telegram:
+            return False
+        br = TelegramBridge(self.store, self.accounts, lambda t: self.handle(t, source="telegram"), api or API)
+        if not br.available():
+            return False
+        self.telegram = br
+        br.start(poll_timeout)
+        return True
+
+    def _away_minutes(self) -> float:
+        from jarvis.core.activity import system_idle_seconds
+
+        s = system_idle_seconds()
+        return (time.time() - self.j.thinker.last_input_time) / 60 if s is None else s / 60
 
     # --- 일 처리 ---------------------------------------------------------
     # --- 파일 -------------------------------------------------------------
@@ -209,8 +339,15 @@ class ChatApp:
     # --- 일 처리 ---------------------------------------------------------
     def handle(self, text: str, source: str = "chat", files: list[str] | None = None) -> str:
         files = files or []
+        self._origin.src = source
         if source == "chat":
             self.events.push("user", text, files=[display_name(f) for f in files])
+        elif source == "telegram":
+            self.events.push("user", text, phone=True)
+        if text.startswith("/휴대폰"):
+            reply = self.phone_command(text)
+            self.events.push("reply", reply)
+            return reply
         self.events.push("status", "생각하는 중...")
         stream = _Streamer(self.events)
         try:
@@ -296,8 +433,14 @@ class ChatApp:
         interval = max(10.0, self.j.cfg.proactive.heartbeat_minutes * 60)
         while not self._stop.wait(interval):
             try:
+                away = self._away_minutes() >= 10
                 for m in self.j.tick():
                     self.events.push("proactive", m.text)
+                    if away and self.telegram is not None and self.telegram.chat_id:
+                        try:  # PC 앞에 안 계시면 휴대폰으로도
+                            self.telegram.send(m.text)
+                        except Exception as e:
+                            log.info("텔레그램 알림 실패: %s", e)
             except Exception as e:
                 log.warning("하트비트 실패: %s", e)
 
@@ -316,10 +459,15 @@ class ChatApp:
     def start_background(self, open_window: bool = False) -> None:
         """서버를 뒤에서 돌린다 (알림 영역 아이콘과 같이 쓸 때)."""
         self._prepare(open_window)
+        self._serving = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def _prepare(self, open_window: bool) -> None:
         threading.Thread(target=self._heartbeat, daemon=True).start()
+        if self.j.cfg.connect.phone_lan or self.accounts.get_extra("phone_lan"):
+            log.info(self.phone_on())
+        if self.start_telegram():
+            self.events.push("notify", "텔레그램과 연결돼 있어요. 밖에서도 휴대폰으로 대화할 수 있어요.")
         if self.j.cfg.parts.watch_user:
             if self.j.start_watching():
                 self.events.push("notify", "정결 님 조작을 보고 배우는 중이에요 (비밀번호 칸·로그인·은행·결제 창은 기록 안 함). 끄려면 '보고 배우기' 단추.")
@@ -330,11 +478,13 @@ class ChatApp:
     def serve(self, open_window: bool = True) -> None:
         self._prepare(open_window)
         print(f"채팅 창: {self.url}  (끄려면 이 창에서 Ctrl+C)")
+        self._serving = True
         try:
             self.server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
+            self._serving = False  # 여기 왔으면 이미 멈춘 상태
             self.close()
 
     def close(self) -> None:
@@ -342,9 +492,18 @@ class ChatApp:
             return
         self._stop.set()
         self.voice_on = False
-        try:
-            self.server.shutdown()
-        except Exception:
-            pass
+        if self.telegram is not None:
+            self.telegram.stop()
+        if self.phone_server is not None:
+            try:
+                self.phone_server.shutdown()
+                self.phone_server.server_close()
+            except Exception:
+                pass
+        if self._serving:  # serve_forever 를 안 돌렸으면 shutdown 은 끝없이 기다림
+            try:
+                self.server.shutdown()
+            except Exception:
+                pass
         self.server.server_close()
         self.j.close()

@@ -97,6 +97,18 @@ class SelfLMConfig:
 
 
 @dataclass
+class ConnectConfig:
+    """메일·일정·스마트홈·휴대폰 연결 (계정은 `jarvis 연결` 로 추가, 비밀번호는 윈도우 자격 증명 관리자에)."""
+    notify_new_mail: bool = True        # 새 메일이 오면 제목을 먼저 알려 줌 (하트비트마다 확인)
+    remind_events_minutes: int = 15     # 일정 시작 몇 분 전에 알려 줄지 (0 이면 안 알림)
+    learn_from_mail: bool = False       # 메일 본문을 자체 모델 학습 재료로 남길지 (인증 번호·개인 정보가 섞여서 기본은 안 남김)
+    phone_lan: bool = False             # 휴대폰(같은 와이파이)에서 채팅 창 쓰기. 켜면 고정 포트로 집 안 네트워크에 엶
+    phone_port: int = 8765
+    phone_bind: str = "0.0.0.0"         # Tailscale 주소만 열려면 그 주소(100.x.x.x)를 넣기
+    telegram: bool = True               # 텔레그램 봇을 연결해 두었으면 밖에서도 대화
+
+
+@dataclass
 class Config:
     home: Path = field(default_factory=lambda: Path.home() / ".jarvis")
     budget: Budget = field(default_factory=Budget)
@@ -104,6 +116,7 @@ class Config:
     proactive: ProactiveConfig = field(default_factory=ProactiveConfig)
     parts: PartsConfig = field(default_factory=PartsConfig)
     selflm: SelfLMConfig = field(default_factory=SelfLMConfig)
+    connect: ConnectConfig = field(default_factory=ConnectConfig)
 
     @property
     def data_dir(self) -> Path:
