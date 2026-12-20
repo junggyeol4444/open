@@ -300,3 +300,23 @@ def test_barge_in_with_real_vad(wcfg, tmp_path):
         d2(f * 0.05)
     hits = [d2(f) for f in frames[12:]]
     assert any(hits), "사람 말에 안 끊김"
+
+
+@win
+def test_check_auto_measures_parts_and_gpu(tmp_path):
+    """jarvis 점검(auto): 부품을 하나씩 켜서 실제 사용량을 재고, 자체 모델 학습 속도를 잰다."""
+    import json as _json
+    import subprocess
+
+    home = str(tmp_path / "home").replace("\\", "/")
+    cfgf = tmp_path / "j.toml"
+    cfgf.write_text(f'home = "{home}"\n[parts]\nwhisper_model = "tiny"\n', encoding="utf-8")
+    r = subprocess.run([sys.executable, "-m", "jarvis", "check", "auto", "--config", str(cfgf)],
+                       capture_output=True, text=True, encoding="utf-8", timeout=900)
+    print(r.stdout[-3000:], r.stderr[-2000:])
+    assert r.returncode == 0
+    rep = _json.loads((tmp_path / "home" / "check_report.json").read_text(encoding="utf-8"))
+    assert rep.get("measured"), "부품 사용량을 못 잼"
+    assert any(v["ram_mb"] > 50 for v in rep["measured"].values())
+    assert rep.get("gpu", {}).get("results")
+    assert (tmp_path / "home" / "measured.json").exists()

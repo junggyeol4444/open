@@ -8,6 +8,7 @@
   jarvis app        채팅 창 열기 (글로 대화 + 음성 켜기 단추 + 보고 배우기)
   jarvis tray       알림 영역(시계 옆) 아이콘으로 뒤에서 켜 두기 (윈도우 시작 때 켜기도 여기서)
   jarvis autostart on|off   윈도우 시작할 때 알림 영역에 같이 켜기
+  jarvis 점검       이 PC 에서 마이크·스피커·호출어·부품 사용량·그래픽카드 학습을 재고 설정 맞추기 (check)
 """
 
 from __future__ import annotations
@@ -155,7 +156,7 @@ def _windows_setup() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="jarvis")
-    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models", "app", "tray", "autostart"])
+    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models", "app", "tray", "autostart", "check", "점검"])
     ap.add_argument("--voice", action="store_true")
     ap.add_argument("--no-window", action="store_true", help="app: 창을 띄우지 않고 서버만")
     ap.add_argument("value", nargs="?", default="", help="autostart: on 또는 off")
@@ -188,6 +189,12 @@ def main(argv: list[str] | None = None) -> int:
     j = Jarvis(load_config(args.config), ask=_ask, notify=_notify)
     if args.command == "doctor":
         _print_parts(j)
+        j.close()
+        return 0
+    if args.command in ("check", "점검"):
+        from jarvis.check import run_check
+
+        run_check(j, ask=_ask, auto=args.value == "auto")
         j.close()
         return 0
     if args.command == "models":

@@ -70,6 +70,9 @@ class Jarvis:
         self.proactive = Proactive(self)
         self.memory.embedder = self._embed
         self.load_memory_file()
+        from jarvis.check import apply_measured
+
+        apply_measured(self)  # `jarvis 점검`으로 잰 실제 부품 사용량이 있으면 그걸로 한도 계산
         from jarvis.selflm.part import LanguageRouter
 
         self.router = next((p for p in self.registry.all() if isinstance(p, LanguageRouter)), None)

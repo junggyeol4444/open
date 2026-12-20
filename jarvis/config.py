@@ -133,11 +133,50 @@ def _merge(obj, data: dict) -> None:
 
 
 def load_config(path: str | Path | None = None) -> Config:
+    """기본값 < 점검 결과(tuned.toml, `jarvis 점검`이 씀) < 정결 님 설정(jarvis.toml) 순서로 덮어쓴다."""
     cfg = Config()
     candidates = [Path(path)] if path else [Path("jarvis.toml"), cfg.home / "jarvis.toml"]
-    for p in candidates:
-        if p.is_file():
-            with p.open("rb") as fh:
-                _merge(cfg, tomllib.load(fh))
-            break
+    user = next((p for p in candidates if p.is_file()), None)
+    user_data = {}
+    if user is not None:
+        with user.open("rb") as fh:
+            user_data = tomllib.load(fh)
+        if "home" in user_data:
+            cfg.home = Path(user_data["home"]).expanduser()
+    tuned = cfg.home / "tuned.toml"
+    if tuned.is_file():
+        with tuned.open("rb") as fh:
+            _merge(cfg, tomllib.load(fh))
+    _merge(cfg, user_data)
     return cfg
+
+
+def save_tuned(cfg: Config, values: dict) -> Path:
+    """점검 결과를 tuned.toml 에 저장한다. values: {"parts": {"barge_in_level": 0.08}, ...}"""
+    p = cfg.home / "tuned.toml"
+    old: dict = {}
+    if p.is_file():
+        with p.open("rb") as fh:
+            old = tomllib.load(fh)
+    for sec, kv in values.items():
+        old.setdefault(sec, {}).update(kv)
+
+    def fmt(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, (int, float)):
+            return repr(v)
+        if isinstance(v, list):
+            return "[" + ", ".join(fmt(x) for x in v) + "]"
+        return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    lines = ["# jarvis 점검이 잰 값으로 맞춘 설정. jarvis.toml 에 같은 값이 있으면 그쪽이 우선.", ""]
+    for sec, kv in old.items():
+        if not isinstance(kv, dict):
+            continue
+        lines.append(f"[{sec}]")
+        lines += [f"{k} = {fmt(v)}" for k, v in kv.items()]
+        lines.append("")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("\n".join(lines), encoding="utf-8")
+    return p
