@@ -5,6 +5,8 @@
 - chat    : 정결 님과 나눈 대화 (말, 대답, 칭찬·지적)
 - web     : 자비스가 읽은 웹 페이지 본문과 주소
 - demo    : 정결 님이 직접 한 조작과 그때 화면 (보고 배우기)
+- file    : 정결 님이 채팅 창에 보낸 파일의 글
+- ui      : 채팅 창에 보이는 대화 기록 (다시 열면 이어서 보임)
 
 저장 방식 (정결 님 요청: 용량·자원은 최소로, 성능은 그대로)
 - 쓰는 동안: 그날 파일(종류/날짜.jsonl)에 한 줄씩 덧붙이기만 한다 (압축 안 함 -> 평소 CPU 거의 안 씀)
@@ -50,11 +52,11 @@ def _load_seen(data_dir: Path, kind: str) -> set:
     return _seen[tag]
 
 
-_NO_DEDUP = {"demo", "chat"}  # 조작·대화는 같은 일이 반복되는 것 자체가 배울 거리라 중복을 지우지 않음
+_NO_DEDUP = {"demo", "chat", "ui"}  # 조작·대화·채팅 창 기록은 같은 일이 반복되는 것 자체가 배울 거리라 중복을 지우지 않음
 
 
 def append(data_dir: Path, kind: str, record: dict) -> bool:
-    """kind: teacher | chat | web | demo. teacher·web 은 똑같은 기록이 이미 있으면 False."""
+    """kind: teacher | chat | web | demo | file | ui. teacher·web 은 똑같은 기록이 이미 있으면 False."""
     rec = {"t": time.time(), **record}
     path = corpus_dir(data_dir) / kind / f"{time.strftime('%Y-%m-%d')}.jsonl"
     with _lock:

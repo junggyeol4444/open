@@ -30,6 +30,14 @@
   footer { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); background:var(--panel); }
   textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:14px; background:var(--bg); color:var(--text); max-height:160px; }
   footer button { border:0; background:var(--me); color:#fff; border-radius:12px; padding:0 16px; font-size:14px; cursor:pointer; }
+  footer button.plain { background:transparent; color:var(--text); border:1px solid var(--line); padding:0 12px; }
+  .day { align-self:center; color:var(--muted); font-size:11px; border-top:1px solid var(--line); padding-top:4px; margin-top:6px; min-width:50%; text-align:center; }
+  #more { align-self:center; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:12px; padding:4px 12px; font-size:12px; cursor:pointer; }
+  .files { font-size:12px; opacity:.85; margin-bottom:4px; }
+  #chips { display:flex; flex-wrap:wrap; gap:6px; padding:0 12px; }
+  .chip { font-size:12px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:3px 8px; }
+  .chip b { cursor:pointer; margin-left:6px; font-weight:normal; color:var(--muted); }
+  body.drag #log { outline:3px dashed var(--me); outline-offset:-8px; }
 </style>
 </head>
 <body>
@@ -42,8 +50,11 @@
 </header>
 <div id="log"></div>
 <div id="status"></div>
+<div id="chips"></div>
 <footer>
-  <textarea id="input" rows="1" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
+  <button id="attach" class="plain" title="파일 붙이기 (창에 끌어다 놓아도 돼요)">📎</button>
+  <input id="file" type="file" multiple hidden>
+  <textarea id="input" rows="1" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈, 파일은 끌어다 놓기)"></textarea>
   <button id="send">보내기</button>
 </footer>
 <script>
@@ -68,13 +79,60 @@ function render(text) {
   return frag;
 }
 
-function add(cls, text, extra) {
+function dayOf(t) { return new Date(t * 1000).toLocaleDateString("ko-KR", { year:"numeric", month:"long", day:"numeric", weekday:"short" }); }
+let lastDay = "";
+
+function bubble(cls, text, extra, files) {
   const d = document.createElement("div");
   d.className = cls + (extra || "");
+  if (files && files.length) { const f = document.createElement("div"); f.className = "files"; f.textContent = "📎 " + files.join(", "); d.appendChild(f); }
   d.appendChild(render(text));
+  return d;
+}
+
+function add(cls, text, extra, files, t) {
+  const day = dayOf(t || Date.now() / 1000);
+  if (day !== lastDay) { const s = document.createElement("div"); s.className = "day"; s.textContent = day; log.appendChild(s); lastDay = day; }
+  const d = bubble(cls, text, extra, files);
   log.appendChild(d);
   log.scrollTop = log.scrollHeight;
   return d;
+}
+
+// --- 지난 대화 기록 (창을 다시 열어도 이어서 보임) ---
+let oldest = null;
+async function loadHistory() {
+  const rows = await api("/api/history" + (oldest ? "?before=" + oldest : ""));
+  const more = document.getElementById("more"); if (more) more.remove();
+  if (!rows.length) return;
+  oldest = rows[0].t;
+  const frag = document.createDocumentFragment();
+  let day = "";
+  for (const r of rows) {
+    const dd = dayOf(r.t);
+    if (dd !== day) { const s = document.createElement("div"); s.className = "day"; s.textContent = dd; frag.appendChild(s); day = dd; }
+    frag.appendChild(bubble(r.type === "user" ? "msg me" : "msg bot", r.text, r.voice ? " voice" : "", r.files));
+  }
+  if (rows.length >= 100) { const b = document.createElement("button"); b.id = "more"; b.textContent = "더 보기"; b.onclick = () => { const h = log.scrollHeight; loadHistory().then(() => { log.scrollTop = log.scrollHeight - h; }); }; frag.prepend(b); }
+  const first = log.firstChild;
+  const wasEmpty = !first;
+  log.insertBefore(frag, first);
+  if (!lastDay) lastDay = day;
+  if (wasEmpty) log.scrollTop = log.scrollHeight;
+}
+
+// --- 대답이 글자씩 나오기 ---
+let streaming = null;
+function addDelta(text) {
+  if (!streaming) { streaming = add("msg bot", ""); streaming.dataset.raw = ""; }
+  streaming.dataset.raw += text;
+  streaming.textContent = streaming.dataset.raw;
+  log.scrollTop = log.scrollHeight;
+}
+function finishReply(ev) {
+  if (streaming) { streaming.textContent = ""; streaming.appendChild(render(ev.text)); streaming = null; }
+  else add("msg bot", ev.text, "", null, ev.t);
+  statusEl.textContent = "";
 }
 
 function addAsk(ev) {
@@ -96,9 +154,10 @@ async function poll() {
       const evs = await api("/api/events?after=" + after);
       for (const ev of evs) {
         after = Math.max(after, ev.id);
-        if (ev.type === "user") add("msg me", ev.text, ev.voice ? " voice" : "");
-        else if (ev.type === "reply") { add("msg bot", ev.text); statusEl.textContent = ""; }
-        else if (ev.type === "proactive") add("msg bot", ev.text);
+        if (ev.type === "user") add("msg me", ev.text, ev.voice ? " voice" : "", ev.files, ev.t);
+        else if (ev.type === "delta") addDelta(ev.text);
+        else if (ev.type === "reply") finishReply(ev);
+        else if (ev.type === "proactive") add("msg bot", ev.text, "", null, ev.t);
         else if (ev.type === "ask") addAsk(ev);
         else if (ev.type === "status") statusEl.textContent = ev.text;
         else add("note", ev.text);
@@ -107,11 +166,44 @@ async function poll() {
   }
 }
 
+// --- 파일 붙이기 (끌어다 놓기, 📎 버튼) ---
+let pending = [];  // {name, path}
+const chips = document.getElementById("chips");
+function drawChips() {
+  chips.textContent = "";
+  pending.forEach((f, i) => {
+    const c = document.createElement("span"); c.className = "chip"; c.textContent = "📎 " + f.name;
+    const x = document.createElement("b"); x.textContent = "✕"; x.title = "빼기"; x.onclick = () => { pending.splice(i, 1); drawChips(); };
+    c.appendChild(x); chips.appendChild(c);
+  });
+}
+async function upload(files) {
+  for (const f of files) {
+    if (f.size > 50 * 1024 * 1024) { add("note", f.name + ": 50MB 넘는 파일은 못 받아요"); continue; }
+    statusEl.textContent = f.name + " 올리는 중...";
+    try {
+      const r = await fetch("/api/upload", { method: "POST", headers: { "X-Jarvis-Token": TOKEN, "X-File-Name": encodeURIComponent(f.name), "Content-Type": "application/octet-stream" }, body: f }).then(r => r.json());
+      if (r.path) pending.push({ name: f.name, path: r.path }); else add("note", f.name + ": " + (r.error || "못 올렸어요"));
+    } catch (e) { add("note", f.name + ": 못 올렸어요"); }
+  }
+  statusEl.textContent = ""; drawChips(); input.focus();
+}
+document.getElementById("attach").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = e => { upload([...e.target.files]); e.target.value = ""; };
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; document.body.classList.add("drag"); });
+window.addEventListener("dragleave", e => { dragDepth--; if (dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("drag"); } });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove("drag"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });
+input.addEventListener("paste", e => { const fs = [...(e.clipboardData || {}).files || []]; if (fs.length) { e.preventDefault(); upload(fs); } });
+
 function send() {
   const text = input.value.trim();
-  if (!text) return;
+  if (!text && !pending.length) return;
+  const files = pending.map(f => f.path);
+  pending = []; drawChips();
   input.value = ""; input.style.height = "auto";
-  api("/api/send", { text });
+  api("/api/send", { text, files });
 }
 document.getElementById("send").onclick = send;
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -127,7 +219,7 @@ document.getElementById("voiceBtn").onclick = () => toggle("voice");
 document.getElementById("watchBtn").onclick = () => toggle("watch");
 document.getElementById("selfBtn").onclick = () => api("/api/send", { text: "/자체모델" });
 document.getElementById("helpBtn").onclick = () => api("/api/send", { text: "/도움" });
-poll(); refresh(); setInterval(refresh, 10000);
+loadHistory().finally(poll); refresh(); setInterval(refresh, 10000);
 input.focus();
 </script>
 </body>

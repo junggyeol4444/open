@@ -88,11 +88,28 @@ class Jarvis:
             return None
         return self.registry.get(Kind.EMBED).call(texts=texts, query=query)
 
-    def handle(self, text: str, unattended: bool = False) -> str:
-        """unattended: 예약·먼저 하기처럼 정결 님이 방금 시키지 않은 일."""
+    def handle(self, text: str, unattended: bool = False, stream=None) -> str:
+        """unattended: 예약·먼저 하기처럼 정결 님이 방금 시키지 않은 일.
+        stream: 대답 조각을 받을 함수 (채팅 창에서 글자씩 보이게)."""
         with self._lock:
             self.gate.begin_task(unattended)
-            reply = self.thinker.handle(text)
+            self.thinker.stream_cb = stream
+            try:
+                reply = self.thinker.handle(text)
+            finally:
+                self.thinker.stream_cb = None
+            self.registry.enforce()
+            return reply
+
+    def handle_files(self, text: str, paths: list[str], stream=None) -> str:
+        """채팅 창에 끌어다 놓은 파일과 함께 온 말."""
+        with self._lock:
+            self.gate.begin_task(False)
+            self.thinker.stream_cb = stream
+            try:
+                reply = self.thinker.handle_with_files(text, paths)
+            finally:
+                self.thinker.stream_cb = None
             self.registry.enforce()
             return reply
 

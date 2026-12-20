@@ -46,6 +46,10 @@ def examples(data_dir, limit_prompt: int = 700, limit_answer: int = 300):
         text = r.get("text", "")
         for i in range(0, min(len(text), 6000), 400):
             yield "web", f"[read]\n{r.get('title', '')}".encode("utf-8"), text[i:i + 400].encode("utf-8")
+    for r in read(data_dir, "file"):  # 정결 님이 보낸 파일 글
+        text = r.get("text", "")
+        for i in range(0, min(len(text), 6000), 400):
+            yield "file", f"[file]\n{r.get('name', '')}".encode("utf-8"), text[i:i + 400].encode("utf-8")
     for r in read(data_dir, "demo"):
         yield "demo", prompt_of("watch", r.get("view", ""), limit=limit_prompt), to_text(r.get("action", {})).encode("utf-8")
 

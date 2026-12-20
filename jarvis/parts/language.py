@@ -89,20 +89,41 @@ class OllamaLanguage(Part):
         except Exception:
             pass
 
-    def _chat(self, system: str, user: str, as_json: bool = False) -> str:
+    def _chat(self, system: str, user: str, as_json: bool = False, stream=None) -> str:
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "stream": False,
+            "stream": stream is not None,
             "think": False,
             "options": {"temperature": 0.2},
         }
         if as_json:
             body["format"] = "json"
-        out = post_json(self.url + "/api/chat", body)
-        return out.get("message", {}).get("content", "")
+        if stream is None:
+            out = post_json(self.url + "/api/chat", body)
+            return out.get("message", {}).get("content", "")
+        # 글자씩 받기: Ollama 는 줄마다 JSON 한 덩어리를 보낸다
+        import json as _json
+        import urllib.request
 
-    def _call(self, mode: str, text: str = "", content: str = "", context: str = "") -> object:
+        req = urllib.request.Request(self.url + "/api/chat", data=_json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        parts = []
+        with urllib.request.urlopen(req, timeout=300) as r:
+            for line in r:
+                if not line.strip():
+                    continue
+                d = _json.loads(line.decode("utf-8"))
+                piece = d.get("message", {}).get("content", "")
+                if piece:
+                    parts.append(piece)
+                    stream(piece)
+                if d.get("done"):
+                    break
+        return "".join(parts)
+
+    def _call(self, mode: str, text: str = "", content: str = "", context: str = "", stream=None) -> object:
+        self._stream = stream if mode == "chat" else None
         out = self._run(mode, text, content, context)
         try:  # 선생 답으로 배움 재료 창고에 남긴다 (자비스 자체 모델 학습용)
             from jarvis.mind.corpus import append
@@ -160,7 +181,7 @@ class OllamaLanguage(Part):
                 "너는 자비스다. 아래 기억만 참고해서 한국어로 짧게 답해라. "
                 "기억에 없는 사실은 지어내지 말고 모른다고 해라.\n" + context
             )
-            return self._chat(sys_prompt, text)
+            return self._chat(sys_prompt, text, stream=getattr(self, "_stream", None))
         raise ValueError(mode)
 
 

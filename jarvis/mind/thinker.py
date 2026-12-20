@@ -77,6 +77,7 @@ class Thinker:
         self.backups_dir = None  # app 이 정해 줌
         self.data_dir = None     # app 이 정해 줌 (배움 재료 창고)
         self.learner = None      # app 이 정해 줌 (인터넷 스스로 학습)
+        self.stream_cb = None    # 채팅 창이 정해 줌: 대답을 글자씩 보내기
         self.last_backup: str = ""
 
     # --- 이해 ------------------------------------------------------------
@@ -213,6 +214,53 @@ class Thinker:
         lines += ["[지금 붙잡고 있는 것]", self.wm.as_text()]
         return "\n".join(lines)
 
+    def handle_with_files(self, text: str, paths: list[str]) -> str:
+        """채팅 창에 끌어다 놓은 파일과 함께 온 말. 파일을 읽고 그 내용을 재료로 대답한다."""
+        from jarvis.mind.files import display_name, read_attachment, to_png
+        from jarvis.parts.screen import OllamaVision
+
+        self.last_input_time = time.time()
+        text = text.strip() or "이 파일을 보고 무엇인지 짧게 알려줘."
+        blocks, notes = [], []
+        for path in paths:
+            try:
+                info = read_attachment(path)
+            except Exception as e:
+                notes.append(f"{path}: 못 읽음 ({e})")
+                continue
+            if info["kind"] == "text":
+                blocks.append(f"[파일 {info['name']}]\n{info['text']}")
+                if self.data_dir is not None:
+                    from jarvis.mind.corpus import append
+
+                    append(self.data_dir, "file", {"name": info["name"], "text": info["text"]})
+            elif info["kind"] == "image":
+                vision = self.reg.find(OllamaVision)
+                if vision is not None and vision.available():
+                    try:
+                        desc = self.reg.use(vision).call(png=to_png(Path(path)), question=f"사용자의 말: \"{text}\". 이 그림을 보고 한국어로 답해라.")
+                        blocks.append(f"[그림 {info['name']}에 대한 화면 이해 모델의 답]\n{desc}")
+                    except Exception as e:
+                        notes.append(f"{info['name']}: 그림을 못 봤어요 ({e})")
+                else:
+                    notes.append(f"{info['name']}: 그림을 보려면 화면 이해 모델(qwen3-vl:2b)이 필요해요")
+            else:
+                notes.append(f"{info['name']}: 이 종류의 파일은 아직 못 읽어요 ({info['size']:,}바이트)")
+        self.memory.add("user", f"{text} (파일: {', '.join(display_name(p) for p in paths)})")
+        lang = self._part(Kind.LANGUAGE)
+        if not blocks:
+            reply = "\n".join(notes) or "파일을 읽지 못했어요."
+        elif lang is None:
+            reply = "언어 부품이 꺼져 있어서 파일 내용만 보여 드려요.\n" + "\n\n".join(b[:1500] for b in blocks)
+        else:
+            kw = {"stream": self.stream_cb} if self.stream_cb is not None else {}
+            ctx = self._context_for_chat(text) + "\n\n[정결 님이 보낸 파일]\n" + "\n\n".join(blocks)[:24000]
+            reply = str(lang.call(mode="chat", text=text, context=ctx, **kw))
+            if notes:
+                reply += "\n\n" + "\n".join(notes)
+        self.memory.add("assistant", reply)
+        return reply
+
     def _screen_answer(self, text: str) -> Outcome | None:
         """'이거 뭐야', '지금 화면에 뭐 있어' 처럼 화면을 가리키는 말이면 지금 화면을 보고 답한다 (스카이다이브처럼).
 
@@ -252,7 +300,8 @@ class Thinker:
             if facts:
                 return Outcome(True, "기억하는 것: " + " / ".join(facts))
             return Outcome(False, "지금은 대화용 언어 부품이 꺼져 있어요. Ollama를 켜면 대화할 수 있어요.")
-        return Outcome(True, str(lang.call(mode="chat", text=text, context=self._context_for_chat(text))))
+        kw = {"stream": self.stream_cb} if self.stream_cb is not None else {}
+        return Outcome(True, str(lang.call(mode="chat", text=text, context=self._context_for_chat(text), **kw)))
 
     def _do_remember(self, a, u, text) -> Outcome:
         fact = (a.get("fact") or u.get("goal") or text).strip()

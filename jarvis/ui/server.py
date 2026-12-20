@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from jarvis.commands import run_command
+from jarvis.mind.files import display_name
 
 log = logging.getLogger(__name__)
 PAGE = Path(__file__).with_name("index.html")
@@ -30,18 +31,26 @@ PAGE = Path(__file__).with_name("index.html")
 class Events:
     """채팅 창으로 보낼 일들 (긴 폴링으로 가져감)."""
 
-    def __init__(self) -> None:
+    KEEP = {"user", "reply", "proactive"}  # 대화 기록으로 남기는 종류
+
+    def __init__(self, data_dir=None) -> None:
+        self.data_dir = data_dir
         self.items: list[dict] = []
         self.cv = threading.Condition()
         self.answers: dict[str, bool] = {}
         self.answer_cv = threading.Condition()
 
-    def push(self, kind: str, text: str, **extra) -> dict:
+    def push(self, kind: str, text: str, keep: bool = True, **extra) -> dict:
+        """keep=False: 인사처럼 대화 기록에 남길 필요 없는 것."""
         with self.cv:
             ev = {"id": len(self.items) + 1, "type": kind, "text": text, "t": time.time(), **extra}
             self.items.append(ev)
             self.cv.notify_all()
-            return ev
+        if keep and self.data_dir is not None and kind in self.KEEP:
+            from jarvis.mind.corpus import append
+
+            append(self.data_dir, "ui", {"type": kind, "text": text, **{k: v for k, v in extra.items() if k in ("files", "voice")}})
+        return ev
 
     def after(self, n: int, wait: float = 25.0) -> list[dict]:
         with self.cv:
@@ -68,11 +77,40 @@ class Events:
             self.answer_cv.notify_all()
 
 
+class _Streamer:
+    """대답 조각을 0.1초씩 모아서 채팅 창에 보낸다 (조각마다 보내면 너무 잦아서)."""
+
+    def __init__(self, events: Events) -> None:
+        self.events = events
+        self.buf: list[str] = []
+        self.last = 0.0
+        self.lock = threading.Lock()
+
+    def __call__(self, piece: str) -> None:
+        with self.lock:
+            self.buf.append(piece)
+            if time.monotonic() - self.last >= 0.1:
+                self._send()
+
+    def _send(self) -> None:
+        if self.buf:
+            self.events.push("delta", "".join(self.buf))
+            self.buf = []
+        self.last = time.monotonic()
+
+    def flush(self) -> None:
+        with self.lock:
+            self._send()
+
+
 class ChatApp:
     def __init__(self, jarvis_factory, port: int = 0) -> None:
         self.events = Events()
         self.token = secrets.token_urlsafe(16)
         self.j = jarvis_factory(ask=self.events.ask, notify=lambda m: self.events.push("notify", m))
+        self.events.data_dir = self.j.cfg.data_dir
+        self.inbox = self.j.cfg.data_dir / "inbox"
+        self.started = time.time()
         self.voice_on = False
         self._voice_thread = None
         self._stop = threading.Event()
@@ -110,17 +148,28 @@ class ChatApp:
                     return self._json(200, app.events.after(n))
                 if self.path == "/api/status":
                     return self._json(200, app.status())
+                if self.path.startswith("/api/history"):
+                    before = float(self.path.split("before=")[-1]) if "before=" in self.path else app.started
+                    return self._json(200, app.history(before))
                 self._json(404, {})
 
             def do_POST(self):
                 if not self._ok_token():
                     return self._json(403, {"error": "token"})
                 n = int(self.headers.get("Content-Length", "0") or 0)
+                if self.path == "/api/upload":
+                    if n > 50 * 2**20:
+                        return self._json(413, {"error": "50MB 넘는 파일은 못 받아요"})
+                    from urllib.parse import unquote
+
+                    name = unquote(self.headers.get("X-File-Name", "file"))
+                    return self._json(200, {"path": app.save_upload(name, self.rfile.read(n))})
                 data = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
                 if self.path == "/api/send":
                     text = str(data.get("text", "")).strip()
-                    if text:
-                        threading.Thread(target=app.handle, args=(text,), daemon=True).start()
+                    files = [str(f) for f in data.get("files", []) if app.is_upload(str(f))]
+                    if text or files:
+                        threading.Thread(target=app.handle, args=(text,), kwargs={"files": files}, daemon=True).start()
                     return self._json(200, {"ok": True})
                 if self.path == "/api/answer":
                     app.events.answer(str(data.get("ask_id", "")), bool(data.get("yes")))
@@ -133,16 +182,50 @@ class ChatApp:
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}/"
 
     # --- 일 처리 ---------------------------------------------------------
-    def handle(self, text: str, source: str = "chat") -> str:
-        if source == "chat":
-            self.events.push("user", text)
-        self.events.push("status", "생각하는 중...")
+    # --- 파일 -------------------------------------------------------------
+    def save_upload(self, name: str, data: bytes) -> str:
+        import re as _re
+
+        safe = _re.sub(r'[\\/:*?"<>|]+', "_", Path(name).name)[:120] or "file"
+        self.inbox.mkdir(parents=True, exist_ok=True)
+        p = self.inbox / f"{time.strftime('%Y%m%d-%H%M%S')}_{secrets.token_hex(2)}_{safe}"
+        p.write_bytes(data)
+        return str(p)
+
+    def is_upload(self, path: str) -> bool:
         try:
-            out = run_command(self.j, text)
-            reply = out if out is not None else self.j.handle(text)
+            return Path(path).resolve().parent == self.inbox.resolve() and Path(path).exists()
+        except Exception:
+            return False
+
+    # --- 대화 기록 ----------------------------------------------------------
+    def history(self, before: float, limit: int = 100) -> list[dict]:
+        """before 보다 앞선 대화 기록 (오래된 순). 지난 대화도 다시 열면 보인다."""
+        from jarvis.mind.corpus import read
+
+        rows = [r for r in read(self.j.cfg.data_dir, "ui") if r.get("t", 0) < before]
+        return rows[-limit:]
+
+    # --- 일 처리 ---------------------------------------------------------
+    def handle(self, text: str, source: str = "chat", files: list[str] | None = None) -> str:
+        files = files or []
+        if source == "chat":
+            self.events.push("user", text, files=[display_name(f) for f in files])
+        self.events.push("status", "생각하는 중...")
+        stream = _Streamer(self.events)
+        try:
+            out = None if files else run_command(self.j, text)
+            if out is not None:
+                reply = out
+            elif files:
+                reply = self.j.handle_files(text, files, stream=stream)
+            else:
+                reply = self.j.handle(text, stream=stream)
         except Exception as e:
             log.exception("처리 실패")
             reply = f"하다가 문제가 생겼어요: {e}"
+        finally:
+            stream.flush()
         self.events.push("reply", reply)
         router = getattr(self.j, "router", None)
         while router is not None and router.notes:
@@ -240,7 +323,7 @@ class ChatApp:
         if self.j.cfg.parts.watch_user:
             if self.j.start_watching():
                 self.events.push("notify", "정결 님 조작을 보고 배우는 중이에요 (비밀번호 칸·로그인·은행·결제 창은 기록 안 함). 끄려면 '보고 배우기' 단추.")
-        self.events.push("reply", "자비스예요. 무엇을 도와드릴까요? /도움 으로 명령어를 볼 수 있어요.")
+        self.events.push("reply", "자비스예요. 무엇을 도와드릴까요? /도움 으로 명령어를 볼 수 있어요.", keep=False)
         if open_window:
             self.open_window()
 
