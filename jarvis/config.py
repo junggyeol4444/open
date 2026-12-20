@@ -60,6 +60,7 @@ class PartsConfig:
     barge_in_level: float = 0.06           # 끊는 소리 크기 기준 (스피커 소리에 잘못 끊기면 올리기)
     hotkey: str = "<ctrl>+<alt>+j"         # 호출어 대신 부르는 단축키
     browser_headless: bool = False         # False: 자비스 브라우저 창이 보임
+    ui_port: int = 0                       # 채팅 창 서버 포트 (0 이면 빈 포트 자동)
     ask_if_active_seconds: float = 30.0    # 이 시간 안에 마우스·키보드를 쓰셨으면 화면 조작 전에 물어봄
     watch_user: bool = True                # 정결 님 조작을 보고 배우기 (/보고배우기 로 켜고 끔)
     watch_exclude: list = field(default_factory=lambda: [

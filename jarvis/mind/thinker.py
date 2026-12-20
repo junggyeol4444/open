@@ -222,6 +222,7 @@ class Thinker:
         if not fact:
             return Outcome(False, "무엇을 기억할지 말씀해 주세요.")
         self.memory.add("fact", fact, meta={"fact": fact, "remember": True}, importance=1.0)
+        self.memory.remember_fact(fact)  # 직접 기억하라고 한 건 바로 장기 기억에 (잘 때까지 안 기다림)
         self.wm.push("fact", fact, 0.6)
         return Outcome(True, f"기억할게요: {fact}")
 

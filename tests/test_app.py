@@ -34,7 +34,7 @@ def test_end_to_end_without_language_part(cfg):
     assert "기술" in j.save_last_code_as_skill("곱하기", "육 곱하기 칠 계산")
     assert "알려 드릴게요" in j.handle("1분 뒤에 스트레칭 알려줘")
     rep = j.sleep_now()
-    assert any("3080" in f for f in rep.promoted_facts)
+    assert any("3080" in f for f in j.memory.facts(k=10))  # 기억하라고 한 건 바로 장기 기억에 있음
     assert "3080" in j.handle("그래픽카드 뭐였지?")  # 언어 부품 없이도 기억에서 답함
     j.close()
 

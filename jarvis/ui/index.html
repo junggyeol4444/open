@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자비스</title>
+<style>
+  :root { --bg:#f7f7f8; --panel:#fff; --text:#1f2328; --muted:#6b7280; --me:#2563eb; --me-text:#fff; --line:#e5e7eb; --ask:#fff7ed; --ask-line:#fdba74; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181d; --panel:#1f2229; --text:#e6e6e6; --muted:#9aa0a6; --me:#3b82f6; --me-text:#fff; --line:#2c3038; --ask:#2a2217; --ask-line:#b45309; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Malgun Gothic", "맑은 고딕", system-ui, sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; flex:1; }
+  header button { border:1px solid var(--line); background:transparent; color:var(--text); border-radius:16px; padding:5px 10px; font-size:12px; cursor:pointer; }
+  header button.on { background:var(--me); color:var(--me-text); border-color:var(--me); }
+  #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:85%; padding:10px 13px; border-radius:14px; white-space:pre-wrap; word-break:break-word; line-height:1.5; font-size:14px; }
+  .me { align-self:flex-end; background:var(--me); color:var(--me-text); border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .note { align-self:center; color:var(--muted); font-size:12px; text-align:center; max-width:95%; white-space:pre-wrap; }
+  .ask { align-self:stretch; background:var(--ask); border:1px solid var(--ask-line); border-radius:12px; padding:10px 12px; font-size:14px; white-space:pre-wrap; }
+  .ask .btns { margin-top:8px; display:flex; gap:8px; }
+  .ask button { border:0; border-radius:8px; padding:6px 14px; cursor:pointer; font-size:13px; }
+  .ask .yes { background:var(--me); color:#fff; } .ask .no { background:var(--line); color:var(--text); }
+  pre { background:rgba(127,127,127,.12); padding:8px; border-radius:8px; overflow-x:auto; margin:6px 0; white-space:pre; font-family: Consolas, monospace; font-size:13px; }
+  .voice:before { content:"🎤 "; }
+  #status { font-size:12px; color:var(--muted); padding:0 16px 4px; min-height:16px; }
+  footer { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); background:var(--panel); }
+  textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:14px; background:var(--bg); color:var(--text); max-height:160px; }
+  footer button { border:0; background:var(--me); color:#fff; border-radius:12px; padding:0 16px; font-size:14px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>자비스</h1>
+  <button id="voiceBtn" title="&quot;자비스&quot;라고 부르거나 단축키로 말로 대화">음성</button>
+  <button id="watchBtn" title="정결 님 조작을 보고 배우기">보고 배우기</button>
+  <button id="selfBtn" title="자체 모델 상태">자체 모델</button>
+  <button id="helpBtn">명령어</button>
+</header>
+<div id="log"></div>
+<div id="status"></div>
+<footer>
+  <textarea id="input" rows="1" placeholder="메시지 입력 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
+  <button id="send">보내기</button>
+</footer>
+<script>
+const TOKEN = "__TOKEN__";
+const log = document.getElementById("log"), input = document.getElementById("input"), statusEl = document.getElementById("status");
+let after = 0;
+
+function api(path, body) {
+  const opt = { headers: { "X-Jarvis-Token": TOKEN, "Content-Type": "application/json" } };
+  if (body !== undefined) { opt.method = "POST"; opt.body = JSON.stringify(body); }
+  return fetch(path, opt).then(r => r.json());
+}
+
+function render(text) {
+  // ``` 코드 ``` 는 코드 상자로, 나머지는 글 그대로
+  const frag = document.createDocumentFragment();
+  const parts = text.split(/```(?:[a-zA-Z]*)\n?/);
+  parts.forEach((p, i) => {
+    if (i % 2 === 1) { const pre = document.createElement("pre"); pre.textContent = p; frag.appendChild(pre); }
+    else if (p) { frag.appendChild(document.createTextNode(p)); }
+  });
+  return frag;
+}
+
+function add(cls, text, extra) {
+  const d = document.createElement("div");
+  d.className = cls + (extra || "");
+  d.appendChild(render(text));
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+function addAsk(ev) {
+  const d = document.createElement("div");
+  d.className = "ask";
+  d.textContent = ev.text;
+  const b = document.createElement("div"); b.className = "btns";
+  const yes = document.createElement("button"); yes.className = "yes"; yes.textContent = "예";
+  const no = document.createElement("button"); no.className = "no"; no.textContent = "아니오";
+  const done = (v) => { api("/api/answer", { ask_id: ev.ask_id, yes: v }); b.remove(); d.appendChild(document.createTextNode(v ? "\n→ 예" : "\n→ 아니오")); };
+  yes.onclick = () => done(true); no.onclick = () => done(false);
+  b.append(yes, no); d.appendChild(b);
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+
+async function poll() {
+  while (true) {
+    try {
+      const evs = await api("/api/events?after=" + after);
+      for (const ev of evs) {
+        after = Math.max(after, ev.id);
+        if (ev.type === "user") add("msg me", ev.text, ev.voice ? " voice" : "");
+        else if (ev.type === "reply") { add("msg bot", ev.text); statusEl.textContent = ""; }
+        else if (ev.type === "proactive") add("msg bot", ev.text);
+        else if (ev.type === "ask") addAsk(ev);
+        else if (ev.type === "status") statusEl.textContent = ev.text;
+        else add("note", ev.text);
+      }
+    } catch (e) { statusEl.textContent = "자비스와 연결이 끊겼어요. 다시 연결하는 중..."; await new Promise(r => setTimeout(r, 2000)); }
+  }
+}
+
+function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ""; input.style.height = "auto";
+  api("/api/send", { text });
+}
+document.getElementById("send").onclick = send;
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; });
+
+async function refresh() {
+  const s = await api("/api/status");
+  document.getElementById("voiceBtn").classList.toggle("on", s.voice);
+  document.getElementById("watchBtn").classList.toggle("on", s.watch);
+}
+async function toggle(what) { const r = await api("/api/toggle", { what }); add("note", r.text); refresh(); }
+document.getElementById("voiceBtn").onclick = () => toggle("voice");
+document.getElementById("watchBtn").onclick = () => toggle("watch");
+document.getElementById("selfBtn").onclick = () => api("/api/send", { text: "/자체모델" });
+document.getElementById("helpBtn").onclick = () => api("/api/send", { text: "/도움" });
+poll(); refresh(); setInterval(refresh, 10000);
+input.focus();
+</script>
+</body>
+</html>

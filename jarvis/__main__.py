@@ -5,6 +5,7 @@
   jarvis doctor     어떤 부품을 쓸 수 있는지 보기
   jarvis sleep      지금 기억 정리(수면) 한 번 실행
   jarvis models     한국어 호출어·음성 인식 모델 받기 (약 133MB)
+  jarvis app        채팅 창 열기 (글로 대화 + 음성 켜기 단추 + 보고 배우기)
 """
 
 from __future__ import annotations
@@ -19,19 +20,7 @@ from jarvis.app import Jarvis
 from jarvis.config import load_config
 from jarvis.core.part import Kind
 
-HELP = """명령어
-  /부품      쓸 수 있는 부품과 라이선스
-  /한도      지금 자원 사용량과 한도
-  /수면      지금 기억 정리
-  /기억      장기 기억(사실) 보기
-  /기술      저장된 기술 보기
-  /기술저장 이름 설명   방금 실행한 코드를 기술로 저장
-  /자체모델  자체 언어 모델 크기, 시험 손실, 일 종류별로 Qwen3 와 같은 비율, 맡은 일
-  /예약      반복 예약 보기 (만들기: "매일 9시에 ~", "30분마다 ~ 알려줘")
-  /예약취소 번호   반복 예약 끄기
-  /되돌리기  방금 자비스가 고친 프로젝트 파일 되돌리기
-  /계속      마우스를 움직여 멈춘 뒤 다시 이어서 하기
-  /끝        끝내기"""
+from jarvis.commands import HELP, parts_text, run_command  # noqa: E402
 
 
 def _ask(q: str) -> bool:
@@ -44,9 +33,7 @@ def _notify(m: str) -> None:
 
 
 def _print_parts(j: Jarvis) -> None:
-    for d in j.doctor():
-        mark = "O" if d["available"] else "X"
-        print(f"  [{mark}] {d['kind']:<9} {d['name']:<26} 램 {d['ram_mb']}MB 그래픽 {d['vram_mb']}MB  {d['license']}")
+    print(parts_text(j))
 
 
 def _heartbeat(j: Jarvis, stop: threading.Event) -> None:
@@ -85,49 +72,9 @@ def text_loop(j: Jarvis) -> None:
                 line = "\n".join(buf)
             if line in ("/끝", "/quit", "/exit"):
                 break
-            if line in ("/도움", "/help"):
-                print(HELP)
-            elif line in ("/부품", "/parts"):
-                _print_parts(j)
-            elif line in ("/한도", "/budget"):
-                u = j.guard.measure()
-                v = "잴 수 없음" if u.vram_mb is None else f"{u.vram_mb:.0f}MB"
-                print(f"  램 {u.ram_mb:.0f}MB / {j.cfg.budget.ram_mb}MB, 그래픽 {v} / {j.guard.vram_limit}MB")
-                print("  켜진 부품: " + (", ".join(p.name for p in j.registry.running()) or "없음"))
-            elif line in ("/수면", "/sleep"):
-                print("자비스> " + j.sleep_now().summary())
-            elif line in ("/기억", "/memory"):
-                for f in j.memory.facts(k=50):
-                    print("  - " + f)
-            elif line in ("/기술", "/skills"):
-                for m in j.skills.all():
-                    print(f"  - {m.name}: {m.description} (성공 {m.success}, 실패 {m.fail})")
-            elif line.startswith("/기술저장"):
-                parts = line.split(maxsplit=2)
-                if len(parts) < 3:
-                    print("  사용법: /기술저장 이름 설명")
-                else:
-                    print("자비스> " + j.save_last_code_as_skill(parts[1], parts[2]))
-            elif line in ("/자체모델", "/selflm"):
-                print(j.selflm_report())
-            elif line in ("/예약", "/schedules"):
-                from jarvis.mind.schedule import describe
-
-                rows = j.memory.schedules()
-                if not rows:
-                    print("  반복 예약이 없어요.")
-                for sid, kind, text, every, due in rows:
-                    nxt = time.strftime("%m-%d %H:%M", time.localtime(due))
-                    print(f"  {sid}. {describe(every)} {'알림' if kind == 'remind' else '할 일'}: {text} (다음 {nxt})")
-            elif line.startswith("/예약취소"):
-                parts = line.split()
-                ok = len(parts) == 2 and parts[1].isdigit() and j.memory.stop_schedule(int(parts[1]))
-                print("자비스> " + ("예약을 껐어요." if ok else "사용법: /예약취소 번호"))
-            elif line in ("/되돌리기", "/undo"):
-                print("자비스> " + j.undo_last_edit())
-            elif line in ("/계속", "/resume"):
-                j.gate.stopped = False
-                print("자비스> 다시 이어서 할게요.")
+            out = run_command(j, line)
+            if out is not None:
+                print(out)
             else:
                 print("자비스> " + j.handle(line))
     finally:
@@ -206,8 +153,9 @@ def _windows_setup() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="jarvis")
-    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models"])
+    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models", "app"])
     ap.add_argument("--voice", action="store_true")
+    ap.add_argument("--no-window", action="store_true", help="app: 창을 띄우지 않고 서버만")
     ap.add_argument("--config")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
@@ -215,6 +163,13 @@ def main(argv: list[str] | None = None) -> int:
     if sys.platform == "win32":
         _windows_setup()
 
+    if args.command == "app":
+        from jarvis.ui.server import ChatApp
+
+        cfg = load_config(args.config)
+        ChatApp(lambda ask, notify: Jarvis(cfg, ask=ask, notify=notify), port=cfg.parts.ui_port).serve(
+            open_window=not args.no_window)
+        return 0
     j = Jarvis(load_config(args.config), ask=_ask, notify=_notify)
     if args.command == "doctor":
         _print_parts(j)
