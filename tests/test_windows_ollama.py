@@ -200,3 +200,29 @@ def test_learns_from_real_web(jcfg):
         print("기억:", j.memory.facts("아이언맨", k=3))
     finally:
         j.close()
+
+
+def test_selflm_learns_from_real_teacher_answers(jcfg):
+    """실제 Qwen3 선생 답을 쌓고, 자체 모델을 처음부터 잠깐(CPU 3분) 학습해서 시험 손실이 주는지."""
+    pytest.importorskip("torch")
+    from jarvis.app import Jarvis
+    from jarvis.mind.corpus import read
+
+    jcfg.selflm.min_examples = 20
+    jcfg.selflm.sleep_minutes = 3
+    jcfg.selflm.use_gpu = False
+    j = Jarvis(jcfg)
+    try:
+        lang = j.registry.get(__import__("jarvis.core.part", fromlist=["Kind"]).Kind.LANGUAGE)
+        words = ["날씨 검색해줘", "메모장 열어줘", "음악 틀어줘", "1부터 10까지 더해줘", "오늘 일정 알려줘",
+                 "스크린샷 찍어줘", "파이썬 공부해", "계산기 켜줘", "유튜브 열어줘", "안녕"]
+        for i in range(40):
+            lang.call(mode="understand", text=f"{words[i % len(words)]} ({i})")
+        n = sum(1 for _ in read(jcfg.data_dir, "teacher"))
+        print("선생 답 기록 수:", n)
+        rec = j.train_selflm()
+        print("자체 모델 학습:", rec)
+        print(j.selflm_report())
+        assert rec["val_after"] < rec["val_before"]
+    finally:
+        j.close()
