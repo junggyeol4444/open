@@ -56,22 +56,17 @@ def test_uia_reads_notepad(wcfg):
 
 
 @win
-def test_windows_speak_makes_wav(wcfg):
-    need("pyttsx3")
+def test_windows_speak_makes_wav(wcfg, tmp_path):
+    need("comtypes")
     from jarvis.parts.speak import WindowsSpeak, read_wav
 
     sp = WindowsSpeak(wcfg)
     sp.start()
-    import tempfile
-    from pathlib import Path
-
-    out = Path(tempfile.gettempdir()) / "jarvis_test.wav"
     # 테스트 PC(GitHub 윈도우)에 한국어 음성이 없으면 영어로 확인
     text = "안녕하세요 자비스입니다" if sp.korean else "hello, this is jarvis"
-    sp.engine.save_to_file(text, str(out))
-    sp.engine.runAndWait()
+    out = sp.to_wav(text, tmp_path / "say.wav")
     data, sr = read_wav(out)
-    assert sr > 0 and data.size > 1000
+    assert sr > 0 and data.size > 1000, (sr, data.size)
     sp.stop()
 
 
@@ -151,7 +146,8 @@ def test_paddleocr_reads_rendered_text(wcfg):
     ocr = PaddleOcrReader(wcfg)
     els = ocr.call(image=np.asarray(img))
     assert els, "글자를 못 읽음"
-    assert any(w in " ".join(e.name for e in els) for w in word.split())
+    read = " ".join(e.name for e in els)
+    assert any(w in read for w in word.split()), f"읽은 글자: {read!r}"
 
 
 @win

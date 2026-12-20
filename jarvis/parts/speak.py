@@ -1,6 +1,6 @@
 """입: 한국어 음성 출력. 같은 규격 부품 두 개.
 
-1. WindowsSpeak - 기본. 윈도우에 들어 있는 음성(SAPI5)을 pyttsx3(MPL-2.0)로 부른다. 램을 거의 안 쓴다.
+1. WindowsSpeak - 기본. 윈도우에 들어 있는 음성(SAPI5)을 comtypes(MIT)로 부른다. 램을 거의 안 쓴다.
                  한국어 음성이 설치돼 있어야 한국어로 말한다 (윈도우 한국어 언어 팩).
 2. MeloSpeak   - 선택. MeloTTS(MIT). 더 자연스럽지만 공식 설치 안내가 윈도우는 Docker를 권한다.
                  그래서 윈도우에서 직접 설치가 될지는 PC마다 다를 수 있다 (install.ps1 에서 선택).
@@ -22,8 +22,12 @@ from jarvis.parts.audio import play_interruptible
 
 
 def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
+    """16비트 wav 읽기. 스테레오면 (프레임, 2) 모양으로."""
     with wave.open(str(path), "rb") as w:
         data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        ch = w.getnchannels()
+        if ch > 1:
+            data = data.reshape(-1, ch)
         return data, w.getframerate()
 
 
@@ -58,24 +62,39 @@ class MeloSpeak(Part):
 
 
 class WindowsSpeak(Part):
+    """윈도우에 들어 있는 음성(SAPI5)을 comtypes(MIT)로 직접 부른다.
+
+    처음엔 pyttsx3 를 썼는데, GitHub 윈도우 테스트에서 save_to_file 이 빈 소리 파일을 만들었다.
+    그래서 SAPI 의 SpVoice + SpFileStream 으로 파일에 직접 쓴다.
+    """
+
     kind = Kind.SPEAK
     name = "windows-sapi5"
     needs = Needs(ram_mb=60, vram_mb=0)
-    source = "https://github.com/nateshmbhat/pyttsx3 (윈도우 SAPI5)"
-    license = "MPL-2.0 (pyttsx3)"
+    source = "윈도우 SAPI5 (comtypes 로 부름)"
+    license = "윈도우 기본 기능, comtypes(MIT)"
 
     def available(self) -> bool:
-        return sys.platform == "win32" and importlib.util.find_spec("pyttsx3") is not None
+        return sys.platform == "win32" and importlib.util.find_spec("comtypes") is not None
 
     def _start(self) -> None:
-        import pyttsx3
+        import comtypes.client
 
-        self.engine = pyttsx3.init()
+        self._client = comtypes.client
+        self.voice = comtypes.client.CreateObject("SAPI.SpVoice")
         self.korean = False
-        for v in self.engine.getProperty("voices"):
-            label = f"{v.id} {v.name} {getattr(v, 'languages', '')}".lower()
-            if "korean" in label or "ko-kr" in label or "ko_kr" in label or "heami" in label:
-                self.engine.setProperty("voice", v.id)
+        voices = self.voice.GetVoices()
+        for i in range(voices.Count):
+            v = voices.Item(i)
+            desc = (v.GetDescription() or "").lower()
+            lang = ""
+            try:
+                lang = (v.GetAttribute("Language") or "").lower()
+            except Exception:
+                pass
+            # 412 = 한국어 언어 코드(0x412)
+            if "korean" in desc or "heami" in desc or lang == "412":
+                self.voice.Voice = v
                 self.korean = True
                 break
         if not self.korean:
@@ -87,23 +106,25 @@ class WindowsSpeak(Part):
             )
 
     def _stop(self) -> None:
+        self.voice = None
+
+    def to_wav(self, text: str, path: str | Path, speed: float = 1.0) -> Path:
+        stream = self._client.CreateObject("SAPI.SpFileStream")
+        stream.Open(str(path), 3)  # 3 = 쓰기용으로 만들기
+        old = self.voice.AudioOutputStream
         try:
-            self.engine.stop()
-        except Exception:
-            pass
+            self.voice.AudioOutputStream = stream
+            self.voice.Rate = max(-10, min(10, int(round((speed - 1.0) * 10))))
+            self.voice.Speak(text)
+        finally:
+            stream.Close()
+            self.voice.AudioOutputStream = old
+        return Path(path)
 
     def _call(self, text: str, speed: float = 1.0, play: bool = True) -> bool:
+        out = self.to_wav(text, Path(tempfile.gettempdir()) / "jarvis_say_sapi.wav", speed)
         if not play:
             return False
-        out = Path(tempfile.gettempdir()) / "jarvis_say_sapi.wav"
-        self.engine.setProperty("rate", int(180 * speed))
-        self.engine.save_to_file(text, str(out))
-        self.engine.runAndWait()
-        try:
-            data, sr = read_wav(out)
-        except Exception:
-            self.engine.say(text)
-            self.engine.runAndWait()
-            return False
+        data, sr = read_wav(out)
         p = self.config.parts
         return play_interruptible(data, sr, p.barge_in_level, p.barge_in)

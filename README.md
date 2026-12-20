@@ -79,7 +79,7 @@ jarvis/
 | 언어 | `OllamaLanguage` | Ollama (MIT) + Qwen3 0.6B (Apache-2.0) | 말 알아듣기, 문장 만들기, 다음 조작 고르기, 코드 쓰기 |
 | 귀 | `FasterWhisperHear` | faster-whisper (MIT) | CPU int8 음성 인식 |
 | 호출어 | `OpenWakeWord` | openWakeWord (코드 Apache-2.0, 기본 모델 CC BY-NC-SA 4.0) | "hey jarvis" |
-| 입 | `WindowsSpeak` / `MeloSpeak` | pyttsx3 (MPL-2.0, 윈도우 SAPI5) / MeloTTS (MIT) | 한국어 음성 |
+| 입 | `WindowsSpeak` / `MeloSpeak` | 윈도우 SAPI5 (comtypes, MIT) / MeloTTS (MIT) | 한국어 음성 |
 | 끼어들기 | `parts/audio.py` | 방식 참고: Pipecat | 자비스가 말할 때 사용자가 말하면 멈춤 |
 | 눈 (구조) | `UiaReader` | pywinauto (BSD-3) | 지금 창의 버튼·글자를 번호 붙여 읽기 (방식 참고: OpenSky, localdive) |
 | 눈 (화면) | `ScreenWatcher` | python-mss (MIT) | 바뀐 화면만 잡기 (방식 참고: Freefall) |

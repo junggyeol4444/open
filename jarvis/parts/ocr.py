@@ -73,7 +73,10 @@ class PaddleOcrReader(Part):
         os.environ.setdefault("FLAGS_use_mkldnn", "0")
         from paddleocr import PaddleOCR
 
+        # 화면 캡처는 반듯한 그림이라 문서 방향 보정·휘어짐 펴기가 필요 없다 (켜 두면 더 느리고 글자가 비틀어질 수 있음)
+        plain = {"use_doc_orientation_classify": False, "use_doc_unwarping": False, "use_textline_orientation": False}
         for kwargs in (
+            {"lang": "korean", "device": "cpu", "enable_mkldnn": False, **plain},
             {"lang": "korean", "device": "cpu", "enable_mkldnn": False},
             {"lang": "korean", "device": "cpu"},
             {"lang": "korean", "use_angle_cls": False},  # 2.x

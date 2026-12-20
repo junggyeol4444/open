@@ -15,8 +15,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # 귀: faster-whisper(MIT), 호출어 openWakeWord(코드 Apache-2.0, 기본 모델 CC BY-NC-SA 4.0), 마이크 sounddevice(MIT)
-# 입: 윈도우 기본 음성(SAPI5)을 pyttsx3(MPL-2.0)로. MeloTTS(MIT)는 선택, 공식 안내대로 따로 설치
-voice = ["faster-whisper>=1.0", "openwakeword>=0.6", "sounddevice>=0.4", "pyttsx3>=2.90; sys_platform == 'win32'"]
+# 입: 윈도우 기본 음성(SAPI5)을 comtypes(MIT)로. MeloTTS(MIT)는 선택, 공식 안내대로 따로 설치
+voice = ["faster-whisper>=1.0", "openwakeword>=0.6", "sounddevice>=0.4", "comtypes>=1.2; sys_platform == 'win32'"]
 # 눈·손: mss(MIT), pywinauto(BSD-3, 윈도우 전용), pynput(LGPL-3.0), Pillow
 screen = ["mss>=9.0", "pillow>=10.0", "pynput>=1.7", "pywinauto>=0.6.8; sys_platform == 'win32'"]
 # 화면 글자 읽기: PaddleOCR(Apache-2.0)
