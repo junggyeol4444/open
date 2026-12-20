@@ -167,8 +167,8 @@ def test_vision_locates_on_screen(jcfg):
         win.set_focus()
         win.maximize()
         time.sleep(1)
-        menu = win.child_window(control_type="MenuBar")
-        r = menu.rectangle()
+        bars = [c for c in win.descendants(control_type="MenuBar") if c.rectangle().height() > 5]
+        r = min(bars, key=lambda c: c.rectangle().top).rectangle()
         w = ScreenWatcher(jcfg)
         w.start()
         rgb, offset = w.grab_full()

@@ -181,7 +181,9 @@ class BrowserAgent:
         lines = [f"주소: {obs['url']}", f"제목: {obs['title']}", "요소:"]
         for e in obs["elements"][:120]:
             extra = f" ({e['type']})" if e.get("type") else ""
-            lines.append(f"{e['n']}. [{e['tag']}{extra}] {e['text']}")
+            val = f" 지금 값='{e['value']}'" if e.get("value") else ""
+            hint = " (입력 칸: type 으로 바로 입력)" if e["tag"] in ("input", "textarea") and e.get("type") not in ("button", "submit", "checkbox", "radio") else ""
+            lines.append(f"{e['n']}. [{e['tag']}{extra}] {e['text']}{val}{hint}")
         lines.append("본문 앞부분:\n" + obs.get("text", "")[:1200])
         return "\n".join(lines)
 
@@ -197,7 +199,10 @@ class BrowserAgent:
         for i in range(self.max_steps):
             obs = br.call(op="observe")
             history = "\n".join(steps[-6:]) or "(없음)"
-            d = lang.call(mode="browse", text=goal, context=f"{self.view(obs)}\n\n지금까지 한 일:\n{history}")
+            warn = ""
+            if len(steps) >= 2 and steps[-1].split(". ", 1)[-1] == steps[-2].split(". ", 1)[-1]:
+                warn = "\n주의: 방금 같은 걸음을 되풀이했다. 같은 걸음을 또 하지 말고 다음 걸음으로 넘어가라."
+            d = lang.call(mode="browse", text=goal, context=f"{self.view(obs)}\n\n지금까지 한 일:\n{history}{warn}")
             do = str(d.get("do", "fail"))
             why = str(d.get("why", ""))
             if do == "done":
@@ -207,6 +212,8 @@ class BrowserAgent:
                 return AgentResult(False, steps, why or "할 수 없다고 판단했어요.")
             ok, desc = self._step(br, do, d, obs["elements"])
             steps.append(f"{i + 1}. {desc} -> {'성공' if ok else '실패'}")
+            if len(steps) >= 4 and len({s.split('. ', 1)[-1] for s in steps[-4:]}) == 1:
+                return AgentResult(False, steps, "같은 걸음만 되풀이해서 멈췄어요.")
             self.memory.add("action", f"[브라우저] {goal} | {obs['url']}", f"browser_{do}", None,
                             1.0 if ok else 0.0, 0.0, 0.3, meta={"text": goal, "result": desc})
         return AgentResult(False, steps, f"{self.max_steps}걸음 안에 끝내지 못했어요.")
@@ -224,6 +231,8 @@ class BrowserAgent:
                 el = next((e for e in elements if e["n"] == n), None)
                 if el is None:
                     return False, f"{n}번 요소가 없음"
+                if do == "click" and el["tag"] in ("input", "textarea") and d.get("text"):
+                    do = "type"  # 입력 칸을 누르면서 글을 줬으면 입력으로 본다
                 if do == "click":
                     desc = f"{n}번 '{el['text']}' 누르기"
                     if not self.gate.allow("click", desc):

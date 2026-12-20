@@ -32,7 +32,9 @@ _MARK_JS = r"""
     n += 1;
     el.setAttribute('data-jarvis-n', String(n));
     const text = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 80);
-    out.push({n, tag: el.tagName.toLowerCase(), type: el.getAttribute('type') || '', text, href: el.getAttribute('href') || ''});
+    const tag = el.tagName.toLowerCase();
+    const value = (tag === 'input' || tag === 'textarea') && el.type !== 'password' ? (el.value || '').slice(0, 80) : '';
+    out.push({n, tag, type: el.getAttribute('type') || '', text, value, href: el.getAttribute('href') || ''});
     if (n >= 150) break;
   }
   return out;
