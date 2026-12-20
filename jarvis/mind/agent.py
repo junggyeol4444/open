@@ -203,7 +203,7 @@ class BrowserAgent:
             obs = br.call(op="observe")
             history = "\n".join(steps[-6:]) or "(없음)"
             warn = ""
-            if len(steps) >= 2 and steps[-1].split(". ", 1)[-1] == steps[-2].split(". ", 1)[-1]:
+            if len(steps) >= 2 and steps[-1].split(". ", 1)[-1].split(", 새로")[0] == steps[-2].split(". ", 1)[-1].split(", 새로")[0]:
                 warn = "\n주의: 방금 같은 걸음을 되풀이했다. 같은 걸음을 또 하지 말고 다음 걸음으로 넘어가라."
             d = lang.call(mode="browse", text=goal, context=f"{self.view(obs)}\n\n지금까지 한 일:\n{history}{warn}")
             do = str(d.get("do", "fail"))
@@ -214,8 +214,18 @@ class BrowserAgent:
             if do == "fail":
                 return AgentResult(False, steps, why or "할 수 없다고 판단했어요.")
             ok, desc = self._step(br, do, d, obs["elements"])
-            steps.append(f"{i + 1}. {desc} -> {'성공' if ok else '실패'}")
-            if len(steps) >= 4 and len({s.split('. ', 1)[-1] for s in steps[-4:]}) == 1:
+            line = f"{i + 1}. {desc} -> {'성공' if ok else '실패'}"
+            if ok:
+                try:
+                    after = br.call(op="read")["text"]
+                    before = set(obs.get("text", "").splitlines())
+                    new_lines = [ln.strip() for ln in after.splitlines() if ln.strip() and ln not in before]
+                    if new_lines:
+                        line += f", 새로 보인 글: '{' / '.join(new_lines)[:200]}'"
+                except Exception:
+                    pass
+            steps.append(line)
+            if len(steps) >= 4 and len({s.split('. ', 1)[-1].split(', 새로')[0] for s in steps[-4:]}) == 1:
                 return AgentResult(False, steps, "같은 걸음만 되풀이해서 멈췄어요.")
             self.memory.add("action", f"[브라우저] {goal} | {obs['url']}", f"browser_{do}", None,
                             1.0 if ok else 0.0, 0.0, 0.3, meta={"text": goal, "result": desc})
