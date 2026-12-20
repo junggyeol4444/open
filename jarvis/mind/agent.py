@@ -182,8 +182,11 @@ class BrowserAgent:
         for e in obs["elements"][:120]:
             extra = f" ({e['type']})" if e.get("type") else ""
             val = f" 지금 값='{e['value']}'" if e.get("value") else ""
-            hint = " (입력 칸: type 으로 바로 입력)" if e["tag"] in ("input", "textarea") and e.get("type") not in ("button", "submit", "checkbox", "radio") else ""
-            lines.append(f"{e['n']}. [{e['tag']}{extra}] {e['text']}{val}{hint}")
+            is_box = e["tag"] in ("input", "textarea") and e.get("type") not in ("button", "submit", "checkbox", "radio", "reset")
+            kind = "입력칸" if is_box else ("버튼" if e["tag"] in ("button", "summary") or e.get("type") in ("button", "submit") else
+                                         "링크" if e["tag"] == "a" else e["tag"])
+            label = e["text"] if not (is_box and e.get("value")) else ""
+            lines.append(f"{e['n']}. [{kind}] {label}{val}")
         lines.append("본문 앞부분:\n" + obs.get("text", "")[:1200])
         return "\n".join(lines)
 
@@ -231,8 +234,10 @@ class BrowserAgent:
                 el = next((e for e in elements if e["n"] == n), None)
                 if el is None:
                     return False, f"{n}번 요소가 없음"
-                if do == "click" and el["tag"] in ("input", "textarea") and d.get("text"):
-                    do = "type"  # 입력 칸을 누르면서 글을 줬으면 입력으로 본다
+                if do == "click" and el["tag"] in ("input", "textarea") and d.get("text") and d.get("text") != el.get("value"):
+                    do = "type"  # 입력 칸을 누르면서 새 글을 줬으면 입력으로 본다
+                elif do == "click" and el["tag"] in ("input", "textarea") and el.get("value"):
+                    return self._submit_box(br, n, elements)
                 if do == "click":
                     desc = f"{n}번 '{el['text']}' 누르기"
                     if not self.gate.allow("click", desc):
@@ -265,3 +270,18 @@ class BrowserAgent:
         except Exception as e:
             return False, f"{do} 하다가 문제: {e}"
         return False, f"모르는 동작 '{do}'"
+
+    def _submit_box(self, br, n: int, elements: list[dict]) -> tuple[bool, str]:
+        """글이 들어간 입력 칸을 다시 누르는 건 '보내기'를 하려는 뜻으로 본다.
+        입력 칸 바로 뒤의 버튼을 누른다 (없으면 Enter). 그 버튼도 안전 장치를 거친다."""
+        after = [e for e in elements if e["n"] > n]
+        btn = next((e for e in after if e["tag"] == "button" or e.get("type") in ("submit", "button")), None)
+        if btn is None:
+            desc = f"{n}번 칸에서 Enter"
+            if not self.gate.allow("press_key", desc):
+                return False, desc + " (허락 안 됨)"
+            return bool(br.call(op="key", key="Enter")), desc
+        desc = f"{n}번 칸 다음 버튼 {btn['n']}번 '{btn['text']}' 누르기"
+        if not self.gate.allow("click", desc):
+            return False, desc + " (허락 안 됨)"
+        return bool(br.call(op="click", number=btn["n"])), desc

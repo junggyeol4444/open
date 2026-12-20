@@ -65,6 +65,7 @@ class DdgsSearch(Part):
                 continue
             out = [{"title": r.get("title", ""), "url": r.get("href") or r.get("url", ""), "snippet": r.get("body", "")}
                    for r in rows]
+            out = [r for r in out if r["url"].startswith(("http://", "https://"))]  # 엔진 내부 이동 주소는 버림
             if out:
                 return out
         return []
