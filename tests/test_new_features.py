@@ -370,3 +370,28 @@ def test_corpus_dedup_pack_lossless(tmp_path):
     assert xz.stat().st_size < size_raw * 0.3
     after = list(read(d, "web"))
     assert [r["text"] for r in after] == [r["text"] for r in before]  # 풀면 똑같음
+
+
+def test_watch_records_and_makes_macro(cfg):
+    from jarvis.mind.corpus import read
+    from jarvis.mind.watch import UserWatcher, mine_macros
+
+    w = UserWatcher(cfg.data_dir, cfg.parts.watch_exclude)
+    for i in range(3):
+        w.record("제목 없음 - 메모장", {"name": "파일", "type": "MenuItem"}, {"op": "click", "name": "파일", "type": "MenuItem"})
+        w.record("제목 없음 - 메모장", {"name": "다른 이름으로 저장", "type": "MenuItem"},
+                 {"op": "click", "name": "다른 이름으로 저장", "type": "MenuItem"})
+        w.record("다른 이름으로 저장 - 메모장", {"name": "파일 이름", "type": "Edit"}, {"op": "type", "text": f"메모{i}"})
+        w.record("다른 이름으로 저장 - 메모장", {"name": "저장", "type": "Button"}, {"op": "click", "name": "저장", "type": "Button"})
+    # 기록하지 않는 것: 비밀번호 칸, 제외 낱말이 있는 창
+    assert w.record("메모장", {"name": "암호", "type": "Edit", "password": True}, {"op": "type", "text": "1234"}) is False
+    assert w.record("네이버 로그인 - Chrome", {"name": "아이디", "type": "Edit"}, {"op": "type", "text": "id"}) is False
+    demos = list(read(cfg.data_dir, "demo"))
+    assert not any("1234" in str(d) or d["window"].startswith("네이버") for d in demos)
+    found = mine_macros(cfg.data_dir)
+    assert found and found[0]["app"] == "메모장" and found[0]["count"] >= 3
+    j = Jarvis(cfg, register_parts=False)
+    rep = j.sleep_now()
+    assert rep.macros and "파일" in rep.macros[0]
+    assert any(m.name.startswith("macro_") for m in j.skills.all())
+    j.close()

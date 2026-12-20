@@ -60,6 +60,11 @@ class PartsConfig:
     barge_in_level: float = 0.06           # 끊는 소리 크기 기준 (스피커 소리에 잘못 끊기면 올리기)
     hotkey: str = "<ctrl>+<alt>+j"         # 호출어 대신 부르는 단축키
     browser_headless: bool = False         # False: 자비스 브라우저 창이 보임
+    ask_if_active_seconds: float = 30.0    # 이 시간 안에 마우스·키보드를 쓰셨으면 화면 조작 전에 물어봄
+    watch_user: bool = True                # 정결 님 조작을 보고 배우기 (/보고배우기 로 켜고 끔)
+    watch_exclude: list = field(default_factory=lambda: [
+        "비밀번호", "password", "로그인", "login", "sign in", "은행", "bank", "결제", "payment", "카드", "card",
+        "인증", "otp", "계좌", "증권", "kakaopay", "toss"])
     agent_max_steps: int = 15              # 화면 조작 한 번에 최대 몇 걸음
     code_max_tries: int = 3                # 코드 쓰고 고치기 최대 횟수
     screen_fps_while_talking: float = 1.0  # 대화 중 화면 확인 속도 (바뀐 화면만)

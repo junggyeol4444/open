@@ -87,11 +87,53 @@ def test_computer_task_asks_before_risky_click(cfg):
     j.close()
 
 
-def test_computer_task_stops_when_user_moves_mouse(cfg):
+def test_computer_task_asks_when_user_takes_mouse(cfg):
+    """자비스가 조작하는 중에 정결 님이 마우스를 잡으면, 계속할지 묻고 거절하면 멈춘다."""
     j, lang, hand = make(cfg, [{"do": "click", "number": 1}] * 3)
-    j.gate.stopped = True
+    asked = []
+    j.gate.ask = lambda q: (asked.append(q), False)[1]
+    orig = hand._call
+
+    def call_then_user_moves(**kw):
+        r = orig(**kw)
+        j.gate.stopped = True  # 첫 클릭 뒤 사용자가 마우스를 움직임
+        return r
+
+    hand._call = call_then_user_moves
     out = j.handle("화면에서 저장 눌러줘")
-    assert hand.done == [] and ("멈" in out)
+    assert len(hand.done) == 1
+    assert any("PC를 쓰고 계신" in q for q in asked)
+    assert "멈" in out or "허락" in out
+    j.close()
+
+
+def test_scheduled_screen_task_asks_if_user_active(cfg):
+    from jarvis.core.activity import Activity
+
+    j, lang, hand = make(cfg, [{"do": "click", "number": 1}, {"do": "done"}])
+    act = Activity()
+    act.user_input()  # 방금 마우스·키보드를 씀
+    j.gate.activity = act
+    asked = []
+    j.gate.ask = lambda q: (asked.append(q), True)[1]
+    j.handle("화면에서 저장 눌러줘", unattended=True)
+    assert len(asked) == 1 and "PC를 쓰고 계신" in asked[0]  # 한 번만 묻고 이어서 함
+    assert len(hand.done) == 1
+    j.close()
+
+
+def test_direct_request_does_not_ask_again(cfg):
+    from jarvis.core.activity import Activity
+
+    j, lang, hand = make(cfg, [{"do": "click", "number": 1}, {"do": "done"}])
+    act = Activity()
+    act.user_input()  # 시키려고 입력한 것
+    j.gate.activity = act
+    asked = []
+    j.gate.ask = lambda q: (asked.append(q), True)[1]
+    j.handle("화면에서 저장 눌러줘")
+    assert not any("PC를 쓰고 계신" in q for q in asked)
+    assert len(hand.done) == 1
     j.close()
 
 

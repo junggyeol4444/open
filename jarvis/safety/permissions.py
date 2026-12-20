@@ -27,7 +27,7 @@ _LEVEL0 = {"chat", "answer", "search_web", "read_web", "read_screen", "remember"
 _LEVEL1 = {
     "run_code", "write_code", "run_skill", "save_skill", "forget",
     "act", "computer_task", "click", "type_text", "press_key", "hotkey", "scroll", "open_app", "open_url",
-    "browse", "code_project",
+    "browse", "code_project", "run_macro",
 }
 # edit_files(격리 폴더 밖 파일 고치기), run_command(프로젝트에서 명령 실행)는 목록에 없어서 늘 먼저 묻는다
 
@@ -50,22 +50,63 @@ def classify(action: str, detail: str = "") -> Level:
     return Level.ASK
 
 
+# 정결 님 마우스·키보드를 직접 쓰는 일 (브라우저 부품은 따로 창을 써서 제외)
+SCREEN_ACTIONS = {"act", "computer_task", "click", "type_text", "press_key", "hotkey", "scroll", "open_app", "run_macro"}
+
+
 class Gate:
     def __init__(
         self,
         log_path: str | Path,
         ask: Callable[[str], bool],
         notify: Callable[[str], None] = lambda msg: None,
+        activity=None,
+        active_window_s: float = 30.0,
     ) -> None:
         self.log_path = Path(log_path)
         self.ask = ask
         self.notify = notify
-        self.stopped = False  # 사용자가 마우스를 움직이면 True (조작 부품이 켬)
+        self.stopped = False  # 자비스가 조작하는 중에 사용자가 마우스를 움직이면 True (조작 부품이 켬)
+        self.activity = activity
+        self.active_window_s = active_window_s
+        self.task_started = 0.0   # 지금 일을 시킨 시각 (time.monotonic)
+        self.unattended = False   # 예약·먼저 하기처럼 정결 님이 방금 시키지 않은 일
+        self.task_grant = False   # 이번 일에서 화면 조작을 허락받았는지
+
+    def begin_task(self, unattended: bool = False) -> None:
+        import time as _t
+
+        self.task_started = _t.monotonic()
+        self.unattended = unattended
+        self.task_grant = False
+        self.stopped = False
+
+    def _user_busy(self) -> bool:
+        """정결 님이 PC 를 쓰고 있어서 먼저 물어봐야 하는지.
+
+        - 예약·먼저 하기 일: 최근 active_window_s 초 안에 마우스·키보드를 썼으면
+        - 방금 시킨 일: 시킨 뒤에 다시 마우스·키보드를 쓰기 시작했으면 (시키려고 입력한 건 빼고)
+        """
+        a = self.activity
+        if a is None:
+            return False
+        if self.unattended:
+            return a.user_active(self.active_window_s)
+        return a.last_user_input > self.task_started + 1.0
 
     def allow(self, action: str, detail: str) -> bool:
         level = classify(action, detail)
+        base = action.split(":")[0]
         ok = True
-        if self.stopped and action.split(":")[0] in _LEVEL1:
+        if base in SCREEN_ACTIONS and not self.task_grant and (self.stopped or self._user_busy()):
+            # 쓰고 계시면 마우스·키보드를 가져가기 전에 묻는다. 허락받으면 이번 일 동안은 다시 안 묻는다.
+            ok = bool(self.ask(f"지금 PC를 쓰고 계신 것 같아요. 제가 마우스·키보드를 써도 될까요? ({detail[:200]})"))
+            if ok:
+                self.task_grant = True
+                self.stopped = False
+                if level is Level.ASK:
+                    ok = bool(self.ask(f"이 일을 해도 될까요? {detail}"))
+        elif self.stopped and base in _LEVEL1:
             ok = False
         elif level is Level.NOTIFY:
             self.notify(f"{detail}")

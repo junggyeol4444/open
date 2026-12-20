@@ -43,7 +43,7 @@ class Proactive:
             if kind == "remind":
                 out.append(Message(f"알림: {text}", 1.0, "reminder"))
             else:
-                result = self.j.handle(text)  # 일을 하면서도 안전 장치는 그대로 거친다
+                result = self.j.handle(text, unattended=True)  # 안전 장치를 거치고, 쓰고 계시면 먼저 물어봄
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
 
         idle_min = (now - self.j.thinker.last_input_time) / 60

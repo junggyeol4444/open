@@ -34,7 +34,10 @@ class Jarvis:
         notify: Callable[[str], None] = lambda m: None,
         register_parts: bool = True,
     ) -> None:
+        import threading
+
         self.cfg = cfg or load_config()
+        self._lock = threading.RLock()  # 채팅 창·음성·예약이 동시에 일을 시켜도 하나씩
         d = self.cfg.data_dir
         self.guard = BudgetGuard(self.cfg.budget)
         self.registry = Registry(self.guard)
@@ -49,7 +52,10 @@ class Jarvis:
         if rp.exists():
             self.reward.load_state(json.loads(rp.read_text(encoding="utf-8")))
         self.skills = SkillLibrary(d / "skills", self.cfg.sandbox_dir)
-        self.gate = Gate(d / "actions.jsonl", ask=ask, notify=notify)
+        from jarvis.core.activity import ACTIVITY
+
+        self.gate = Gate(d / "actions.jsonl", ask=ask, notify=notify, activity=ACTIVITY,
+                         active_window_s=self.cfg.parts.ask_if_active_seconds)
         self.working = WorkingMemory(m.working_slots)
         self.thinker = Thinker(
             self.registry, self.memory, self.knowledge, self.reward, self.skills, self.gate, self.working,
@@ -79,10 +85,13 @@ class Jarvis:
             return None
         return self.registry.get(Kind.EMBED).call(texts=texts, query=query)
 
-    def handle(self, text: str) -> str:
-        reply = self.thinker.handle(text)
-        self.registry.enforce()
-        return reply
+    def handle(self, text: str, unattended: bool = False) -> str:
+        """unattended: 예약·먼저 하기처럼 정결 님이 방금 시키지 않은 일."""
+        with self._lock:
+            self.gate.begin_task(unattended)
+            reply = self.thinker.handle(text)
+            self.registry.enforce()
+            return reply
 
     def tick(self):
         msgs = self.proactive.tick()
@@ -109,6 +118,12 @@ class Jarvis:
             except Exception as e:
                 log.info("돌아보기 실패: %s", e)
             try:
+                from jarvis.mind.watch import save_macros
+
+                rep.macros = save_macros(self.cfg.data_dir, self.skills)
+            except Exception as e:
+                log.info("매크로 만들기 실패: %s", e)
+            try:
                 from jarvis.mind.corpus import pack
 
                 rep.packed = pack(self.cfg.data_dir)  # 지난 배움 재료를 잃는 것 없이 압축
@@ -130,6 +145,20 @@ class Jarvis:
             return rep
         finally:
             self.guard.sleeping = False
+
+    def start_watching(self) -> bool:
+        """정결 님 조작을 보고 배우기 시작 (윈도우, pynput 필요)."""
+        from jarvis.mind.watch import UserWatcher
+
+        if getattr(self, "watcher", None) is None:
+            self.watcher = UserWatcher(self.cfg.data_dir, self.cfg.parts.watch_exclude)
+        if self.watcher.on:
+            return True
+        return self.watcher.start()
+
+    def stop_watching(self) -> None:
+        if getattr(self, "watcher", None) is not None:
+            self.watcher.stop()
 
     def train_selflm(self, max_minutes: float | None = None) -> dict:
         """자체 모델: 잘 때 학습 -> 스스로 커지기 판단 -> 일 종류별 점수 -> 넘겨받기."""
@@ -275,6 +304,7 @@ class Jarvis:
         return f"{len(files)}개 파일을 되돌렸어요: {', '.join(files)}"
 
     def close(self) -> None:
+        self.stop_watching()
         self.write_memory_files()
         self.save()
         self.registry.stop_all()

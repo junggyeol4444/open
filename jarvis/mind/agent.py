@@ -78,8 +78,8 @@ class ComputerAgent:
         hand.gate = self.gate
         steps: list[str] = []
         for i in range(self.max_steps):
-            if self.gate.stopped:
-                return AgentResult(False, steps, "사용자가 마우스를 움직여서 멈췄어요.")
+            if self.gate.stopped and not self.gate.allow("computer_task", f"하던 일 이어서 하기: {goal}"):
+                return AgentResult(False, steps, "마우스를 잡으셔서 멈췄어요.")
             view, elements = self.observe()
             history = "\n".join(steps[-6:]) or "(없음)"
             d = lang.call(mode="decide", text=goal, context=f"{view}\n\n지금까지 한 일:\n{history}")
@@ -93,8 +93,8 @@ class ComputerAgent:
             steps.append(f"{i + 1}. {desc} -> {'성공' if ok else '실패'}")
             self.memory.add("action", f"[화면 조작] {goal} | {view[:300]}", f"agent_{do}", None,
                             1.0 if ok else 0.0, 0.0, 0.3, meta={"text": goal, "result": desc})
-            if not ok and self.gate.stopped:
-                return AgentResult(False, steps, "사용자가 마우스를 움직여서 멈췄어요.")
+            if not ok and self.gate.stopped and not self.gate.allow("computer_task", f"하던 일 이어서 하기: {goal}"):
+                return AgentResult(False, steps, "마우스를 잡으셔서 멈췄어요.")
             watcher = self.reg.find(ScreenWatcher)
             if watcher is not None and watcher.available():
                 self.reg.use(watcher).wait_settled()

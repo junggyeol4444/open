@@ -117,7 +117,8 @@ class Thinker:
 
         action, predicted = self.choose(u, context)
         detail = self._detail(action, u)
-        if not self.gate.allow(action, detail):
+        gate_action = "run_macro" if action.startswith("run_skill:macro_") else action  # 매크로는 마우스·키보드를 씀
+        if not self.gate.allow(gate_action, detail):
             out = Outcome(False, "알겠어요, 그 일은 하지 않을게요." if not self.gate.stopped else "마우스를 움직이셔서 멈췄어요. 이어서 하려면 '/계속'이라고 해 주세요.")
         else:
             out = self.execute(action, u, text)

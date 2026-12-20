@@ -47,6 +47,7 @@ class InputController(Part):
         self._own_move_until = 0.0   # 자비스가 직접 움직인 직후는 사용자 움직임으로 치지 않음
         self._listener = None
         self._lock = threading.Lock()
+        self._busy_until = 0.0  # 자비스가 조작하는 중 (마지막 조작 뒤 3초까지)
 
     def available(self) -> bool:
         return importlib.util.find_spec("pynput") is not None
@@ -60,8 +61,12 @@ class InputController(Part):
         self._Key = keyboard.Key
 
         def on_move(x, y):
-            if time.monotonic() > self._own_move_until and self.gate is not None:
-                self.gate.stopped = True  # 사용자가 제어권을 가져감
+            from jarvis.core.activity import ACTIVITY
+
+            if time.monotonic() > self._own_move_until:
+                ACTIVITY.user_input()
+                if self.gate is not None and time.monotonic() < self._busy_until:
+                    self.gate.stopped = True  # 자비스가 조작하는 중에 사용자가 마우스를 잡음
 
         self._listener = mouse.Listener(on_move=on_move)
         self._listener.daemon = True
@@ -81,8 +86,12 @@ class InputController(Part):
               key: str = "", amount: int = -3, target: str = "") -> bool:
         if self.gate is not None and self.gate.stopped:
             return False
+        from jarvis.core.activity import ACTIVITY
+
         with self._lock:
             self._own_move_until = time.monotonic() + 0.6
+            ACTIVITY.jarvis_acting(0.6)
+            self._busy_until = time.monotonic() + 3.0
             if op == "click":
                 self.mouse.position = (int(x), int(y))
                 time.sleep(0.05)
@@ -112,6 +121,8 @@ class InputController(Part):
                 webbrowser.open(target)
             else:
                 raise ValueError(op)
+            ACTIVITY.jarvis_acting(0.4)
+            self._busy_until = time.monotonic() + 3.0
         return True
 
 

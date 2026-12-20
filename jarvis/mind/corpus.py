@@ -10,7 +10,7 @@
 - 쓰는 동안: 그날 파일(종류/날짜.jsonl)에 한 줄씩 덧붙이기만 한다 (압축 안 함 -> 평소 CPU 거의 안 씀)
 - 잘 때(pack): 지난 날짜 파일을 lzma(파이썬 기본 포함)로 압축해 종류/날짜.jsonl.xz 로 바꾼다.
   잃는 것 없는 압축이라 풀면 원래 글과 똑같다. 한국어 글 표본에서 원래 크기의 약 18% 였다 (2026-12-20 측정).
-- 똑같은 기록은 한 번만 남긴다 (내용 해시로 확인).
+- 선생 답·웹 본문은 똑같은 기록을 한 번만 남긴다 (내용 해시로 확인). 조작·대화는 반복 자체가 배울 거리라 남긴다.
 - 학습할 때는 압축을 풀면서 바로 읽고, 풀어 둔 파일을 따로 만들지 않는다.
 """
 
@@ -50,21 +50,26 @@ def _load_seen(data_dir: Path, kind: str) -> set:
     return _seen[tag]
 
 
+_NO_DEDUP = {"demo", "chat"}  # 조작·대화는 같은 일이 반복되는 것 자체가 배울 거리라 중복을 지우지 않음
+
+
 def append(data_dir: Path, kind: str, record: dict) -> bool:
-    """kind: teacher | chat | web | demo. 똑같은 기록이 이미 있으면 False."""
-    key = _key(record)
+    """kind: teacher | chat | web | demo. teacher·web 은 똑같은 기록이 이미 있으면 False."""
     rec = {"t": time.time(), **record}
     path = corpus_dir(data_dir) / kind / f"{time.strftime('%Y-%m-%d')}.jsonl"
     with _lock:
-        seen = _load_seen(data_dir, kind)
-        if key in seen:
-            return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if kind not in _NO_DEDUP:
+            key = _key(record)
+            seen = _load_seen(data_dir, kind)
+            if key in seen:
+                return False
+            with _hashes_path(data_dir, kind).open("a", encoding="ascii") as fh:
+                fh.write(key + "\n")
+            seen.add(key)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        with _hashes_path(data_dir, kind).open("a", encoding="ascii") as fh:
-            fh.write(key + "\n")
-        seen.add(key)
     return True
 
 
