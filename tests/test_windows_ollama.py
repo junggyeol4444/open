@@ -269,3 +269,33 @@ def test_chat_window_streams_and_reads_dropped_file(jcfg):
     finally:
         a.server.shutdown()
         a.j.close()
+
+
+def test_mail_draft_with_qwen_asks_before_sending(jcfg):
+    """실제 Qwen3 가 메일 초안을 쓰고, 보내기 전에 받는 사람·제목·본문을 보여 주며 묻는지 (가짜 메일 서버)."""
+    from jarvis.app import Jarvis
+    from jarvis.connect.accounts import Accounts
+    from jarvis.connect.secrets import SecretStore
+    from jarvis.parts.mail import MailHub
+    from tests.test_connect import FakeIMAP, FakeSMTP, _mail
+
+    FakeIMAP.boxes = {"imap.naver.com": [_mail(1, "김팀장 <boss@corp.com>", "내일 회의", "내일 10시 회의에 올 수 있나요?")]}
+    FakeSMTP.sent = []
+    st = SecretStore(jcfg.data_dir, use_keyring=False)
+    acc = Accounts(jcfg.data_dir).add("mail", {"provider": "naver", "address": "me@naver.com"})
+    st.set(f"mail:{acc['id']}", "앱비번")
+    asked = []
+    j = Jarvis(jcfg, ask=lambda q: (asked.append(q), True)[1])
+    from jarvis.core.part import Kind
+
+    hub = j.registry.get(Kind.MAIL)  # 기본으로 들어간 메일 부품이 가짜 서버를 쓰게
+    assert isinstance(hub, MailHub)
+    hub.store, hub.imap_factory, hub.smtp_factory = st, FakeIMAP, FakeSMTP
+    print(j.handle("새 메일 있어?"))
+    out = j.handle("1번 메일에 답장해 줘. 내일 10시 회의 참석하겠다고")
+    print("답장:", out, "\n물어본 글:", asked[-1] if asked else None)
+    assert asked and "boss@corp.com" in asked[-1]
+    assert len(FakeSMTP.sent) == 1 and FakeSMTP.sent[0]["To"] == "boss@corp.com"
+    body = FakeSMTP.sent[0].get_content()
+    assert len(body.strip()) > 5
+    j.close()

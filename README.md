@@ -44,7 +44,27 @@ run.bat doctor     :: 어떤 부품을 쓸 수 있는지
 run.bat sleep      :: 지금 기억 정리 + 자체 모델 학습 한 번
 run.bat models     :: 한국어 음성 모델 다시 받기
 점검.bat           :: PC 점검 (처음 한 번 권장, 아래 참고)
+연결.bat           :: 메일·일정·스마트홈·텔레그램 계정 추가와 시험
 ```
+
+메일·일정·스마트홈·휴대폰 (`연결.bat` 로 추가, 비밀번호·토큰은 윈도우 자격 증명 관리자에만 저장)
+
+| 무엇 | 서비스 | 연결 방법 |
+|---|---|---|
+| 메일 | Gmail, 네이버, 다음, iCloud, 그 밖의 IMAP | 앱 비밀번호 (네이버는 2단계 인증 + 애플리케이션 비밀번호 + 메일 설정에서 IMAP/SMTP 사용) |
+| 메일 | Outlook / Hotmail | 마이크로소프트 로그인. 비밀번호 방식은 2024-09-16 에 막혔고, Azure 앱 등록 ID 가 필요함 (2024-06 부터 개인 계정도 디렉터리가 있어야 등록 가능) |
+| 일정 | 네이버, iCloud, 그 밖의 CalDAV | 앱 비밀번호 |
+| 일정 | 구글 | 보기만: 비공개 iCal 주소 / 추가까지: 구글 클라우드의 데스크톱 앱 OAuth 클라이언트로 로그인 |
+| 일정 | Outlook | 마이크로소프트 로그인 (메일과 같은 앱 등록 ID) |
+| 스마트홈 | Home Assistant, SmartThings, 필립스 휴, 투야 | 토큰 / 브리지 버튼 / tinytuya 의 devices.json. 구글 홈 기기는 Home Assistant 를 거쳐서 (구글 Home API 는 안드로이드·iOS 용) |
+| 휴대폰 | 같은 와이파이, Tailscale(밖) | 채팅 창에 `/휴대폰 켜기` → PC 에서 보이는 QR 코드로 열기 (링크에 비밀 키) |
+| 휴대폰 | 텔레그램 | `연결.bat` > 텔레그램 연결 → 봇에게 `/start 코드`. 공유기 설정 필요 없음, 짝 맞춘 대화방만 받음 |
+
+- 말로: "새 메일 있어?", "2번 메일 읽어줘", "쿠팡 메일 찾아줘", "1번 메일에 답장해 알겠다고", "abc@naver.com 으로 ~ 메일 보내줘", "내일 일정", "다음 주 일정", "내일 오후 3시 치과 일정 추가해줘", "내일 치과 일정 취소해줘", "거실 불 꺼줘", "에어컨 24도로 맞춰줘", "집 기기 목록 보여줘"
+- 늘 먼저 묻는 것: 메일 보내기·답장(받는 사람·제목·본문을 보여 줌), 일정 지우기, 도어락·가스·보일러·히터·차고문 같은 기기. 메일 주소는 정결 님 말이나 정결 님이 기억시킨 것만 씀
+- 먼저 알려 주기: 새 메일 제목(하트비트마다), 일정 15분 전. PC 를 10분 넘게 안 쓰시면 텔레그램으로도
+- 메일 본문은 인증 번호·개인 정보가 섞여서 기본으로 학습 재료에 남기지 않음 (`[connect] learn_from_mail = true` 로 바꿀 수 있음)
+- SmartThings 개인 토큰은 2024-12-30 뒤 만든 것은 24시간만 유효해서, 매일 다시 넣어야 함 (SmartThings 문서)
 
 채팅 창
 - 지난 대화가 남아서 창을 다시 열어도 이어서 보입니다 (날짜 구분, 위에 "더 보기"). 기록은 `corpus\ui\`에 쌓이고 잘 때 압축됩니다
@@ -138,6 +158,11 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 | 예약 | `mind/schedule.py`, `mind/proactive.py` | 방식 참고: OpenClaw 예약 실행·하트비트 | 매일·매주·몇 분마다, 먼저 말 걸기 |
 | 채팅 창 | `ui/` | 자체 구현 (엣지 앱 모드로 띄움) | 글 대화, 예/아니오, 음성·보고 배우기 단추, 대화 기록, 파일 끌어다 놓기, 글자씩 나오는 대답 |
 | PC 점검 | `check.py` | 자체 구현 | 부품별 실제 메모리, 마이크·스피커·호출어, 자체 모델 그래픽카드 시험 |
+| 메일 | `parts/mail.py` | 파이썬 기본 imaplib·smtplib, msal(MIT), google-auth-oauthlib(Apache-2.0) | 여러 계정 읽기·찾기·보내기·답장 |
+| 일정 | `parts/calendar.py` | caldav(Apache-2.0 선택), icalendar(BSD-2), recurring-ical-events(LGPL-3.0), Google Calendar API, Microsoft Graph | 여러 캘린더 보기·추가·지우기 |
+| 스마트홈 | `parts/home.py` | Home Assistant·SmartThings·Hue API, tinytuya(MIT) | 기기 목록, 켜고 끄기, 밝기, 온도 |
+| 휴대폰 | `remote/`, `ui/server.py` | Telegram Bot API, qrcode(BSD), 자체 구현 | 밖에서 대화, 예/아니오 허락 |
+| 비밀값 | `connect/secrets.py` | keyring(MIT), 윈도우 DPAPI | 비밀번호·토큰 저장 |
 
 ## 확인 상태 (GitHub Actions 윈도우 환경, `.github/workflows/windows.yml`)
 
@@ -154,6 +179,7 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 - 설치 스크립트: 깨끗한 윈도우에서 `install.ps1 -Yes`(Ollama·OCR·MeloTTS·브라우저·PyTorch 제외)로 설치하고 `run.bat` 실행 통과
 
 확인하지 못한 것
+- 메일·일정·스마트홈을 실제 계정·기기로는 시험하지 못함 (가짜 메일 서버, 진짜 CalDAV 서버 Radicale, 흉내 낸 Home Assistant·SmartThings·휴·텔레그램 서버로 시험). 네이버·구글·Outlook·SmartThings 실제 응답과 다를 수 있음
 - 마이크 녹음, 스피커 재생, 말 끊기, 실제로 "자비스"라고 불러서 깨우기 (시험 환경에 소리 장치가 없음)
 - 실제 한글 입력기로 친 글의 기록, 엣지 창의 실제 모습, 실제로 파일을 끌어다 놓는 동작(시험은 같은 주소로 직접 올림)
 - 정결 님 PC(3080 Ti)에서 그래픽 메모리 사용량과 자체 모델 학습 속도. 부품의 `needs` 값은 처음엔 예상치이고, `점검.bat` 을 돌리면 실제로 잰 값으로 바뀜
