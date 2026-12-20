@@ -73,5 +73,5 @@ jobs:
       - name: run.bat 으로 실행 확인
         shell: cmd
         run: |
-          run.bat doctor
-          echo /끝 | run.bat
+          call run.bat doctor || exit /b 1
+          (echo 안녕& echo /부품& echo /quit) | call run.bat || exit /b 1
