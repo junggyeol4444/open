@@ -225,3 +225,23 @@ def test_heard_wake_korean():
     assert heard_wake("자 비 스 날씨 알려 줘", ["자비스"])
     assert heard_wake("자비스야", ["자비스"])
     assert not heard_wake("오늘 날씨", ["자비스"])
+
+
+class ReadingBrowser(FakeBrowser):
+    def _call(self, op, **kw):
+        if op == "read":
+            clicked = any(o == "click" for o, _ in self.done)
+            return {"url": self.url, "title": "t", "text": "본문\n결과: 재고 7개" if clicked else "본문"}
+        return super()._call(op, **kw)
+
+
+def test_browser_agent_notices_answer_after_step(cfg):
+    j = Jarvis(cfg, register_parts=False)
+    j.gate.ask = lambda q: True
+    br = ReadingBrowser()
+    j.registry.add(br)
+    lang = ScriptLang([{"do": "click", "number": 2}, {"done": True, "answer": "재고는 7개"}])
+    j.registry.add(lang)
+    r = j.thinker.browser_agent.run("재고 알려줘")
+    assert r.ok and "7개" in r.reason
+    j.close()

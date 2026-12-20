@@ -222,8 +222,15 @@ class BrowserAgent:
                     new_lines = [ln.strip() for ln in after.splitlines() if ln.strip() and ln not in before]
                     if new_lines:
                         line += f", 새로 보인 글: '{' / '.join(new_lines)[:200]}'"
-                except Exception:
-                    pass
+                        # 코드 검사처럼, 새로 보인 글로 목표를 이뤘는지 따로 묻는다 (작은 모델이 끝을 잘 못 알아채서)
+                        v = lang.call(mode="json", text=(
+                            '목표를 이뤘는지 판단해라. {"done": true 또는 false, "answer": 목표에 대한 답(이뤘을 때)}\n'
+                            f"목표: {goal}"), content="\n".join(new_lines)[:1500])
+                        if str(v.get("done")).lower() in ("true", "1", "yes", "예"):
+                            steps.append(line)
+                            return AgentResult(True, steps, str(v.get("answer", "")).strip() or "목표를 이뤘어요.")
+                except Exception as e:
+                    log.info("결과 확인 실패: %s", e)
             steps.append(line)
             if len(steps) >= 4 and len({s.split('. ', 1)[-1].split(', 새로')[0] for s in steps[-4:]}) == 1:
                 return AgentResult(False, steps, "같은 걸음만 되풀이해서 멈췄어요.")
