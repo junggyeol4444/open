@@ -273,3 +273,30 @@ def test_tray_mode_starts_chat_server(tmp_path):
         assert p.poll() is None  # 아이콘이 떠 있는 동안 계속 돌아감
     finally:
         p.kill()
+
+
+@win
+def test_barge_in_with_real_vad(wcfg, tmp_path):
+    """말 끊기: 시끄러운 잡음에는 안 끊기고, 메아리보다 큰 실제 사람 말에는 끊기는지 (Silero VAD)."""
+    pytest.importorskip("sherpa_onnx")
+    from jarvis.parts.audio import barge_in_decider
+    from jarvis.parts.sherpa import KO_REPO, download_models, make_vad
+
+    download_models(wcfg.data_dir)
+    wav = tmp_path / "2.wav"
+    urllib.request.urlretrieve(KO_REPO + "test_wavs/2.wav", wav)
+    audio, _ = _wav(wav)
+    audio = audio / (np.abs(audio).max() + 1e-9) * 0.8
+    frames = [audio[i:i + 512] for i in range(0, len(audio) - 512, 512)]
+    rng = np.random.default_rng(0)
+
+    d = barge_in_decider(make_vad(wcfg.data_dir, min_silence=0.2), 0.06, warmup_frames=12, need_frames=9)
+    for f in frames[:12]:
+        d(f * 0.05)  # 재생 시작: 작은 메아리
+    noise = [d((rng.standard_normal(512) * 0.4).astype(np.float32)) for _ in range(60)]
+    assert not any(noise), "잡음에 끊김"
+    d2 = barge_in_decider(make_vad(wcfg.data_dir, min_silence=0.2), 0.06, warmup_frames=12, need_frames=9)
+    for f in frames[:12]:
+        d2(f * 0.05)
+    hits = [d2(f) for f in frames[12:]]
+    assert any(hits), "사람 말에 안 끊김"

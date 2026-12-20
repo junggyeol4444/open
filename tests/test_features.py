@@ -197,3 +197,15 @@ def test_more_rules():
     assert rule_understand("화면에서 크롬으로 날씨 찾아줘")["intent"] == "computer_task"
     assert rule_understand("엑셀 정리하는 코드 짜줘")["intent"] == "write_code"
     assert resolve_app("메모장") == "notepad" and resolve_app("크롬") == "chrome"
+
+
+def test_barge_in_ignores_echo_and_needs_sustained_voice():
+    from jarvis.parts.audio import barge_in_decider
+
+    rng = np.random.default_rng(0)
+    echo = lambda: (rng.standard_normal(480) * 0.08).astype(np.float32)  # noqa: E731  스피커 소리가 마이크로
+    voice = lambda: (rng.standard_normal(480) * 0.3).astype(np.float32)  # noqa: E731   사람이 크게 말함
+    d = barge_in_decider(None, 0.06, warmup_frames=13, need_frames=10)
+    assert not any(d(echo()) for _ in range(60))  # 기준값(0.06)보다 큰 메아리여도 처음 크기 기준으로 안 끊김
+    hits = [d(voice()) for _ in range(12)]
+    assert hits[-1] and not hits[5]  # 0.3초 이상 이어져야 끊음

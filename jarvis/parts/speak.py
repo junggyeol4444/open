@@ -21,6 +21,18 @@ from jarvis.core.part import Kind, Needs, Part
 from jarvis.parts.audio import play_interruptible
 
 
+def _vad(config):
+    """말 끊기용 말소리 감지기 (한국어 음성 모델을 받았을 때만). 없으면 소리 크기로만 판단."""
+    try:
+        from jarvis.parts.sherpa import has_sherpa, make_vad, models_ready
+
+        if has_sherpa() and models_ready(config.data_dir):
+            return make_vad(config.data_dir, min_silence=0.2)
+    except Exception:
+        pass
+    return None
+
+
 def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
     """16비트 wav 읽기. 스테레오면 (프레임, 2) 모양으로."""
     with wave.open(str(path), "rb") as w:
@@ -58,7 +70,7 @@ class MeloSpeak(Part):
             return False
         data, sr = read_wav(out)
         p = self.config.parts
-        return play_interruptible(data, sr, p.barge_in_level, p.barge_in)
+        return play_interruptible(data, sr, p.barge_in_level, p.barge_in, vad=_vad(self.config))
 
 
 class WindowsSpeak(Part):
@@ -127,4 +139,4 @@ class WindowsSpeak(Part):
             return False
         data, sr = read_wav(out)
         p = self.config.parts
-        return play_interruptible(data, sr, p.barge_in_level, p.barge_in)
+        return play_interruptible(data, sr, p.barge_in_level, p.barge_in, vad=_vad(self.config))

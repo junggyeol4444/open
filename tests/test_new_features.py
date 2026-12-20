@@ -395,3 +395,24 @@ def test_watch_records_and_makes_macro(cfg):
     assert rep.macros and "파일" in rep.macros[0]
     assert any(m.name.startswith("macro_") for m in j.skills.all())
     j.close()
+
+
+def test_screen_question_uses_screen(cfg):
+    from jarvis.parts.screen import UiElement, UiaReader
+
+    class Uia(UiaReader):
+        def available(self):
+            return True
+
+        def _call(self, **kw):
+            return {"window": "오류 - 마인크래프트 런처", "elements": [UiElement(1, "Text", "Java 21 이 필요합니다", (0, 0, 9, 9))]}
+
+    j = Jarvis(cfg, register_parts=False)
+    j.registry.add(Uia(cfg))
+    lang = JsonLang(["자바 21을 설치하라는 오류예요."])
+    j.registry.add(lang)
+    out = j.handle("이거 무슨 오류야?")
+    assert "자바 21" in out
+    chat_ctx = [c for c in lang.seen if c[0] == "chat"][0][3]
+    assert "Java 21 이 필요합니다" in chat_ctx  # 지금 화면이 대화 재료로 들어감
+    j.close()

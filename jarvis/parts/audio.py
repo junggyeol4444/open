@@ -63,8 +63,39 @@ def record_until_silence(
     return np.concatenate(frames) if frames else np.zeros(0, dtype=np.float32)
 
 
-def play_interruptible(data: np.ndarray, samplerate: int, barge_in_level: float = 0.06, enabled: bool = True) -> bool:
-    """재생. 사용자가 말해서 끊겼으면 True."""
+def barge_in_decider(vad=None, base_level: float = 0.06, warmup_frames: int = 13, need_frames: int = 10):
+    """말 끊기 판단기. frame(float32) 을 넣으면 끊어야 할 때 True.
+
+    - 말소리 감지(Silero VAD)가 있으면 "사람 말소리"일 때만 센다 -> 키보드·팬 같은 소리에는 안 끊김
+    - 스피커에서 나온 자비스 목소리가 마이크로 다시 들어오는 것도 말소리라서, 재생 처음 약 0.4초의
+      소리 크기를 기준으로 삼고 그보다 확실히 클 때(1.8배)만 센다
+    - 약 0.3초(need_frames) 이상 이어져야 끊는다
+    """
+    levels: list[float] = []
+    state = {"loud": 0}
+
+    def feed(frame) -> bool:
+        lv = rms(frame)
+        if len(levels) < warmup_frames:
+            levels.append(lv)
+            return False
+        echo = sorted(levels)[len(levels) // 2] if levels else 0.0
+        loud = lv >= max(base_level, echo * 1.8)
+        if vad is not None:
+            vad.accept_waveform(frame)
+            speech = vad.is_speech_detected()
+            while not vad.empty():
+                vad.pop()
+            loud = loud and speech
+        state["loud"] = state["loud"] + 1 if loud else 0
+        return state["loud"] >= need_frames
+
+    return feed
+
+
+def play_interruptible(data: np.ndarray, samplerate: int, barge_in_level: float = 0.06, enabled: bool = True,
+                       vad=None) -> bool:
+    """재생. 사용자가 말해서 끊겼으면 True. vad 를 주면 사람 말소리일 때만 끊는다."""
     import sounddevice as sd
 
     sd.play(data, samplerate)
@@ -72,14 +103,13 @@ def play_interruptible(data: np.ndarray, samplerate: int, barge_in_level: float 
         sd.wait()
         return False
     interrupted = False
-    loud = 0
-    n = 480  # 30ms @16kHz
+    n = 480 if vad is None else 512  # 30ms (VAD 는 512 샘플 창)
+    decide = barge_in_decider(vad, barge_in_level, warmup_frames=int(0.4 * 16000 / n), need_frames=int(0.3 * 16000 / n))
     try:
         with sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=n) as st:
             while sd.get_stream().active:
                 frame, _ = st.read(n)
-                loud = loud + 1 if rms(frame[:, 0]) >= barge_in_level else 0
-                if loud >= 10:  # 약 0.3초 이상 말소리
+                if decide(frame[:, 0].copy()):
                     sd.stop()
                     interrupted = True
                     break

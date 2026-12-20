@@ -27,6 +27,11 @@ from jarvis.safety.permissions import Gate
 
 log = logging.getLogger(__name__)
 
+import re as _re
+
+# 화면을 가리키는 말 ("이거 뭐야", "지금 화면", "여기 이 버튼" 등)
+_SCREEN_WORDS = _re.compile(r"(이거|이게|이건|요거|저거|여기|지금\s*화면|화면에|화면\s*속|이\s*창|이\s*버튼|이\s*에러|이\s*오류|이\s*글)")
+
 BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
@@ -208,7 +213,39 @@ class Thinker:
         lines += ["[지금 붙잡고 있는 것]", self.wm.as_text()]
         return "\n".join(lines)
 
+    def _screen_answer(self, text: str) -> Outcome | None:
+        """'이거 뭐야', '지금 화면에 뭐 있어' 처럼 화면을 가리키는 말이면 지금 화면을 보고 답한다 (스카이다이브처럼).
+
+        화면 이해 모델(Qwen3-VL)이 있으면 화면 사진과 질문을 같이 주고, 없으면 창 구조·글자를 읽어서 대화 재료로 넣는다.
+        """
+        from jarvis.parts.screen import OllamaVision, ScreenWatcher
+
+        watcher, vision = self.reg.find(ScreenWatcher), self.reg.find(OllamaVision)
+        if watcher is not None and vision is not None and watcher.available() and vision.available():
+            try:
+                png = self.reg.use(watcher).call(force=True)
+                ans = self.reg.use(vision).call(png=png, question=f"사용자가 지금 이 화면을 보며 묻는다: \"{text}\". 화면을 보고 한국어로 짧게 답해라.")
+                if ans:
+                    return Outcome(True, str(ans))
+            except Exception as e:
+                log.info("화면 보고 답하기 실패: %s", e)
+        try:
+            view, _ = self.agent.observe()
+        except Exception:
+            return None
+        if view.startswith("(") or not view.strip():
+            return None
+        lang = self._part(Kind.LANGUAGE)
+        if lang is None:
+            return Outcome(True, "지금 화면:\n" + view[:1500])
+        ctx = self._context_for_chat(text) + "\n[지금 화면]\n" + view[:3000]
+        return Outcome(True, str(lang.call(mode="chat", text=text, context=ctx)))
+
     def _do_chat(self, a, u, text) -> Outcome:
+        if _SCREEN_WORDS.search(text):
+            out = self._screen_answer(text)
+            if out is not None:
+                return out
         lang = self._part(Kind.LANGUAGE)
         if lang is None:
             facts = self.memory.facts(text, k=3)
