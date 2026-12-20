@@ -2,12 +2,19 @@
 # 사용법: 저장소 폴더에서 PowerShell 을 열고
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 # 설치할 때마다 먼저 물어봅니다.
+#   -Yes        : 모든 질문에 예 (자동 설치용)
+#   -SkipOllama : Ollama 설치·모델 받기 건너뛰기
+#   -SkipOcr    : 글자 인식(PaddleOCR) 건너뛰기
+#   -SkipMelo   : MeloTTS 건너뛰기
+
+param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo)
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Set-Location -Path $PSScriptRoot
 
 function Ask($q) {
+    if ($Yes) { Write-Host "$q (y/n) y"; return $true }
     $a = Read-Host "$q (y/n)"
     return ($a -eq "y" -or $a -eq "Y" -or $a -eq "예")
 }
@@ -32,12 +39,14 @@ $venvPy = ".\.venv\Scripts\python.exe"
 Write-Host "== 3. 자비스와 기본 부품 설치 (음성, 화면, 조작, 그래픽 메모리 측정) =="
 & $venvPy -m pip install -e ".[voice,screen,gpu]"
 
-if (Ask "화면 글자 인식(PaddleOCR, 큰 편)도 설치할까요?") {
+if ((-not $SkipOcr) -and (Ask "화면 글자 인식(PaddleOCR, 큰 편)도 설치할까요?")) {
     & $venvPy -m pip install -e ".[ocr]"
 }
 
 Write-Host "== 4. 언어 부품 (Ollama) =="
 $hasOllama = $false
+if ($SkipOllama) { Write-Host "건너뜀" }
+else {
 try { & ollama --version | Out-Null; $hasOllama = $true } catch {}
 if (-not $hasOllama) {
     if (Ask "Ollama 가 없어요. winget 으로 설치할까요?") {
@@ -50,11 +59,12 @@ if ($hasOllama) {
     if (Ask "언어 부품 모델 qwen3:1.7b 를 받을까요?") { & ollama pull qwen3:1.7b }
     if (Ask "화면 이해 모델 qwen3-vl:2b 를 받을까요? (그래픽 메모리를 더 씀)") { & ollama pull qwen3-vl:2b }
 }
+}
 
 Write-Host "== 5. (선택) MeloTTS 한국어 음성 =="
 Write-Host "MeloTTS 공식 안내는 윈도우에서 Docker 를 권해요. 직접 설치는 실패할 수 있어요."
 Write-Host "실패해도 자비스는 윈도우 기본 음성으로 말해요."
-if (Ask "그래도 MeloTTS 를 직접 설치해 볼까요?") {
+if ((-not $SkipMelo) -and (Ask "그래도 MeloTTS 를 직접 설치해 볼까요?")) {
     if (-not (Test-Path "third_party\MeloTTS")) {
         git clone https://github.com/myshell-ai/MeloTTS.git third_party\MeloTTS
     }
@@ -73,6 +83,7 @@ if (-not (Test-Path $cfg)) {
 
 Write-Host "== 7. 점검 =="
 & $venvPy -m jarvis doctor
+if ($LASTEXITCODE -ne 0) { Write-Host "점검에 실패했어요."; exit 1 }
 Write-Host ""
 Write-Host "끝났어요. run.bat (글 대화) 또는 run-voice.bat (음성) 으로 실행하세요."
 Write-Host "윈도우에 한국어 음성이 없으면: 설정 > 시간 및 언어 > 언어 및 지역 > 한국어 > 음성 팩 설치"
