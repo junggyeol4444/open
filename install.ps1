@@ -7,8 +7,9 @@
 #   -SkipOcr    : 글자 인식(PaddleOCR) 건너뛰기
 #   -SkipMelo   : MeloTTS 건너뛰기
 #   -SkipBrowser: 브라우저 조작(크로미엄) 건너뛰기
+#   -SkipTorch  : 자체 언어 모델 학습용 PyTorch 건너뛰기
 
-param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo, [switch]$SkipBrowser)
+param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo, [switch]$SkipBrowser, [switch]$SkipTorch)
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -46,7 +47,15 @@ if (Ask "한국어 음성 모델을 받을까요? (없으면 영어 'hey jarvis'
     if ($LASTEXITCODE -ne 0) { Write-Host "한국어 음성 모델을 받지 못했어요. 나중에 run.bat models 로 다시 받을 수 있어요." }
 }
 
-Write-Host "== 3-2. 브라우저 조작 (playwright + 크로미엄) =="
+Write-Host "== 3-2. 자비스 자체 언어 모델 학습 (PyTorch) =="
+if ((-not $SkipTorch) -and (Ask "자체 언어 모델 학습용 PyTorch(그래픽카드 CUDA 판, 큰 편)를 설치할까요? (없으면 재료만 쌓고 학습은 안 해요)")) {
+    # 공식 안내(pytorch.org) 방식: CUDA 12.8 판 휠 저장소에서 설치. 실패하면 CPU 판이라도 설치
+    & $venvPy -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+    if ($LASTEXITCODE -ne 0) { & $venvPy -m pip install torch }
+    & $venvPy -c "import torch; print('PyTorch', torch.__version__, '그래픽카드 사용:', torch.cuda.is_available())"
+}
+
+Write-Host "== 3-3. 브라우저 조작 (playwright + 크로미엄) =="
 if ((-not $SkipBrowser) -and (Ask "자비스 전용 브라우저(크로미엄)를 설치할까요?")) {
     & $venvPy -m pip install -e ".[browser]"
     & $venvPy -m playwright install chromium

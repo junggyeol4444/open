@@ -64,6 +64,13 @@ class Jarvis:
         self.proactive = Proactive(self)
         self.memory.embedder = self._embed
         self.load_memory_file()
+        from jarvis.selflm.part import LanguageRouter
+
+        self.router = next((p for p in self.registry.all() if isinstance(p, LanguageRouter)), None)
+        if self.router is not None:
+            from jarvis.selflm.handoff import Handoff
+
+            self.router.handoff = Handoff(d, self.cfg.selflm)
 
     def _embed(self, texts, query=False):
         from jarvis.core.part import Kind
@@ -102,6 +109,17 @@ class Jarvis:
             except Exception as e:
                 log.info("돌아보기 실패: %s", e)
             try:
+                from jarvis.mind.corpus import pack
+
+                rep.packed = pack(self.cfg.data_dir)  # 지난 배움 재료를 잃는 것 없이 압축
+            except Exception as e:
+                log.info("재료 압축 실패: %s", e)
+            try:
+                rep.selflm = self.train_selflm()
+            except Exception as e:
+                log.warning("자체 모델 학습 실패: %s", e)
+                rep.selflm = {"error": str(e)}
+            try:
                 rep.embedded = self.memory.embed_pending()
             except Exception as e:
                 log.info("벡터 붙이기 실패: %s", e)
@@ -112,6 +130,62 @@ class Jarvis:
             return rep
         finally:
             self.guard.sleeping = False
+
+    def train_selflm(self, max_minutes: float | None = None) -> dict:
+        """자체 모델: 잘 때 학습 -> 스스로 커지기 판단 -> 일 종류별 점수 -> 넘겨받기."""
+        from jarvis.selflm import has_torch
+
+        sc = self.cfg.selflm
+        if not sc.enabled:
+            return {"skipped": "꺼져 있음"}
+        if not has_torch():
+            return {"skipped": "PyTorch 가 없어서 학습 안 함 (재료는 계속 쌓임)"}
+        from jarvis.core.part import Kind
+        from jarvis.selflm.data import examples, split
+        from jarvis.selflm.trainer import SelfTrainer
+
+        for p in self.registry.running():  # 학습에 그래픽 메모리를 쓰도록 언어 모델들을 내림
+            if p.kind in (Kind.LANGUAGE, Kind.SEE, Kind.EMBED, Kind.SELFLM):
+                p.stop()
+        tr = SelfTrainer(self.cfg.data_dir, sc, vram_mb=self.cfg.budget.sleep_vram_mb)
+        rec = tr.train_session(max_minutes)
+        if "skipped" in rec or self.router is None:
+            return rec
+        _, test = split(list(examples(self.cfg.data_dir)))
+        scores = self.router.handoff.evaluate(tr.model, test)
+        rec["scores"] = {m: round(r, 3) for m, (r, n) in scores.items()}
+        rec["handoff"] = self.router.handoff.update(scores)
+        rec["owned"] = list(self.router.handoff.state["owned"])
+        if self.router.student is not None:
+            self.router.student.reload()
+        return rec
+
+    def selflm_report(self) -> str:
+        import json as _json
+
+        from jarvis.mind.corpus import size_mb
+
+        d = self.cfg.data_dir / "selflm"
+        lines = [f"배움 재료 창고: {size_mb(self.cfg.data_dir):.1f}MB (압축 포함)"]
+        st = d / "stats.json"
+        if not st.exists():
+            from jarvis.selflm import has_torch
+
+            lines.append("자체 모델: 아직 학습 전" + ("" if has_torch() else " (PyTorch 없음)"))
+            return "\n".join(lines)
+        s = _json.loads(st.read_text(encoding="utf-8"))
+        h = s["history"][-1] if s["history"] else {}
+        lines.append(f"자체 모델 크기: {h.get('params', 0):,}개 파라미터, 지금까지 배운 토큰 {s['tokens_total']:,}개")
+        if h:
+            lines.append(f"최근 시험 손실: {h.get('val_before', 0):.3f} -> {h.get('val_after', 0):.3f}")
+        for g in s.get("growths", []):
+            lines.append(f"  커짐: {g['what']} -> {g['params']:,}개")
+        if self.router is not None and self.router.handoff is not None:
+            hs = self.router.handoff.state
+            for mode, recs in hs["scores"].items():
+                lines.append(f"  {mode}: Qwen3 와 같은 비율 {recs[-1]['rate']:.0%} ({recs[-1]['n']}개 시험)"
+                             + (" <- 자체 모델이 맡음" if mode in hs["owned"] else ""))
+        return "\n".join(lines)
 
     def save(self) -> None:
         d = self.cfg.data_dir

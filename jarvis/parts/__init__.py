@@ -22,8 +22,15 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     from jarvis.parts.sherpa import SherpaKoreanHear, SherpaKoreanWake
     from jarvis.parts.embed import OllamaEmbed
 
+    from jarvis.selflm.part import LanguageRouter, SelfLMPart
+
     # 같은 종류는 먼저 넣은 게 우선
-    reg.add(OllamaLanguage(cfg))
+    teacher = OllamaLanguage(cfg)
+    router = LanguageRouter(cfg, reg, teacher)  # 자체 모델이 맡은 일은 자체 모델, 나머지는 Qwen3
+    router.student = SelfLMPart(cfg)
+    reg.add(router)
+    reg.add(teacher)
+    reg.add(router.student)
     hearers = [FasterWhisperHear(cfg), SherpaKoreanHear(cfg)]
     if cfg.parts.stt_engine == "sherpa-onnx":
         hearers.reverse()

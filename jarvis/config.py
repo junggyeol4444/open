@@ -67,12 +67,34 @@ class PartsConfig:
 
 
 @dataclass
+class SelfLMConfig:
+    """자비스 자체 언어 모델 (jarvis/selflm). PyTorch 가 있어야 학습한다."""
+    enabled: bool = True
+    use_gpu: bool = True               # 잘 때 그래픽카드로 학습 (수면 그래픽 메모리 한도 안에서)
+    start: dict = field(default_factory=dict)  # 처음 크기 바꾸기 (비우면 d_model 128, 2층)
+    batch_size: int = 16
+    lr: float = 3e-4
+    sleep_minutes: float = 30.0        # 한 번 잘 때 학습 시간
+    max_steps: int = 0                 # 0 이면 시간만 봄 (시험용)
+    min_examples: int = 200            # 재료가 이만큼 모이면 학습 시작
+    plateau_sleeps: int = 3            # 최근 이만큼의 수면 동안
+    plateau_gain: float = 0.02         # 시험 손실이 2% 넘게 안 줄면 "멈춤"으로 봄
+    tokens_per_param: float = 20.0     # 지금 크기 x 이만큼 배운 뒤에만 커짐
+    max_params: int = 150_000_000      # 이 이상은 안 커짐 (수면 그래픽 메모리 한도 고려한 시작값, 실측 뒤 조정)
+    handoff_threshold: float = 0.9     # 일 종류별로 Qwen3 와 이만큼 같으면
+    handoff_min: int = 50              # 시험 예제가 이만큼 이상일 때만
+    handoff_confirm: int = 2           # 이만큼 연달아 넘으면 넘겨받음
+    spot_check_every: int = 10         # 넘겨받은 뒤 몇 번에 한 번 Qwen3 와 비교
+
+
+@dataclass
 class Config:
     home: Path = field(default_factory=lambda: Path.home() / ".jarvis")
     budget: Budget = field(default_factory=Budget)
     mind: MindConfig = field(default_factory=MindConfig)
     proactive: ProactiveConfig = field(default_factory=ProactiveConfig)
     parts: PartsConfig = field(default_factory=PartsConfig)
+    selflm: SelfLMConfig = field(default_factory=SelfLMConfig)
 
     @property
     def data_dir(self) -> Path:

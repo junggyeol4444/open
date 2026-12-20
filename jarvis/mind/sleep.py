@@ -39,6 +39,8 @@ class SleepReport:
     forgotten: int = 0
     embedded: int = 0
     lessons: list[str] = field(default_factory=list)
+    packed: int = 0
+    selflm: dict = field(default_factory=dict)
     habits: list[str] = field(default_factory=list)
     db_mb: float = 0.0
 
@@ -50,7 +52,21 @@ class SleepReport:
             f"장기 기억으로 올린 사실 {len(self.promoted_facts)}개, 새로 만든 기술 {len(self.new_skills)}개, "
             f"보관한 기술 {len(self.archived_skills)}개, 대화에서 뽑은 교훈 {len(self.lessons)}개·습관 {len(self.habits)}개, "
             f"뜻 검색용으로 정리한 기억 {self.embedded}개, 기억 파일 {self.db_mb:.1f}MB"
-        )
+        ) + self._selflm_line()
+
+    def _selflm_line(self) -> str:
+        s = self.selflm or {}
+        if not s:
+            return ""
+        if "skipped" in s or "error" in s:
+            return f"\n자체 모델: {s.get('skipped') or s.get('error')}"
+        line = (f"\n자체 모델: {s['params']:,}개 파라미터, 시험 손실 {s['val_before']:.3f} -> {s['val_after']:.3f}"
+                f" ({s['steps']}걸음)")
+        if s.get("grew"):
+            line += f", 커짐: {s['grew']}"
+        if s.get("handoff"):
+            line += "\n" + "\n".join(s["handoff"])
+        return line
 
 
 _WRAP = """# 자비스가 수면 중에 자동으로 만든 기술

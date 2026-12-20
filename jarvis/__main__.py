@@ -26,6 +26,7 @@ HELP = """명령어
   /기억      장기 기억(사실) 보기
   /기술      저장된 기술 보기
   /기술저장 이름 설명   방금 실행한 코드를 기술로 저장
+  /자체모델  자체 언어 모델 크기, 시험 손실, 일 종류별로 Qwen3 와 같은 비율, 맡은 일
   /예약      반복 예약 보기 (만들기: "매일 9시에 ~", "30분마다 ~ 알려줘")
   /예약취소 번호   반복 예약 끄기
   /되돌리기  방금 자비스가 고친 프로젝트 파일 되돌리기
@@ -107,6 +108,8 @@ def text_loop(j: Jarvis) -> None:
                     print("  사용법: /기술저장 이름 설명")
                 else:
                     print("자비스> " + j.save_last_code_as_skill(parts[1], parts[2]))
+            elif line in ("/자체모델", "/selflm"):
+                print(j.selflm_report())
             elif line in ("/예약", "/schedules"):
                 from jarvis.mind.schedule import describe
 

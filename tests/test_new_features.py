@@ -345,3 +345,28 @@ def test_chat_and_teacher_corpus_recorded(cfg):
     chats = list(read(cfg.data_dir, "chat"))
     assert chats and chats[-1]["user"].startswith("이거 기억해")
     j.close()
+
+
+def test_corpus_dedup_pack_lossless(tmp_path):
+    import os
+    import time as _t
+
+    from jarvis.mind.corpus import append, corpus_dir, pack, read
+
+    d = tmp_path / "data"
+    assert append(d, "web", {"url": "u1", "text": "같은 글"}) is True
+    assert append(d, "web", {"url": "u1", "text": "같은 글"}) is False  # 같은 기록은 한 번만
+    for i in range(200):
+        append(d, "web", {"url": f"u{i + 2}", "text": "자비스가 읽은 한국어 본문입니다. " * 20 + str(i)})
+    before = list(read(d, "web"))
+    today = _t.strftime("%Y-%m-%d")
+    f = corpus_dir(d) / "web" / f"{today}.jsonl"
+    old = f.with_name("2026-01-01.jsonl")
+    os.rename(f, old)
+    size_raw = old.stat().st_size
+    assert pack(d) == 1
+    xz = old.with_suffix(".jsonl.xz")
+    assert xz.exists() and not old.exists()
+    assert xz.stat().st_size < size_raw * 0.3
+    after = list(read(d, "web"))
+    assert [r["text"] for r in after] == [r["text"] for r in before]  # 풀면 똑같음
