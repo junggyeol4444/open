@@ -35,10 +35,11 @@ class MindConfig:
 
 @dataclass
 class ProactiveConfig:
-    heartbeat_minutes: float = 30.0   # 먼저 말 걸기 검토 주기
+    heartbeat_minutes: float = 10.0   # 먼저 말 걸기·잠·배우기 검토 주기
     speak_threshold: float = 0.6      # 이 점수 이상일 때만 먼저 말함
-    sleep_hour: int = 4               # 수면(정리) 시작 시각 (0~23). 정결 님 확정 전 임시값
-    idle_minutes_before_sleep: float = 30.0
+    sleep_hour: int = -1              # -1: 정해진 시각 없이 안 쓸 때 아무 때나 (정결 님 결정 2026-12-20). 0~23 이면 그 시각에만
+    idle_minutes_before_sleep: float = 60.0  # PC 를 이만큼 안 쓰시면 잠(정리+학습) 시작
+    min_hours_between_sleeps: float = 3.0     # 잔 뒤 PC 를 다시 쓰시기 전에는 이 시간이 지나야 또 잠
 
 
 @dataclass

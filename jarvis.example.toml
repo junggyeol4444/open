@@ -12,10 +12,11 @@ learn_idle_minutes = 20
 learn_pages_per_day = 30
 
 [proactive]
-heartbeat_minutes = 30  # 먼저 말 걸기 검토 주기
+heartbeat_minutes = 10  # 먼저 말 걸기·잠·배우기 검토 주기
 speak_threshold = 0.6
-sleep_hour = 4          # 수면(기억 정리) 시각. 정결 님이 정하면 바꾸기
-idle_minutes_before_sleep = 30
+sleep_hour = -1         # -1: 안 쓸 때 아무 때나 (0~23 이면 그 시각에만)
+idle_minutes_before_sleep = 60  # PC 를 이만큼 안 쓰시면 잠(정리 + 학습)
+min_hours_between_sleeps = 3
 
 [parts]
 ollama_url = "http://127.0.0.1:11434"

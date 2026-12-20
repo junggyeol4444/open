@@ -416,3 +416,19 @@ def test_screen_question_uses_screen(cfg):
     chat_ctx = [c for c in lang.seen if c[0] == "chat"][0][3]
     assert "Java 21 이 필요합니다" in chat_ctx  # 지금 화면이 대화 재료로 들어감
     j.close()
+
+
+def test_sleeps_whenever_idle_not_twice_in_a_row(cfg):
+    cfg.mind.learn_by_itself = False
+    j = Jarvis(cfg, register_parts=False)
+    p = j.proactive
+    now = time.time()
+    j.thinker.last_input_time = now - 30 * 60
+    assert not any(m.kind == "sleep" for m in p.tick(now))  # 30분만 안 썼으면 안 잠
+    j.thinker.last_input_time = now - 61 * 60
+    assert any(m.kind == "sleep" for m in p.tick(now))  # 아무 시각이든 1시간 넘게 안 쓰면 잠
+    assert not any(m.kind == "sleep" for m in p.tick(now + 600))  # 계속 안 쓰는 중이면 바로 또 자지 않음
+    j.thinker.last_input_time = now + 700  # 다시 씀
+    p.tick(now + 800)
+    assert any(m.kind == "sleep" for m in p.tick(now + 700 + 61 * 60))  # 쓰고 나서 또 1시간 쉬면 다시 잠
+    j.close()

@@ -26,7 +26,29 @@ class Proactive:
     def __init__(self, jarvis) -> None:
         self.j = jarvis
         self._asked_topic: dict[str, float] = {}
-        self._last_sleep_day: str | None = None
+        self._last_sleep = 0.0
+        self._used_since_sleep = True
+
+    def pc_idle_minutes(self, now: float) -> float:
+        """PC 를 안 쓴 시간(분). 윈도우면 PC 전체 입력 기준, 아니면 자비스에게 말한 시각 기준."""
+        from jarvis.core.activity import system_idle_seconds
+
+        jarvis_idle = (now - self.j.thinker.last_input_time) / 60
+        sys_idle = system_idle_seconds()
+        return jarvis_idle if sys_idle is None else min(jarvis_idle, sys_idle / 60)
+
+    def should_sleep(self, now: float, hour: int, idle_min: float) -> bool:
+        """안 쓸 때 아무 때나 잔다 (sleep_hour=-1). 잔 뒤에는 PC 를 다시 쓰셨거나 몇 시간이 지나야 또 잔다."""
+        cfg = self.j.cfg.proactive
+        idle = min(idle_min, self.pc_idle_minutes(now))
+        if idle < cfg.idle_minutes_before_sleep:
+            self._used_since_sleep = True  # 그 사이 PC 를 쓰셨음
+            return False
+        if cfg.sleep_hour >= 0 and hour != cfg.sleep_hour:
+            return False
+        if self._last_sleep and not self._used_since_sleep and now - self._last_sleep < cfg.min_hours_between_sleeps * 3600:
+            return False
+        return True
 
     def tick(self, now: float | None = None) -> list[Message]:
         now = time.time() if now is None else now
@@ -56,10 +78,10 @@ class Proactive:
                 if rep.facts:
                     out.append(Message("쉬는 동안 배웠어요. " + rep.summary(), 0.65, "learned"))
 
-        today = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
         hour = datetime.fromtimestamp(now).hour
-        if hour == cfg.sleep_hour and idle_min >= cfg.idle_minutes_before_sleep and self._last_sleep_day != today:
-            self._last_sleep_day = today
+        if self.should_sleep(now, hour, idle_min):
+            self._last_sleep = now
+            self._used_since_sleep = False
             report = self.j.sleep_now()
             out.append(Message("자는 동안 기억을 정리했어요. " + report.summary(), 0.7, "sleep"))
 
