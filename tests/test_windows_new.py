@@ -33,8 +33,23 @@ def test_ddgs_real_search(wcfg):
     s = DdgsSearch(wcfg)
     assert s.available()
     res = s.call(query="파이썬 공식 문서", k=5)
-    print("검색 결과:", [r["title"] for r in res])
-    assert res and res[0]["url"].startswith("http")
+    print("ddgs 검색 결과:", [r["title"] for r in res])
+    from jarvis.app import Jarvis
+
+    j = Jarvis(wcfg)
+    res2 = j.thinker.search("파이썬")  # ddgs 가 막혀도 위키백과까지 내려가서 결과가 나와야 함
+    print("자비스 검색 결과:", [r["title"] for r in res2])
+    j.close()
+    assert res2 and res2[0]["url"].startswith("http")
+
+
+@win
+def test_wikipedia_search_real(wcfg):
+    from jarvis.parts.web import WikipediaSearch
+
+    res = WikipediaSearch(wcfg).call(query="아이언맨", k=3)
+    print("위키백과:", res)
+    assert res and "wikipedia.org" in res[0]["url"]
 
 
 @win

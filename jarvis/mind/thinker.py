@@ -223,13 +223,24 @@ class Thinker:
         self.memory.add_reminder(time.time() + minutes * 60, a.get("text", "알림"))
         return Outcome(True, f"{minutes:g}분 뒤에 알려 드릴게요: {a.get('text', '')}")
 
+    def search(self, query: str, k: int = 5) -> list[dict]:
+        """검색 부품을 우선순위대로 써 보고 결과가 나온 첫 부품의 결과를 돌려준다."""
+        for part in [p for p in self.reg.all() if p.kind == Kind.SEARCH]:
+            try:
+                if not part.available():
+                    continue
+                res = self.reg.use(part).call(query=query, k=k)
+            except Exception as e:
+                log.info("검색 부품 실패 %s: %s", part.name, e)
+                continue
+            if res:
+                return res
+        return []
+
     def _do_search_web(self, a, u, text) -> Outcome:
-        part = self._part(Kind.SEARCH)
-        if part is None:
-            return Outcome(False, "웹 검색 부품이 없어요. pip install ddgs 로 설치하거나 jarvis.toml에 searxng_url을 넣어 주세요.")
-        results = part.call(query=a.get("query") or u.get("goal") or text)
+        results = self.search(a.get("query") or u.get("goal") or text)
         if not results:
-            return Outcome(False, "검색 결과가 없어요.")
+            return Outcome(False, "검색 결과가 없어요 (검색 엔진이 모두 막혔거나 결과가 없음).")
         lines = [f"{i + 1}. {r['title']} - {r['url']}\n   {r['snippet'][:150]}" for i, r in enumerate(results)]
         return Outcome(True, "\n".join(lines), {"results": results})
 

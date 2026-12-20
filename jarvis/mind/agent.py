@@ -241,10 +241,16 @@ class BrowserAgent:
                 text = str(d.get("text", ""))
                 if el.get("type") == "password":
                     return False, "비밀번호 칸에는 입력하지 않아요"
-                desc = f"{n}번 '{el['text']}'에 '{text[:60]}' 입력"
+                if el.get("value") == text:
+                    return False, f"{n}번 칸에는 이미 '{text[:60]}'이(가) 들어 있음 (다음 걸음 필요)"
+                submit = str(d.get("submit", "")).lower() in ("true", "1", "yes")
+                desc = f"{n}번 '{el['text']}'에 '{text[:60]}' 입력" + (" 후 Enter" if submit else "")
                 if not self.gate.allow("type_text", desc):
                     return False, desc + " (허락 안 됨)"
-                return bool(br.call(op="type", number=n, text=text)), desc
+                ok = bool(br.call(op="type", number=n, text=text))
+                if ok and submit:
+                    ok = bool(br.call(op="key", key="Enter"))
+                return ok, desc
             if do == "key":
                 key = str(d.get("key", "Enter"))
                 desc = f"{key} 누르기"

@@ -167,16 +167,17 @@ def test_vision_locates_on_screen(jcfg):
         win.set_focus()
         win.maximize()
         time.sleep(1)
-        bars = [c for c in win.descendants(control_type="MenuBar") if c.rectangle().height() > 5]
-        r = min(bars, key=lambda c: c.rectangle().top).rectangle()
+        items = [c for c in win.descendants(control_type="MenuItem") if c.window_text() in ("File", "파일", "파일(F)")]
+        assert items, [c.window_text() for c in win.descendants(control_type="MenuItem")]
+        r = items[0].rectangle()
         w = ScreenWatcher(jcfg)
         w.start()
         rgb, offset = w.grab_full()
         png = w.call(force=True)
         v = OllamaVision(jcfg)
         pt = v.locate(png, "the File menu at the top-left of the Notepad window", (rgb.shape[1], rgb.shape[0]), offset)
-        print("찾은 위치:", pt, "메뉴 줄:", (r.left, r.top, r.right, r.bottom))
+        print("찾은 위치:", pt, "파일 메뉴:", (r.left, r.top, r.right, r.bottom))
         assert pt is not None
-        assert r.top - 40 <= pt[1] <= r.bottom + 40 and pt[0] <= r.left + 300
+        assert r.left - 30 <= pt[0] <= r.right + 30 and r.top - 30 <= pt[1] <= r.bottom + 30
     finally:
         app.kill()

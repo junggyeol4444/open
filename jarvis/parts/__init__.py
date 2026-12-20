@@ -17,7 +17,7 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     from jarvis.parts.screen import ScreenWatcher, UiaReader, OllamaVision
     from jarvis.parts.speak import MeloSpeak, WindowsSpeak
     from jarvis.parts.wake import OpenWakeWord
-    from jarvis.parts.web import DdgsSearch, SearxngSearch, WebReader
+    from jarvis.parts.web import DdgsSearch, SearxngSearch, WebReader, WikipediaSearch
     from jarvis.parts.browser import PlaywrightBrowser
     from jarvis.parts.sherpa import SherpaKoreanHear, SherpaKoreanWake
     from jarvis.parts.embed import OllamaEmbed
@@ -46,6 +46,7 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     reg.add(InputController(cfg))
     reg.add(SearxngSearch(cfg))    # 내 PC 검색 서버가 있으면 먼저
     reg.add(DdgsSearch(cfg))       # 없으면 ddgs
+    reg.add(WikipediaSearch(cfg))  # 다 안 되면 위키백과
     reg.add(WebReader(cfg))
     reg.add(SandboxCoder(cfg))
     reg.add(PlaywrightBrowser(cfg))

@@ -56,9 +56,40 @@ class DdgsSearch(Part):
         from ddgs import DDGS
 
         region = self.config.parts.search_region
+        # 검색 엔진이 막거나 결과를 안 주면 다른 엔진·지역으로 다시 해 본다
+        tries = [("auto", region), ("duckduckgo", region), ("bing", region), ("brave", "wt-wt"), ("auto", "wt-wt")]
+        for backend, reg in tries:
+            try:
+                rows = DDGS().text(query, region=reg, max_results=k, backend=backend) or []
+            except Exception:
+                continue
+            out = [{"title": r.get("title", ""), "url": r.get("href") or r.get("url", ""), "snippet": r.get("body", "")}
+                   for r in rows]
+            if out:
+                return out
+        return []
+
+
+class WikipediaSearch(Part):
+    """마지막 대비 검색: 한국어 위키백과 공식 검색 API (MediaWiki). 일반 웹 검색이 막혀도 된다."""
+
+    kind = Kind.SEARCH
+    name = "wikipedia-search"
+    needs = Needs(ram_mb=10, vram_mb=0)
+    source = "https://ko.wikipedia.org/w/api.php (MediaWiki API)"
+    license = "API 사용 (내용은 CC BY-SA 4.0)"
+
+    def _call(self, query: str, k: int = 5) -> list[dict]:
+        import re as _re
+
+        lang = self.config.parts.wiki_lang
+        data = get_json(f"https://{lang}.wikipedia.org/w/api.php",
+                        {"action": "query", "list": "search", "srsearch": query, "srlimit": k, "format": "json"})
         out = []
-        for r in DDGS().text(query, region=region, max_results=k) or []:
-            out.append({"title": r.get("title", ""), "url": r.get("href") or r.get("url", ""), "snippet": r.get("body", "")})
+        for r in data.get("query", {}).get("search", []):
+            title = r.get("title", "")
+            out.append({"title": title, "url": f"https://{lang}.wikipedia.org/wiki/" + title.replace(" ", "_"),
+                        "snippet": _re.sub(r"<[^>]+>", "", r.get("snippet", ""))})
         return out
 
 

@@ -47,6 +47,7 @@ class PartsConfig:
     embed_dims: int = 256                  # 벡터 칸 수 (모델 카드: 32~1024 가능)
     searxng_url: str = ""                  # 비어 있으면 SearXNG 대신 ddgs 로 검색
     search_region: str = "kr-kr"           # ddgs 검색 지역
+    wiki_lang: str = "ko"                  # 마지막 대비 검색(위키백과) 언어
     stt_engine: str = "faster-whisper"     # faster-whisper | sherpa-onnx (한국어 전용, 가벼움)
     wake_engine: str = "korean"            # korean (sherpa-onnx, "자비스") | english (openWakeWord, "hey jarvis")
     wake_words: list = field(default_factory=lambda: ["자비스"])
