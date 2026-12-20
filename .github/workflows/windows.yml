@@ -33,9 +33,14 @@ jobs:
 
   with-ollama:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ["qwen3:0.6b", "qwen3:1.7b"]
     env:
       PYTHONUTF8: "1"
       JARVIS_OLLAMA_TEST: "1"
+      JARVIS_LANGUAGE_MODEL: ${{ matrix.model }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,6 +55,6 @@ jobs:
           Expand-Archive ollama.zip -DestinationPath ollama
           Start-Process -FilePath .\ollama\ollama.exe -ArgumentList "serve" -WindowStyle Hidden
           Start-Sleep -Seconds 10
-          .\ollama\ollama.exe pull qwen3:0.6b
+          .\ollama\ollama.exe pull ${{ matrix.model }}
       - name: 언어 부품까지 붙인 확인 (이해, 대화, 코드 쓰기, 메모장 화면 보고 다음 걸음 고르기)
         run: python -m pytest -v -s -rs tests/test_windows_ollama.py

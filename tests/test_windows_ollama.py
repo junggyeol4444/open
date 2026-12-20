@@ -16,7 +16,10 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def jcfg(tmp_path):
-    return Config(home=tmp_path / "home")
+    c = Config(home=tmp_path / "home")
+    c.parts.language_model = os.environ.get("JARVIS_LANGUAGE_MODEL", c.parts.language_model)
+    print("언어 모델:", c.parts.language_model)
+    return c
 
 
 def test_language_part_understands(jcfg):

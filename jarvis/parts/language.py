@@ -39,6 +39,11 @@ _CODE_PROMPT = (
     "표준 라이브러리만 쓰고, 결과는 print 로 출력해라. 파일을 지우거나 네트워크로 보내는 코드는 쓰지 마라."
 )
 
+_CHECK = (
+    "너는 검사관이다. 요청과 실행 결과를 보고, 결과가 요청을 이뤘는지만 JSON 하나로 답해라.\n"
+    '{"ok": true 또는 false, "why": "이유 한 줄"}'
+)
+
 _PHRASE = (
     "너는 자비스의 입이다. 아래 '전할 내용'을 한국어로 짧고 자연스럽게 말해라. "
     "내용을 바꾸거나 새 사실을 더하지 마라. 모르면 모른다고 말해라."
@@ -103,6 +108,16 @@ class OllamaLanguage(Part):
             raw = self._chat(_CODE_PROMPT, prompt)
             m = re.search(r"```(?:python|py)?\s*\n(.*?)```", raw, re.S)
             return m.group(1) if m else raw
+        if mode == "check":
+            raw = self._chat(_CHECK, f"요청: {text}\n\n실행 결과:\n{content[:2000]}", as_json=True)
+            try:
+                d = json.loads(raw)
+            except json.JSONDecodeError:
+                return {"ok": True, "why": "검사 답을 이해 못 해서 통과로 봄"}
+            ok = d.get("ok")
+            if isinstance(ok, str):
+                ok = ok.strip().lower() in ("true", "yes", "예", "네")
+            return {"ok": bool(ok), "why": str(d.get("why", ""))}
         if mode == "phrase":
             return self._chat(_PHRASE, f"전할 내용:\n{content}")
         if mode == "chat":

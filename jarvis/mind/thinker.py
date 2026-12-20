@@ -308,8 +308,13 @@ class Thinker:
                 return Outcome(False, "코드를 실행하지 않았어요.", {"code": code})
             r = coder.call(code=code)
             if r.ok:
-                self.last_code = code
-                return Outcome(True, f"{i + 1}번 만에 됐어요.\n실행 결과:\n{r.stdout.strip()}", {"code": code})
+                # 오류 없이 돌아도 결과가 틀릴 수 있어서, 결과가 요청을 이뤘는지 한 번 더 본다
+                verdict = lang.call(mode="check", text=goal, content=r.stdout)
+                if verdict.get("ok"):
+                    self.last_code = code
+                    return Outcome(True, f"{i + 1}번 만에 됐어요.\n실행 결과:\n{r.stdout.strip()}", {"code": code})
+                context = f"코드:\n{code}\n실행 결과:\n{r.stdout[-1500:]}\n요청과 다른 점: {verdict.get('why', '')}"
+                continue
             context = f"코드:\n{code}\n오류:\n{r.stderr[-1500:]}"
         return Outcome(False, f"{self.code_max_tries}번 고쳐 봤지만 실패했어요.\n마지막 오류:\n{context[-800:]}")
 

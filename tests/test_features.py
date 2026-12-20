@@ -29,6 +29,8 @@ class FakeLanguage(Part):
         self.calls.append((mode, text, context))
         if mode == "understand":
             return {"intent": "chat", "goal": text, "topic": "", "args": {}, "feedback": 0}
+        if mode == "check":
+            return {"ok": kw.get("content", "").strip() != "WRONG", "why": "결과가 다름"}
         return self.script.pop(0)
 
 
@@ -99,9 +101,19 @@ def test_write_code_fixes_error(cfg):
     j, lang, hand = make(cfg, [bad, good])
     out = j.handle("1부터 9까지 더하는 코드 짜줘")
     assert "45" in out and "2번 만에" in out
-    assert "ZeroDivisionError" in lang.calls[-1][2]  # 두 번째엔 오류를 보여 줌
+    code_calls = [c for c in lang.calls if c[0] == "code"]
+    assert "ZeroDivisionError" in code_calls[-1][2]  # 두 번째엔 오류를 보여 줌
     ep = j.memory.get(j.thinker.last_action_episode)
     assert ep.meta.get("code") == good
+    j.close()
+
+
+def test_write_code_retries_when_result_is_wrong(cfg):
+    j, lang, hand = make(cfg, ["print('WRONG')", "print(55)"])
+    out = j.handle("1부터 10까지 더하는 코드 짜줘")
+    assert "55" in out and "2번 만에" in out
+    code_calls = [c for c in lang.calls if c[0] == "code"]
+    assert "요청과 다른 점" in code_calls[-1][2]  # 두 번째 code 호출에 틀린 결과를 알려 줌
     j.close()
 
 
