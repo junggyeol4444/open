@@ -297,5 +297,7 @@ def test_mail_draft_with_qwen_asks_before_sending(jcfg):
     assert asked and "boss@corp.com" in asked[-1]
     assert len(FakeSMTP.sent) == 1 and FakeSMTP.sent[0]["To"] == "boss@corp.com"
     body = FakeSMTP.sent[0].get_content()
+    print("보낸 본문:", body)
     assert len(body.strip()) > 5
+    assert "정결 님" not in body and "정결님" not in body  # 쓰는 사람 자신을 받는 사람처럼 부르지 않음
     j.close()

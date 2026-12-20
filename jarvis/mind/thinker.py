@@ -483,16 +483,26 @@ class Thinker:
             to = ""
         subject, body = a.get("subject", ""), a.get("body", "")
         if lang is not None and not body:
+            import email.utils as eu_
+
+            me = getattr(self, "my_name", "") or "나"
+            who = eu_.parseaddr(orig["from"])[0] if orig else ""
+            who = who or (eu_.parseaddr(orig["from"])[1] if orig else to) or "받는 분"
             ctx = (f"[답장할 메일]\n보낸 사람: {orig['from']}\n제목: {orig['subject']}\n{orig['text'][:3000]}" if orig else "")
-            try:
-                d = lang.call(mode="json", text=(
-                    "정결 님 대신 보낼 메일 초안을 써라. 정결 님 말투로, 정중하게, 짧게. "
-                    'JSON: {"subject": 제목, "body": 본문}. 받는 사람 주소는 쓰지 마라.\n요청: ' + text), context=ctx,
-                    private=self._mail_private())
-                subject = subject or str(d.get("subject", "")).strip()
-                body = str(d.get("body", "")).strip()
-            except Exception as e:
-                log.info("메일 초안 실패: %s", e)
+            ask = (f"너는 메일을 쓰는 사람 본인 '{me}'이다. '{who}'에게 보낼 메일을 1인칭으로 써라. "
+                   f"본문에서 '{me} 님'처럼 쓰는 사람 자신을 부르지 마라. 받는 사람을 부를 때는 '{who}님'. "
+                   f"정중하고 짧게, 마지막 줄은 '{me} 드림'. "
+                   'JSON: {"subject": 제목, "body": 본문}. 받는 사람 주소는 쓰지 마라.\n요청: ' + text)
+            for _ in range(2):  # 쓰는 사람을 받는 사람처럼 부르면 한 번 다시 쓴다
+                try:
+                    d = lang.call(mode="json", text=ask, context=ctx, private=self._mail_private())
+                    subject = subject or str(d.get("subject", "")).strip()
+                    body = str(d.get("body", "")).strip()
+                except Exception as e:
+                    log.info("메일 초안 실패: %s", e)
+                    break
+                if f"{me} 님" not in body and f"{me}님" not in body:
+                    break
         if not body:
             body = re_.sub(r"(메일|이메일|보내\S*|답장\S*|회신\S*|\d+\s*번|[\w.+-]+@[\w.-]+)", "", text).strip(" .,:")
         if orig is not None:
