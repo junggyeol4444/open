@@ -28,7 +28,6 @@ class MindConfig:
     curiosity_threshold: float = 0.5  # 이 이상 자주 틀리는 분야는 호기심 목록에
     knowledge_dim: int = 2048         # 느린 지식 입력 크기 (해시 특징 수)
     knowledge_hidden: int = 64        # 느린 지식 숨은 층 크기
-    storage_mb: int = 1024            # 기억 DB 용량 한도 (넘으면 덜 중요한 오래된 일화부터 정리, 사실·교훈은 안 지움)
 
 
 @dataclass

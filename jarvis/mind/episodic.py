@@ -252,25 +252,9 @@ class EpisodicMemory:
 
         return os.path.getsize(self.path) / 1e6 if os.path.exists(self.path) else 0.0
 
-    def compact(self, max_mb: float) -> int:
-        """용량 한도를 넘으면 가장 덜 중요하고 오래된 정리된 일화부터 지우고 파일을 줄인다.
-
-        사실(장기 기억), 교훈, 기술은 지우지 않는다. 지운 일화 수를 돌려준다.
-        """
-        removed = 0
-        if max_mb > 0 and self.size_mb() > max_mb:
-            total = self.count()
-            # 파일 크기가 일화 수에 비례한다고 보고, 넘친 비율만큼(+5%) 지운다
-            n = int(total * (1 - max_mb / self.size_mb()) + total * 0.05)
-            cur = self.db.execute(
-                "DELETE FROM episodes WHERE id IN (SELECT id FROM episodes WHERE consolidated=1 AND kind NOT IN ('fact','lesson') "
-                "ORDER BY importance ASC, id ASC LIMIT ?)", (max(1, n),)
-            )
-            removed = cur.rowcount
-            self.db.execute("DELETE FROM vectors WHERE owner='ep' AND ref_id NOT IN (SELECT id FROM episodes)")
-            self.db.commit()
+    def compact(self) -> None:
+        """기억은 지우지 않고, SQLite 파일 안의 빈 자리만 정리한다 (정결 님 결정: 지우지 말 것)."""
         self.vacuum()
-        return removed
 
     def vacuum(self) -> None:
         """지운 자리를 실제로 비워서 파일 크기를 줄인다 (SQLite VACUUM)."""

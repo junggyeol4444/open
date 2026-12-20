@@ -91,7 +91,7 @@ class Jarvis:
                 rep.embedded = self.memory.embed_pending()
             except Exception as e:
                 log.info("벡터 붙이기 실패: %s", e)
-            rep.compacted = self.memory.compact(self.cfg.mind.storage_mb)
+            self.memory.compact()
             rep.db_mb = self.memory.size_mb()
             self.save()
             self.write_memory_files()

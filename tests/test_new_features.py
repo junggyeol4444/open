@@ -176,19 +176,17 @@ def test_vector_search_finds_by_meaning(tmp_path):
     m.close()
 
 
-def test_compact_respects_limit_and_keeps_facts(tmp_path):
-    m = EpisodicMemory(tmp_path / "m.sqlite")
-    m.remember_fact("지우면 안 되는 사실")
-    big = "가" * 2000
-    for _ in range(3000):
-        m.add("assistant", big)
-    m.mark_replayed([e.id for e in m.recent(5000)])
-    before = m.size_mb()
-    removed = m.compact(max_mb=before / 2)
-    assert removed > 0
-    assert m.size_mb() < before  # VACUUM 으로 파일이 실제로 줄어듦
-    assert m.facts(k=10) == ["지우면 안 되는 사실"]
-    m.close()
+def test_sleep_never_deletes_memories(cfg):
+    j = Jarvis(cfg, register_parts=False)
+    for i in range(50):
+        j.memory.add("assistant", f"평범한 대화 {i}")
+    j.memory.db.execute("UPDATE episodes SET t = t - 400 * 86400")  # 400일 전 일로
+    j.memory.db.commit()
+    n = j.memory.count()
+    j.sleep_now()
+    j.sleep_now()
+    assert j.memory.count() == n  # 오래되고 덜 중요해도 지우지 않음
+    j.close()
 
 
 def test_memory_md_edits_are_loaded(cfg):

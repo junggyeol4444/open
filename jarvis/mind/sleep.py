@@ -9,7 +9,7 @@
 2. 느린 지식의 복사본을 학습시킨다.
 3. 시험 문제(최근 결과가 있는 일화 일부)로 예전 지식과 비교해서, 나빠지지 않았을 때만 바꾼다.
 4. 사용자가 알려 준 사실 같은 중요한 일화는 장기 기억(사실 줄)으로 올린다 (OpenClaw·Letta의 "드리밍" 방식).
-5. 계속 실패하는 기술은 보관 폴더로 옮기고, 오래되고 덜 중요한 일화는 지운다.
+5. 계속 실패하는 기술은 보관 폴더로 옮긴다 (지우지 않음). 기억은 지우지 않는다 (정결 님 결정 2026-12-20).
 """
 
 from __future__ import annotations
@@ -38,7 +38,6 @@ class SleepReport:
     archived_skills: list[str] = field(default_factory=list)
     forgotten: int = 0
     embedded: int = 0
-    compacted: int = 0
     db_mb: float = 0.0
 
     def summary(self) -> str:
@@ -47,7 +46,7 @@ class SleepReport:
             f"다시 본 기억 {self.replayed}개 (새 기억 {self.new}, 예전 기억 {self.old}), "
             f"시험 손실 {self.loss_before:.3f} -> {self.loss_after:.3f}, {verdict}, "
             f"장기 기억으로 올린 사실 {len(self.promoted_facts)}개, 새로 만든 기술 {len(self.new_skills)}개, "
-            f"보관한 기술 {len(self.archived_skills)}개, 지운 일화 {self.forgotten}개, "
+            f"보관한 기술 {len(self.archived_skills)}개, "
             f"뜻 검색용으로 정리한 기억 {self.embedded}개, 기억 파일 {self.db_mb:.1f}MB"
         )
 
@@ -103,7 +102,7 @@ def sleep(
     replay: int = 512,
     old_mix_ratio: float = 0.5,
     test_ratio: float = 0.2,
-    forget_days: float = 30.0,
+    forget_days: float = 0.0,  # 0 이면 기억을 지우지 않음 (기본)
     seed: int | None = None,
 ) -> tuple[SlowKnowledge, SleepReport]:
     rng = random.Random(seed)
@@ -148,6 +147,6 @@ def sleep(
     if skills is not None:
         rep.new_skills = auto_skills(new_eps + list(old_eps), skills)
         rep.archived_skills = skills.prune()
-    rep.forgotten = memory.forget_old(days=forget_days, max_importance=0.2)
+    rep.forgotten = memory.forget_old(days=forget_days, max_importance=0.2) if forget_days > 0 else 0
     log.info("수면 끝: %s", rep.summary())
     return accepted, rep
