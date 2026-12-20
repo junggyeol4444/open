@@ -41,7 +41,7 @@ class ProactiveConfig:
 @dataclass
 class PartsConfig:
     ollama_url: str = "http://127.0.0.1:11434"
-    language_model: str = "qwen3:0.6b"     # 언어 부품 (학습시키지 않음)
+    language_model: str = "qwen3:1.7b"     # 언어 부품 (학습시키지 않음). 0.6b는 윈도우 확인에서 코드 결과가 틀림
     vision_model: str = "qwen3-vl:2b"      # 화면 이해 예비 부품
     searxng_url: str = ""                  # 비어 있으면 웹 검색 부품을 끔
     stt_engine: str = "faster-whisper"     # faster-whisper | sherpa-onnx

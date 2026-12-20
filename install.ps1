@@ -47,7 +47,7 @@ if (-not $hasOllama) {
     }
 }
 if ($hasOllama) {
-    if (Ask "언어 부품 모델 qwen3:0.6b 를 받을까요?") { & ollama pull qwen3:0.6b }
+    if (Ask "언어 부품 모델 qwen3:1.7b 를 받을까요?") { & ollama pull qwen3:1.7b }
     if (Ask "화면 이해 모델 qwen3-vl:2b 를 받을까요? (그래픽 메모리를 더 씀)") { & ollama pull qwen3-vl:2b }
 }
 

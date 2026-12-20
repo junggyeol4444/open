@@ -16,7 +16,7 @@ idle_minutes_before_sleep = 30
 
 [parts]
 ollama_url = "http://127.0.0.1:11434"
-language_model = "qwen3:0.6b"
+language_model = "qwen3:1.7b"  # 0.6b 는 더 가볍지만 윈도우 확인에서 코드 결과가 틀렸어요
 vision_model = "qwen3-vl:2b"
 searxng_url = ""        # 예: "http://127.0.0.1:8080" (SearXNG 를 띄우고 json 출력을 켜야 함)
 whisper_model = "small"

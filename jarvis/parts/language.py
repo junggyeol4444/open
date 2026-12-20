@@ -3,7 +3,8 @@
 정결 님 결정: 말을 알아듣고 문장으로 만드는 일만 작은 오픈 모델이 맡는다.
 판단과 학습은 처음부터 만든 두뇌가 한다. 그래서 이 부품은 학습시키지 않는다.
 
-Ollama(MIT)의 /api/chat 을 부른다. 기본 모델은 Qwen3 0.6B(Apache-2.0, 한국어 지원).
+Ollama(MIT)의 /api/chat 을 부른다. 기본 모델은 Qwen3 1.7B(Apache-2.0, 한국어 지원).
+GitHub 윈도우 확인에서 0.6B는 코드 결과가 틀려서 1.7B를 기본으로 했다 (자비스+Ollama 램 실측 약 2GB, CPU 기준).
 끌 때는 keep_alive=0 으로 모델을 메모리에서 내린다 (Ollama 공식 FAQ 방식).
 """
 
@@ -53,8 +54,9 @@ _PHRASE = (
 class OllamaLanguage(Part):
     kind = Kind.LANGUAGE
     name = "ollama-language"
-    # 0.6B 모델의 실제 사용량은 정결 님 PC에서 재야 함. 아래는 보수적으로 잡은 예상치.
-    needs = Needs(ram_mb=1024, vram_mb=1024)
+    # GitHub 윈도우(CPU)에서 잰 자비스+Ollama 램: 1.7B 약 2017MB, 0.6B 약 1231MB.
+    # 그래픽카드에 올리면 그래픽 메모리로 옮겨 감. 그래픽 메모리 실측은 정결 님 PC에서 필요.
+    needs = Needs(ram_mb=2048, vram_mb=2048)
     source = "https://github.com/ollama/ollama + Qwen3"
     license = "MIT (Ollama), Apache-2.0 (Qwen3)"
 

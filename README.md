@@ -4,7 +4,7 @@
 윈도우 10/11 PC에서 돌아가도록 만들었습니다.
 
 - **두뇌는 처음부터 만듭니다.** 큰 모델을 미리 학습하는 방식이 아니라, 사람이 배우는 구조(빠른 기억, 느린 지식, 잘 때 정리, 보상 신호, 작은 작업 기억)를 따릅니다.
-- **말하기만 빌립니다.** 말을 알아듣고 문장으로 만드는 일만 작은 오픈 모델(Qwen3 0.6B)이 맡고, 이 부분은 학습시키지 않습니다.
+- **말하기만 빌립니다.** 말을 알아듣고 문장으로 만드는 일만 작은 오픈 모델(Qwen3 1.7B)이 맡고, 이 부분은 학습시키지 않습니다.
 - **여러 오픈소스의 좋은 기능을 같은 규격으로 합칩니다.** 오픈소스마다 코드 모양이 달라서, 모든 기능을 `jarvis/core/part.py`의 `Part` 규격 하나로 감쌌습니다. 두뇌는 부품 안쪽을 모르고 이 규격만 봅니다.
 - **작게 돌아갑니다.** 평소 램 10GB, 게임과 같이 쓸 때 그래픽 메모리 6GB 정도를 넘지 않게 부품을 필요할 때만 켜고, 넘으면 오래 안 쓴 부품부터 끕니다.
 
@@ -23,7 +23,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 2. `.venv` 가상 환경 만들기
 3. 자비스와 음성·화면·조작 부품 설치
 4. (선택) 화면 글자 인식 PaddleOCR 설치
-5. Ollama 확인, 언어 모델 `qwen3:0.6b`와 (선택) 화면 이해 모델 `qwen3-vl:2b` 받기
+5. Ollama 확인, 언어 모델 `qwen3:1.7b`와 (선택) 화면 이해 모델 `qwen3-vl:2b` 받기
 6. (선택) MeloTTS 한국어 음성. 공식 안내는 윈도우에서 Docker를 권해서, 직접 설치는 실패할 수 있습니다. 실패해도 윈도우 기본 음성으로 말합니다.
 7. `%USERPROFILE%\.jarvis\jarvis.toml` 설정 파일 만들기, 부품 점검
 
@@ -76,7 +76,7 @@ jarvis/
 
 | 역할 | 부품 | 가져온 오픈소스 (라이선스) | 가져온 기능 |
 |---|---|---|---|
-| 언어 | `OllamaLanguage` | Ollama (MIT) + Qwen3 0.6B (Apache-2.0) | 말 알아듣기, 문장 만들기, 다음 조작 고르기, 코드 쓰기 |
+| 언어 | `OllamaLanguage` | Ollama (MIT) + Qwen3 1.7B (Apache-2.0) | 말 알아듣기, 문장 만들기, 다음 조작 고르기, 코드 쓰기 |
 | 귀 | `FasterWhisperHear` | faster-whisper (MIT) | CPU int8 음성 인식 |
 | 호출어 | `OpenWakeWord` | openWakeWord (코드 Apache-2.0, 기본 모델 CC BY-NC-SA 4.0) | "hey jarvis" |
 | 입 | `WindowsSpeak` / `MeloSpeak` | 윈도우 SAPI5 (comtypes, MIT) / MeloTTS (MIT) | 한국어 음성 |
@@ -109,7 +109,9 @@ jarvis/
 ## 확인 상태
 
 - 두뇌와 부품 흐름: `tests/test_core.py`, `test_mind.py`, `test_app.py`, `test_features.py`
-- 윈도우 실제 부품(화면 잡기, 메모장 화면 구조 읽기와 입력, 윈도우 음성, 음성 인식, 호출어, 글자 인식): `tests/test_windows_real.py`를 GitHub Actions 윈도우 환경(`.github/workflows/windows.yml`)에서 돌립니다.
+- 윈도우 실제 부품(화면 잡기, 메모장 화면 구조 읽기와 입력, 윈도우 음성, 음성 인식, 호출어, 글자 인식): `tests/test_windows_real.py`를 GitHub Actions 윈도우 환경(`.github/workflows/windows.yml`)에서 돌립니다. 8개 모두 통과했습니다.
+- 윈도우 + Ollama 언어 부품(이해, 기억을 쓴 대화, 코드 쓰고 검사하기, 메모장 화면을 보고 다음 걸음 고르기): `tests/test_windows_ollama.py`. Qwen3 1.7B는 4개 모두 통과했고, 0.6B는 코드 결과가 틀려서 1.7B를 기본으로 했습니다. 그 환경(그래픽카드 없음)에서 잰 자비스+Ollama 램은 1.7B 약 2GB, 0.6B 약 1.2GB입니다.
+- 마이크 녹음, 스피커 재생, 말 끊기, 호출어로 실제로 부르기는 테스트 환경에 소리 장치가 없어서 확인하지 못했습니다. 실제 PC에서 확인이 필요합니다.
 - 각 부품의 실제 램·그래픽 메모리 사용량은 대부분 공개 수치가 없어서, 부품의 `needs` 값은 예상치입니다. 실제 PC에서 `/한도`로 재고 고쳐야 합니다.
 - 처음부터 만든 느린 지식이 쓰면서 얼마나 좋아지는지는 실제로 써 봐야 압니다.
 

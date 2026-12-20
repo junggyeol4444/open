@@ -33,6 +33,8 @@ jobs:
 
   with-ollama:
     runs-on: windows-latest
+    # 0.6b 는 비교용 (코드 결과가 틀리는 걸 확인함). 실패해도 전체를 막지 않음
+    continue-on-error: ${{ matrix.model == 'qwen3:0.6b' }}
     strategy:
       fail-fast: false
       matrix:
