@@ -61,7 +61,9 @@ class Event:
     def line(self) -> str:
         s = datetime.fromisoformat(self.start)
         e = datetime.fromisoformat(self.end)
-        when = s.strftime("%m-%d(%a)") + (" 하루 종일" if self.all_day else f" {s:%H:%M}~{e:%H:%M}")
+        from jarvis.mind.when import ko_day
+
+        when = ko_day(s) + (" 하루 종일" if self.all_day else f" {s:%H:%M}~{e:%H:%M}")
         return f"{when} {self.title}" + (f" @{self.location}" if self.location else "")
 
 

@@ -1,0 +1,39 @@
+# 시험용 진짜 Home Assistant 설정: 실제 기기 대신 Home Assistant 안의 스위치(input_boolean)로 움직이는
+# 템플릿 전등·도어락·에어컨을 만든다. 자비스는 진짜 Home Assistant REST API 로 이 기기들을 다룬다.
+homeassistant:
+  name: 시험 집
+  latitude: 37.5
+  longitude: 127.0
+  elevation: 0
+  unit_system: metric
+  time_zone: Asia/Seoul
+  country: KR
+http:
+  server_port: 8123
+api:
+
+input_boolean:
+  living: {name: 거실 스위치}
+  bed: {name: 침실 스위치}
+  door_locked: {name: 현관 잠김, initial: true}
+input_number:
+  ac_temp: {name: 에어컨 설정 온도, min: 16, max: 30, step: 0.5, initial: 26}
+
+template:
+  - light:
+      - name: "거실 불"
+        unique_id: living_light
+        state: "{{ is_state('input_boolean.living', 'on') }}"
+        turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.living}}
+        turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.living}}
+      - name: "침실 스탠드"
+        unique_id: bed_lamp
+        state: "{{ is_state('input_boolean.bed', 'on') }}"
+        turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.bed}}
+        turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.bed}}
+    lock:
+      - name: "현관 도어락"
+        unique_id: front_lock
+        state: "{{ is_state('input_boolean.door_locked', 'on') }}"
+        lock: {action: input_boolean.turn_on, target: {entity_id: input_boolean.door_locked}}
+        unlock: {action: input_boolean.turn_off, target: {entity_id: input_boolean.door_locked}}

@@ -130,3 +130,8 @@ def day_range(w: When, default_today: bool = True) -> tuple[datetime, datetime]:
         return datetime.combine(w.range_start, dtime(0)), datetime.combine(w.range_end, dtime(0))
     d = w.day or (date.today() if default_today else None)
     return datetime.combine(d, dtime(0)), datetime.combine(d + timedelta(days=1), dtime(0))
+
+
+def ko_day(d) -> str:
+    """12-21(월) 처럼 (윈도우 언어 설정과 상관없이 한국어 요일)."""
+    return f"{d:%m-%d}({_WD[d.weekday()]})"

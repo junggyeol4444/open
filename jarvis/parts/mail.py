@@ -119,7 +119,11 @@ class Mailbox:
         self.smtp_mode = acc.get("smtp_mode") or p["smtp"][2]
         self.auth = acc.get("auth") or p["auth"]
         self.user = acc.get("username") or acc.get("address", "")
-        self.imap_factory = imap_factory or (lambda h, port: imaplib.IMAP4_SSL(h, port, timeout=30))
+        # 파이썬 imaplib·smtplib 은 따로 안 넘기면 서버 인증서를 확인하지 않아서, 확인하는 설정을 넘긴다
+        import ssl
+
+        self.ssl = ssl.create_default_context(cafile=acc.get("cafile") or None)
+        self.imap_factory = imap_factory or (lambda h, port: imaplib.IMAP4_SSL(h, port, ssl_context=self.ssl, timeout=30))
         self.smtp_factory = smtp_factory
 
     @property
@@ -153,11 +157,11 @@ class Mailbox:
         if self.smtp_factory is not None:
             s = self.smtp_factory(self.smtp_host, self.smtp_port)
         elif self.smtp_mode == "ssl":
-            s = smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=30)
+            s = smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, context=self.ssl, timeout=30)
         else:
             s = smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=30)
             s.ehlo()
-            s.starttls()
+            s.starttls(context=self.ssl)
             s.ehlo()
         if self.auth == "password":
             s.login(self.user, self.store.get(f"mail:{self.name}") or "")

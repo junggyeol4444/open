@@ -91,8 +91,37 @@ class Thinker:
             log.info("부품 못 씀: %s", e)
             return None
 
+    def _home_by_name(self, text: str) -> dict | None:
+        """'Kitchen Lights 꺼줘' 처럼 기기 종류 말이 없어도 연결한 기기 이름이면 스마트홈으로."""
+        import re as re_
+
+        if not re_.search(r"(켜|꺼|끄|열어|닫아|잠가|잠궈|틀어)", text):
+            return None
+        try:
+            hub = self.reg.get(Kind.HOME) if self.reg.has(Kind.HOME) else None
+        except Exception:
+            hub = None
+        if hub is None:
+            return None
+        from jarvis.mind.understand import _HOME_VERB
+
+        phrase = _HOME_VERB.sub("", text).strip(" .,을를")
+        try:
+            found, _ = hub.find(phrase)
+        except Exception:
+            return None
+        if not found:
+            return None
+        action = "off" if re_.search(r"(꺼|끄|닫아|잠가|잠궈)", text) else "on"
+        return {"intent": "home", "goal": text, "topic": "스마트홈", "feedback": 0,
+                "args": {"op": "act", "device": phrase, "action": action, "value": None}}
+
     def understand(self, text: str) -> dict:
         u = rule_understand(text)
+        if u["intent"] in ("chat", "act"):
+            h = self._home_by_name(text)
+            if h is not None:
+                return h
         # 규칙으로 분명히 잡힌 건 그대로 쓰고, 애매한 대화만 언어 부품에게 맡긴다
         if u["intent"] != "chat":
             return u
@@ -503,8 +532,12 @@ class Thinker:
                     break
                 if f"{me} 님" not in body and f"{me}님" not in body:
                     break
-        if not body:
-            body = re_.sub(r"(메일|이메일|보내\S*|답장\S*|회신\S*|\d+\s*번|[\w.+-]+@[\w.-]+)", "", text).strip(" .,:")
+        if not body:  # 언어 부품이 없으면 정결 님 말에서 본문만 떼어 낸다
+            t = re_.sub(r"\d+\s*번\s*(메일|이메일)?\s*(에|에게|으로|로)?", " ", text)
+            t = re_.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+\s*(으로|로|에게|한테)?", " ", t)
+            t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(보내\S*|써\s*줘|작성\S*)", " ", t)
+            t = re_.sub(r"(답장|회신)\s*(해\s*줘|해줘|해|해서|보내\S*)?\s*(줘)?\s*[.,:]?", " ", t)
+            body = re_.sub(r"\s+", " ", t).strip(" .,:")
         if orig is not None:
             import email.utils as eu
 
@@ -519,6 +552,8 @@ class Thinker:
                     break
         if not to:
             return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요.")
+        if not subject:  # 제목이 없으면 본문 첫머리로
+            subject = body.splitlines()[0][:30] if body else ""
         acc = (orig or {}).get("account") or a.get("account", "")
         hub_accounts = hub.call(op="accounts")
         acc = acc or (hub_accounts[0]["id"] if hub_accounts else "")
@@ -542,6 +577,8 @@ class Thinker:
     def _events_text(self, items: list[dict], start, end) -> str:
         from datetime import datetime as dt_, timedelta as td_
 
+        from jarvis.mind.when import ko_day
+
         self.last_events = items
         span = start.strftime("%m-%d") if (end - start).days <= 1 else f"{start:%m-%d}~{(end - td_(days=1)):%m-%d}"
         if not items:
@@ -549,7 +586,7 @@ class Thinker:
         lines = [f"{span} 일정 {len(items)}개"]
         for i, e in enumerate(items, 1):
             s, en = dt_.fromisoformat(e["start"]), dt_.fromisoformat(e["end"])
-            when = s.strftime("%m-%d(%a)") + (" 하루 종일" if e["all_day"] else f" {s:%H:%M}~{en:%H:%M}")
+            when = ko_day(s) + (" 하루 종일" if e["all_day"] else f" {s:%H:%M}~{en:%H:%M}")
             lines.append(f"{i}. {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + f" ({e['account']})")
         return "\n".join(lines)
 
@@ -580,7 +617,9 @@ class Thinker:
             if not self.gate.allow("calendar_add", detail):
                 return Outcome(False, "알겠어요, 일정은 넣지 않았어요.")
             ev = hub.call(op="add", title=title, start=start, end=end, account=a.get("account", ""))
-            return Outcome(True, f"{ev['account']}에 일정을 넣었어요: {start:%m-%d(%a) %H:%M}~{end:%H:%M} {title}")
+            from jarvis.mind.when import ko_day
+
+            return Outcome(True, f"{ev['account']}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
         if a["op"] == "delete":
             start, end = day_range(w)
             title = self._event_title(text)
@@ -633,15 +672,24 @@ class Thinker:
         if len(found) > 1 and not any(w in text for w in ("다", "전부", "모두", "모든")):
             return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))
         action, value = a.get("action", "on"), a.get("value")
-        say = {"on": "켜기", "off": "끄기", "brightness": f"밝기 {value}%", "temperature": f"온도 {value}도"}.get(action, action)
-        done = []
+        done, ok = [], True
         for d in found:
+            if d.kind == "lock":
+                say, did = {"on": ("잠금 풀기", "잠금을 풀었어요"), "off": ("잠그기", "잠갔어요")}.get(action, (action, action))
+            elif d.kind == "cover":
+                say, did = {"on": ("열기", "열었어요"), "off": ("닫기", "닫았어요")}.get(action, (action, action))
+            else:
+                say, did = {"on": ("켜기", "켰어요"), "off": ("끄기", "껐어요"),
+                            "brightness": (f"밝기 {value}%", f"밝기를 {value}%로 맞췄어요"),
+                            "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요")}.get(action, (action, action))
             gate_name = "home_risky" if d.risky else "home"
             if not self.gate.allow(gate_name, f"{d.name} {say}"):
-                done.append(f"{d.name}: 하지 않음")
+                done.append(f"{d.name}: 하지 않았어요")
+                ok = False
                 continue
-            done.append(hub.call(op="act", device=asdict(d), action=action, value=value))
-        return Outcome(all("하지 않음" not in x for x in done), "\n".join(done))
+            hub.call(op="act", device=asdict(d), action=action, value=value)
+            done.append(f"{d.name}: {did}")
+        return Outcome(ok, "\n".join(done))
 
     def _do_computer_task(self, a, u, text) -> Outcome:
         if self._part(Kind.LANGUAGE) is None:

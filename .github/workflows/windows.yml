@@ -50,6 +50,37 @@ jobs:
       - name: 새 부품 테스트 (검색 서버 없이 검색, 본문 뽑기, 브라우저 조작, 한국어 음성·호출어·말소리 감지)
         run: python -m pytest -v -s -rs tests/test_windows_new.py
 
+  real-servers:
+    # 가짜가 아닌 진짜 서버에 붙여 보기: 메일(Dovecot·Postfix), 일정(Radicale), 스마트홈(Home Assistant).
+    # 이 서버들은 리눅스용이라 우분투에서 돌린다. 자비스 코드는 같다.
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - run: pip install ".[dev,connect]"
+      - name: 진짜 메일 서버 띄우기
+        run: sudo bash tests/mailserver/setup.sh
+      - name: 진짜 Home Assistant 설치·실행
+        run: |
+          python -m venv /tmp/ha && /tmp/ha/bin/pip install -q homeassistant
+          mkdir -p /tmp/haconf && cp tests/homeassistant/configuration.yaml /tmp/haconf/
+          nohup /tmp/ha/bin/hass -c /tmp/haconf > /tmp/hass.log 2>&1 &
+          for i in $(seq 1 120); do sleep 5; curl -sf http://127.0.0.1:8123/api/onboarding >/dev/null && break; done
+          echo "JARVIS_HA_TOKEN=$(python tests/homeassistant/token.py http://127.0.0.1:8123)" >> "$GITHUB_ENV"
+          sleep 20
+      - name: 진짜 서버 시험 (연결 도구 실행 -> 채팅으로 메일·일정·기기 다루기)
+        env:
+          JARVIS_REAL_MAIL: "1"
+          JARVIS_HA_URL: http://127.0.0.1:8123
+        run: sudo -E env "PATH=$PATH" python -m pytest -v -s -rs tests/test_real_servers.py
+      - if: failure()
+        run: tail -50 /tmp/hass.log
+
   with-ollama:
     runs-on: windows-latest
     # 0.6b 는 비교용 (코드 결과가 틀리는 걸 확인함). 실패해도 전체를 막지 않음

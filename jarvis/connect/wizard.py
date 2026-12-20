@@ -67,6 +67,9 @@ class Wizard:
             a["smtp_host"] = _ask("SMTP 서버 (예: smtp.example.com)")
             a["smtp_port"] = int(_ask("SMTP 포트", "587"))
             a["smtp_mode"] = "ssl" if a["smtp_port"] == 465 else "starttls"
+            ca = _ask("서버 인증서 파일 (집 서버처럼 직접 만든 인증서일 때만, 아니면 Enter)")
+            if ca:
+                a["cafile"] = ca
         if p in ("naver", "icloud", "custom"):
             a["username"] = _ask("로그인 아이디", a["address"])
         if info["auth"] == "microsoft":
@@ -85,7 +88,7 @@ class Wizard:
                 self.store.set(f"mail:{a['id']}", getpass.getpass("비밀번호(앱 비밀번호) - 화면에 안 보여요: ").replace(" ", ""))
             print(Mailbox(a, self.store).test())
         except Exception as e:
-            print(f"연결 시험 실패: {e}\n설정은 저장해 두었어요. 고친 뒤 '목록 보기 > 시험'으로 다시 해 보세요.")
+            print(f"연결 시험 실패: {e}\n설정은 저장해 두었어요. 고친 뒤 '7. 연결 시험'으로 다시 해 보세요.")
 
     # --- 일정 -----------------------------------------------------------------
     def add_calendar(self) -> None:
@@ -188,6 +191,46 @@ class Wizard:
         tg = d.get("telegram") or {}
         print("[텔레그램] " + ("연결됨" if tg.get("chat_id") else "봇 토큰만 있음" if self.store.get("telegram:token") else "없음"))
 
+    def test_all(self) -> list[str]:
+        """연결한 것을 모두 실제로 붙여 본다."""
+        from datetime import datetime, timedelta
+
+        from jarvis.parts.calendar import backend_for
+        from jarvis.parts.home import BACKENDS
+        from jarvis.parts.mail import Mailbox
+
+        out = []
+        for a in self.acc.list("mail"):
+            try:
+                out.append("[O] " + Mailbox(a, self.store).test())
+            except Exception as e:
+                out.append(f"[X] {a['id']}: {e}")
+        now = datetime.now().astimezone()
+        for a in self.acc.list("calendar"):
+            try:
+                out.append(f"[O] {a['id']}: 앞으로 7일 일정 {len(backend_for(a, self.store).events(now, now + timedelta(days=7)))}개")
+            except Exception as e:
+                out.append(f"[X] {a['id']}: {e}")
+        for a in self.acc.list("home"):
+            try:
+                out.append(f"[O] {a['id']}: 기기 {len(BACKENDS[a['provider']](a, self.store).devices())}개")
+            except Exception as e:
+                out.append(f"[X] {a['id']}: {e}")
+        if self.store.get("telegram:token"):
+            try:
+                import json
+                import urllib.request
+
+                with urllib.request.urlopen(f"https://api.telegram.org/bot{self.store.get('telegram:token')}/getMe", timeout=15) as r:
+                    me = json.loads(r.read().decode())["result"]
+                tg = (self.acc.get_extra("telegram") or {}).get("chat_id")
+                out.append(f"[O] 텔레그램 봇 @{me.get('username')}" + (" (대화방 연결됨)" if tg else " (아직 /start 코드를 안 보냄)"))
+            except Exception as e:
+                out.append(f"[X] 텔레그램: {e}")
+        for line in out or ["연결한 것이 없어요."]:
+            print(line)
+        return out
+
     def remove(self) -> None:
         self.show()
         acc_id = _ask("지울 이름 (예: naver-1)")
@@ -201,7 +244,8 @@ class Wizard:
 
     def run(self) -> None:
         menu = {"1": ("메일 추가", self.add_mail), "2": ("일정 추가", self.add_calendar), "3": ("스마트홈 추가", self.add_home),
-                "4": ("텔레그램 연결 (밖에서 휴대폰으로)", self.add_telegram), "5": ("목록 보기", self.show), "6": ("연결 지우기", self.remove)}
+                "4": ("텔레그램 연결 (밖에서 휴대폰으로)", self.add_telegram), "5": ("목록 보기", self.show), "6": ("연결 지우기", self.remove),
+                "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all)}
         while True:
             print("\n=== 자비스 연결 ===")
             for k, (t, _) in menu.items():
