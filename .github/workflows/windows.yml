@@ -53,7 +53,8 @@ jobs:
   real-servers:
     # 가짜가 아닌 진짜 서버에 붙여 보기: 메일(Dovecot·Postfix), 일정(Radicale), 스마트홈(Home Assistant).
     # 이 서버들은 리눅스용이라 우분투에서 돌린다. 자비스 코드는 같다.
-    runs-on: ubuntu-latest
+    # 24.04 고정: 설정 파일을 Dovecot 2.3·Postfix 3.8 기준으로 맞춰 확인함 (최신 우분투는 Dovecot 2.4 라 설정 문법이 다름)
+    runs-on: ubuntu-24.04
     env:
       PYTHONUTF8: "1"
     steps:
