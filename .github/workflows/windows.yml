@@ -15,7 +15,7 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
       - run: pip install ".[dev]"
-      - run: python -m pytest -q --ignore=tests/test_windows_real.py
+      - run: python -m pytest -q --ignore=tests/test_windows_real.py --ignore=tests/test_windows_new.py
 
   real-parts:
     runs-on: windows-latest
@@ -30,6 +30,21 @@ jobs:
       - run: pip install ".[dev,voice,screen,ocr]"
       - name: 실제 부품 테스트 (화면, 메모장 조작, 윈도우 음성, 음성 인식, 호출어, 글자 인식)
         run: python -m pytest -v -rs tests/test_windows_real.py
+
+  new-parts:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: pip install ".[dev,voice,web,browser]"
+      - run: python -m playwright install chromium
+      - name: 새 부품 테스트 (검색 서버 없이 검색, 본문 뽑기, 브라우저 조작, 한국어 음성·호출어·말소리 감지)
+        run: python -m pytest -v -s -rs tests/test_windows_new.py
 
   with-ollama:
     runs-on: windows-latest
@@ -49,7 +64,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
-      - run: pip install ".[dev,screen]"
+      - run: pip install ".[dev,screen,web,browser]"
+      - run: python -m playwright install chromium
       - name: Ollama 받아서 띄우기 (공식 릴리스의 윈도우 zip)
         shell: pwsh
         run: |
@@ -58,6 +74,8 @@ jobs:
           Start-Process -FilePath .\ollama\ollama.exe -ArgumentList "serve" -WindowStyle Hidden
           Start-Sleep -Seconds 10
           .\ollama\ollama.exe pull ${{ matrix.model }}
+          .\ollama\ollama.exe pull qwen3-embedding:0.6b
+          if ("${{ matrix.model }}" -eq "qwen3:1.7b") { .\ollama\ollama.exe pull qwen3-vl:2b }
       - name: 언어 부품까지 붙인 확인 (이해, 대화, 코드 쓰기, 메모장 화면 보고 다음 걸음 고르기)
         run: python -m pytest -v -s -rs tests/test_windows_ollama.py
 
@@ -69,7 +87,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: install.ps1 자동 실행 (Ollama, OCR, MeloTTS 제외)
-        run: powershell -ExecutionPolicy Bypass -File .\install.ps1 -Yes -SkipOllama -SkipOcr -SkipMelo
+        run: powershell -ExecutionPolicy Bypass -File .\install.ps1 -Yes -SkipOllama -SkipOcr -SkipMelo -SkipBrowser
       - name: run.bat 으로 실행 확인
         shell: cmd
         run: |

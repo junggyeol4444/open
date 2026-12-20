@@ -1,9 +1,10 @@
 """실행: python -m jarvis  (또는 설치 후 jarvis)
 
   jarvis            글로 대화
-  jarvis --voice    "hey jarvis"로 부르면 듣고 말로 대답 (음성 부품 필요)
+  jarvis --voice    "자비스"라고 부르면 듣고 말로 대답 (음성 부품 필요)
   jarvis doctor     어떤 부품을 쓸 수 있는지 보기
   jarvis sleep      지금 기억 정리(수면) 한 번 실행
+  jarvis models     한국어 호출어·음성 인식 모델 받기 (약 133MB)
 """
 
 from __future__ import annotations
@@ -25,6 +26,9 @@ HELP = """명령어
   /기억      장기 기억(사실) 보기
   /기술      저장된 기술 보기
   /기술저장 이름 설명   방금 실행한 코드를 기술로 저장
+  /예약      반복 예약 보기 (만들기: "매일 9시에 ~", "30분마다 ~ 알려줘")
+  /예약취소 번호   반복 예약 끄기
+  /되돌리기  방금 자비스가 고친 프로젝트 파일 되돌리기
   /계속      마우스를 움직여 멈춘 뒤 다시 이어서 하기
   /끝        끝내기"""
 
@@ -103,6 +107,21 @@ def text_loop(j: Jarvis) -> None:
                     print("  사용법: /기술저장 이름 설명")
                 else:
                     print("자비스> " + j.save_last_code_as_skill(parts[1], parts[2]))
+            elif line in ("/예약", "/schedules"):
+                from jarvis.mind.schedule import describe
+
+                rows = j.memory.schedules()
+                if not rows:
+                    print("  반복 예약이 없어요.")
+                for sid, kind, text, every, due in rows:
+                    nxt = time.strftime("%m-%d %H:%M", time.localtime(due))
+                    print(f"  {sid}. {describe(every)} {'알림' if kind == 'remind' else '할 일'}: {text} (다음 {nxt})")
+            elif line.startswith("/예약취소"):
+                parts = line.split()
+                ok = len(parts) == 2 and parts[1].isdigit() and j.memory.stop_schedule(int(parts[1]))
+                print("자비스> " + ("예약을 껐어요." if ok else "사용법: /예약취소 번호"))
+            elif line in ("/되돌리기", "/undo"):
+                print("자비스> " + j.undo_last_edit())
             elif line in ("/계속", "/resume"):
                 j.gate.stopped = False
                 print("자비스> 다시 이어서 할게요.")
@@ -115,6 +134,12 @@ def text_loop(j: Jarvis) -> None:
 
 def voice_loop(j: Jarvis) -> None:
     from jarvis.parts.audio import PushToTalk, record_until_silence
+    from jarvis.parts.sherpa import has_sherpa, models_ready, record_with_vad
+
+    def record():
+        if has_sherpa() and models_ready(j.cfg.data_dir):
+            return record_with_vad(j.cfg.data_dir)  # Silero VAD 로 말 끝 찾기
+        return record_until_silence()                # 없으면 소리 크기로
 
     hear, speak = j.registry.get(Kind.HEAR), j.registry.get(Kind.SPEAK)
     try:
@@ -125,7 +150,8 @@ def voice_loop(j: Jarvis) -> None:
     has_hotkey = ptt.start()
     how = []
     if wake is not None:
-        how.append('"hey jarvis"')
+        words = j.cfg.parts.wake_words if wake.name.startswith("sherpa") else ["hey jarvis"]
+        how.append(" / ".join(f'"{w}"' for w in words))
     if has_hotkey:
         how.append(j.cfg.parts.hotkey)
     if not how:
@@ -140,7 +166,7 @@ def voice_loop(j: Jarvis) -> None:
                 ptt.event.wait()
                 ptt.event.clear()
             speak.call(text="네")
-            text = hear.call(audio=record_until_silence())
+            text = hear.call(audio=record())
             if not text:
                 continue
             print(f"나> {text}")
@@ -177,7 +203,7 @@ def _windows_setup() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="jarvis")
-    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep"])
+    ap.add_argument("command", nargs="?", default="chat", choices=["chat", "doctor", "sleep", "models"])
     ap.add_argument("--voice", action="store_true")
     ap.add_argument("--config")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -189,6 +215,13 @@ def main(argv: list[str] | None = None) -> int:
     j = Jarvis(load_config(args.config), ask=_ask, notify=_notify)
     if args.command == "doctor":
         _print_parts(j)
+        j.close()
+        return 0
+    if args.command == "models":
+        from jarvis.parts.sherpa import download_models
+
+        print("한국어 음성 모델을 받을게요 (약 133MB).")
+        print("받은 곳: " + str(download_models(j.cfg.data_dir)))
         j.close()
         return 0
     if args.command == "sleep":

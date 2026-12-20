@@ -37,6 +37,9 @@ class SleepReport:
     new_skills: list[str] = field(default_factory=list)
     archived_skills: list[str] = field(default_factory=list)
     forgotten: int = 0
+    embedded: int = 0
+    compacted: int = 0
+    db_mb: float = 0.0
 
     def summary(self) -> str:
         verdict = "새 지식으로 바꿈" if self.accepted else "예전 지식 유지 (나아지지 않음)"
@@ -44,7 +47,8 @@ class SleepReport:
             f"다시 본 기억 {self.replayed}개 (새 기억 {self.new}, 예전 기억 {self.old}), "
             f"시험 손실 {self.loss_before:.3f} -> {self.loss_after:.3f}, {verdict}, "
             f"장기 기억으로 올린 사실 {len(self.promoted_facts)}개, 새로 만든 기술 {len(self.new_skills)}개, "
-            f"보관한 기술 {len(self.archived_skills)}개, 지운 일화 {self.forgotten}개"
+            f"보관한 기술 {len(self.archived_skills)}개, 지운 일화 {self.forgotten}개, "
+            f"뜻 검색용으로 정리한 기억 {self.embedded}개, 기억 파일 {self.db_mb:.1f}MB"
         )
 
 

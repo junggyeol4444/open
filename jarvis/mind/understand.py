@@ -14,6 +14,7 @@ _CODE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S)
 _MIN = re.compile(r"(\d+)\s*(분|시간)\s*(?:뒤|후)")
 _CLICK = re.compile(r"(\d+)\s*번\s*(?:눌러|클릭)")
 _OPEN = re.compile(r"^(.+?)\s*(?:열어|켜)\s*(?:줘|주세요)?\s*$")
+_FOLDER = re.compile(r'("?[A-Za-z]:\\[^"\n]+?"?|~[\\/][^\s]+)\s*(?:폴더|프로젝트|에서|의|안)')
 _HOTKEY = re.compile(r"((?:ctrl|alt|shift|win)\s*\+\s*[a-z0-9]+(?:\s*\+\s*[a-z0-9]+)*)", re.I)
 
 _POS = ("잘했", "고마워", "고맙", "좋아", "맞아", "정확")
@@ -32,6 +33,20 @@ def rule_understand(text: str) -> dict:
     m = _CODE.search(t)
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
+        return out
+    from jarvis.mind.schedule import parse as parse_schedule
+
+    sch = parse_schedule(t)
+    if sch:
+        out.update(intent="schedule", args=sch)
+        return out
+    m = _FOLDER.search(t)
+    if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t):
+        out.update(intent="code_project", args={"folder": m.group(1).strip().strip('"'), "goal": t})
+        return out
+    if re.search(r"(브라우저|사이트|웹에서|홈페이지)", t) and re.search(r"(해줘|해 줘|들어가|찾아|눌러|열어)", t):
+        u = _URL.search(t)
+        out.update(intent="browse", args={"goal": t, "url": u.group(0) if u else ""})
         return out
     if any(w in t for w in ("잊어", "지워줘 기억", "기억 지워")):
         out.update(intent="forget", args={"what": re.sub(r"(잊어\S*|기억 지워\S*)", "", t).strip()})

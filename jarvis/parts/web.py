@@ -2,8 +2,9 @@
 
 - SearxngSearch: 내 PC에 띄운 SearXNG(AGPL-3.0)에 HTTP로 묻는다. 코드를 가져오지 않고 서버로 부르기만 한다.
   SearXNG 공식 문서에 따르면 json 출력은 settings.yml 의 search: 항목에서 켜야 하고, 안 켜면 403이 난다.
-- WebReader: 페이지를 받아 본문 글만 뽑는다 (Crawl4AI처럼 AI가 읽기 좋은 글로 바꾸는 방식을
-  표준 라이브러리만으로 가볍게 구현).
+- DdgsSearch: SearXNG 서버가 없을 때 쓰는 검색. ddgs(MIT) 라이브러리로 여러 검색 엔진에 묻는다.
+- WebReader: 페이지를 받아 본문 글만 뽑는다. trafilatura(Apache-2.0)가 있으면 그걸로 본문을 뽑고
+  (Crawl4AI처럼 AI가 읽기 좋은 글로 바꾸는 역할), 없으면 표준 라이브러리로 가볍게 뽑는다.
 """
 
 from __future__ import annotations
@@ -32,6 +33,32 @@ class SearxngSearch(Part):
         out = []
         for r in data.get("results", [])[:k]:
             out.append({"title": r.get("title", ""), "url": r.get("url", ""), "snippet": r.get("content", "")})
+        return out
+
+
+class DdgsSearch(Part):
+    """검색 서버 없이 쓰는 웹 검색 (ddgs, MIT). SearXNG 주소가 있으면 그쪽이 먼저 쓰인다."""
+
+    kind = Kind.SEARCH
+    name = "ddgs-search"
+    needs = Needs(ram_mb=60, vram_mb=0)
+    source = "https://github.com/deedy5/ddgs"
+    license = "MIT"
+
+    def available(self) -> bool:
+        try:
+            import ddgs  # noqa: F401
+        except Exception:
+            return False
+        return True
+
+    def _call(self, query: str, k: int = 5) -> list[dict]:
+        from ddgs import DDGS
+
+        region = self.config.parts.search_region
+        out = []
+        for r in DDGS().text(query, region=region, max_results=k) or []:
+            out.append({"title": r.get("title", ""), "url": r.get("href") or r.get("url", ""), "snippet": r.get("body", "")})
         return out
 
 
@@ -79,8 +106,8 @@ class WebReader(Part):
     kind = Kind.READ
     name = "web-reader"
     needs = Needs(ram_mb=30, vram_mb=0)
-    source = "자체 구현 (방식 참고: unclecode/crawl4ai)"
-    license = "자체 구현"
+    source = "https://github.com/adbar/trafilatura (없으면 자체 구현)"
+    license = "Apache-2.0 (trafilatura), 자체 구현"
 
     def _call(self, url: str, max_chars: int = 8000) -> dict:
         if not url.startswith(("http://", "https://")):
@@ -88,6 +115,21 @@ class WebReader(Part):
         body, ctype = get_text(url)
         if "html" in ctype or body.lstrip().startswith("<"):
             title, text = html_to_text(body)
+            main = _trafilatura_main(body)
+            if main and len(main) > 200:
+                text = main
         else:
             title, text = "", body
         return {"url": url, "title": title, "text": text[:max_chars]}
+
+
+def _trafilatura_main(html: str) -> str:
+    """trafilatura 로 본문만 뽑는다. 설치 안 돼 있거나 실패하면 빈 글."""
+    try:
+        import trafilatura
+    except Exception:
+        return ""
+    try:
+        return trafilatura.extract(html, include_comments=False, include_tables=True) or ""
+    except Exception:
+        return ""

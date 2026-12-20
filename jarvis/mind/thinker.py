@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
-    "remember", "forget", "remind", "act",
+    "remember", "forget", "remind", "act", "browse", "schedule", "code_project",
 ]
 
 
@@ -65,9 +65,12 @@ class Thinker:
         self.last_elements: list = []
         self.last_input_time = time.time()
         self.code_max_tries = code_max_tries
-        from jarvis.mind.agent import ComputerAgent
+        from jarvis.mind.agent import BrowserAgent, ComputerAgent
 
         self.agent = ComputerAgent(registry, gate, memory, agent_max_steps)
+        self.browser_agent = BrowserAgent(registry, gate, memory, agent_max_steps)
+        self.backups_dir = None  # app 이 정해 줌
+        self.last_backup: str = ""
 
     # --- 이해 ------------------------------------------------------------
     def _part(self, kind: Kind):
@@ -154,6 +157,12 @@ class Thinker:
             return f"화면을 보면서 직접 해 볼게요: {u.get('goal', '')}"
         if action == "write_code":
             return f"격리 폴더에서 코드를 쓰고 실행할게요: {u.get('goal', '')}"
+        if action == "browse":
+            return f"자비스 브라우저로 직접 해 볼게요: {u.get('goal', '')}"
+        if action == "code_project":
+            return f"프로젝트 폴더를 보고 고칠 내용을 만들게요 (고치기 전에 물어봐요): {a.get('folder', '')}"
+        if action == "schedule":
+            return f"반복 예약: {a.get('every', '')} {a.get('text', '')}"
         return f"{action}: {u.get('goal', '')}"
 
     # --- 실행 ------------------------------------------------------------
@@ -217,7 +226,7 @@ class Thinker:
     def _do_search_web(self, a, u, text) -> Outcome:
         part = self._part(Kind.SEARCH)
         if part is None:
-            return Outcome(False, "웹 검색 부품이 꺼져 있어요. jarvis.toml에 searxng_url을 넣어 주세요.")
+            return Outcome(False, "웹 검색 부품이 없어요. pip install ddgs 로 설치하거나 jarvis.toml에 searxng_url을 넣어 주세요.")
         results = part.call(query=a.get("query") or u.get("goal") or text)
         if not results:
             return Outcome(False, "검색 결과가 없어요.")
@@ -292,6 +301,39 @@ class Thinker:
         r = self.agent.run(a.get("goal") or u.get("goal") or text)
         body = "\n".join(r.steps) or "(한 일 없음)"
         return Outcome(r.ok, f"{r.reason}\n{body}")
+
+    def _do_browse(self, a, u, text) -> Outcome:
+        if self._part(Kind.LANGUAGE) is None:
+            return Outcome(False, "브라우저 조작은 언어 부품(Ollama)이 켜져 있어야 해요.")
+        if self._part(Kind.BROWSE) is None:
+            return Outcome(False, "브라우저 부품이 없어요. pip install playwright 후 python -m playwright install chromium 을 해 주세요.")
+        r = self.browser_agent.run(a.get("goal") or u.get("goal") or text, a.get("url", ""))
+        body = "\n".join(r.steps) or "(한 일 없음)"
+        return Outcome(r.ok, f"{r.reason}\n{body}")
+
+    def _do_schedule(self, a, u, text) -> Outcome:
+        from jarvis.mind.schedule import describe, next_due, parse
+
+        sch = a if a.get("every") else parse(text)
+        if not sch:
+            return Outcome(False, "언제 반복할지 못 알아들었어요. 예: '매일 9시에 ~', '30분마다 ~ 알려줘', '매주 월요일 10시에 ~'")
+        due = next_due(sch["every"])
+        sid = self.memory.add_schedule(sch["kind"], sch["text"], sch["every"], due)
+        what = "알려 드릴게요" if sch["kind"] == "remind" else "할게요"
+        return Outcome(True, f"{describe(sch['every'])}에 '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기)")
+
+    def _do_code_project(self, a, u, text) -> Outcome:
+        from jarvis.mind.project import ProjectCoder
+
+        lang = self._part(Kind.LANGUAGE)
+        if lang is None:
+            return Outcome(False, "프로젝트 코딩은 언어 부품(Ollama)이 켜져 있어야 해요.")
+        pc = ProjectCoder(lang, self.gate, self.backups_dir, self.code_max_tries)
+        r = pc.run(a.get("folder", ""), a.get("goal") or u.get("goal") or text)
+        if r.backup:
+            self.last_backup = r.backup
+            return Outcome(r.ok, r.text + "\n되돌리려면 /되돌리기")
+        return Outcome(r.ok, r.text)
 
     def _do_write_code(self, a, u, text) -> Outcome:
         """코드 쓰기 -> 실행 -> 오류 보고 고치기 (최대 code_max_tries 번)."""

@@ -28,6 +28,7 @@ class MindConfig:
     curiosity_threshold: float = 0.5  # 이 이상 자주 틀리는 분야는 호기심 목록에
     knowledge_dim: int = 2048         # 느린 지식 입력 크기 (해시 특징 수)
     knowledge_hidden: int = 64        # 느린 지식 숨은 층 크기
+    storage_mb: int = 1024            # 기억 DB 용량 한도 (넘으면 덜 중요한 오래된 일화부터 정리, 사실·교훈은 안 지움)
 
 
 @dataclass
@@ -42,14 +43,20 @@ class ProactiveConfig:
 class PartsConfig:
     ollama_url: str = "http://127.0.0.1:11434"
     language_model: str = "qwen3:1.7b"     # 언어 부품 (학습시키지 않음). 0.6b는 윈도우 확인에서 코드 결과가 틀림
-    vision_model: str = "qwen3-vl:2b"      # 화면 이해 예비 부품
-    searxng_url: str = ""                  # 비어 있으면 웹 검색 부품을 끔
-    stt_engine: str = "faster-whisper"     # faster-whisper | sherpa-onnx
+    vision_model: str = "qwen3-vl:2b"      # 화면 이해·화면 요소 위치 찾기
+    embed_model: str = "qwen3-embedding:0.6b"  # 뜻으로 기억 찾기 (없으면 단어 검색만)
+    embed_dims: int = 256                  # 벡터 칸 수 (모델 카드: 32~1024 가능)
+    searxng_url: str = ""                  # 비어 있으면 SearXNG 대신 ddgs 로 검색
+    search_region: str = "kr-kr"           # ddgs 검색 지역
+    stt_engine: str = "faster-whisper"     # faster-whisper | sherpa-onnx (한국어 전용, 가벼움)
+    wake_engine: str = "korean"            # korean (sherpa-onnx, "자비스") | english (openWakeWord, "hey jarvis")
+    wake_words: list = field(default_factory=lambda: ["자비스"])
     whisper_model: str = "small"
     tts_engine: str = "windows"            # windows | melo  (먼저 쓸 음성 출력. MeloTTS는 윈도우 공식 지원이 아님)
     barge_in: bool = True                  # 말하는 중 사용자가 말하면 끊기
     barge_in_level: float = 0.06           # 끊는 소리 크기 기준 (스피커 소리에 잘못 끊기면 올리기)
     hotkey: str = "<ctrl>+<alt>+j"         # 호출어 대신 부르는 단축키
+    browser_headless: bool = False         # False: 자비스 브라우저 창이 보임
     agent_max_steps: int = 15              # 화면 조작 한 번에 최대 몇 걸음
     code_max_tries: int = 3                # 코드 쓰고 고치기 최대 횟수
     screen_fps_while_talking: float = 1.0  # 대화 중 화면 확인 속도 (바뀐 화면만)

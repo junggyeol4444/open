@@ -1,0 +1,229 @@
+"""새로 넣은 기능 테스트 (가짜 부품으로 두뇌 쪽 흐름 확인).
+
+반복 예약, 프로젝트 여러 파일 고치기와 되돌리기, 브라우저 고리, 뜻으로 찾기(벡터), 용량 한도와 파일 줄이기,
+MEMORY.md 직접 고치기 반영, 화면 위치 답 읽기, 한국어 호출어 판단.
+"""
+
+import time
+
+import numpy as np
+
+from jarvis.app import Jarvis
+from jarvis.core.part import Kind, Needs, Part
+from jarvis.mind.episodic import EpisodicMemory
+from jarvis.mind.project import ProjectCoder, apply_edits, undo
+from jarvis.mind.schedule import next_due, parse
+from jarvis.parts.screen import parse_point
+from jarvis.parts.sherpa import heard_wake
+from jarvis.safety.permissions import Gate
+
+
+class ScriptLang(Part):
+    kind = Kind.LANGUAGE
+    name = "script-lang"
+    needs = Needs(10, 0)
+
+    def __init__(self, script):
+        super().__init__(None)
+        self.script = list(script)
+
+    def _call(self, mode, text="", context="", **kw):
+        if mode == "understand":
+            return {"intent": "chat", "goal": text, "topic": "", "args": {}, "feedback": 0}
+        return self.script.pop(0)
+
+
+def _gate(tmp_path, answer=True):
+    asked = []
+    g = Gate(tmp_path / "a.jsonl", ask=lambda q: (asked.append(q), answer)[1])
+    return g, asked
+
+
+# --- 반복 예약 ---------------------------------------------------------------
+def test_schedule_parse_and_next_due():
+    p = parse("매일 아침 9시에 날씨 검색해줘")
+    assert p == {"every": "daily:09:00", "text": "날씨 검색해줘", "kind": "task"}
+    assert parse("30분마다 물 마시라고 알려줘")["kind"] == "remind"
+    assert parse("매주 월요일 오후 3시 반에 회의")["every"] == "weekly:0:15:30"
+    assert parse("오늘 날씨 어때") is None
+    now = time.time()
+    assert abs(next_due("min:30", now) - (now + 1800)) < 1
+    d = next_due("daily:00:00", now)
+    assert now < d <= now + 86400
+
+
+def test_schedule_runs_from_heartbeat(cfg):
+    j = Jarvis(cfg, register_parts=False)
+    out = j.handle("10분마다 물 마시라고 알려줘")
+    assert "10분마다" in out
+    sid = j.memory.schedules()[0][0]
+    j.memory.move_schedule(sid, time.time() - 1)
+    msgs = j.tick()
+    assert any("물 마시라고" in m.text for m in msgs)
+    assert j.memory.schedules()[0][4] > time.time()  # 다음 시각으로 넘어감
+    j.close()
+
+
+# --- 프로젝트 코딩 ------------------------------------------------------------
+def test_project_coder_edits_backups_and_undo(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    lang = ScriptLang([{
+        "edits": [{"path": "calc.py", "find": "return a - b", "replace": "return a + b"},
+                  {"path": "README.md", "content": "# calc\n"}],
+        "test": 'python -c "from calc import add; assert add(2, 3) == 5"',
+        "why": "더하기 고침",
+    }])
+    gate, asked = _gate(tmp_path)
+    pc = ProjectCoder(lang, gate, tmp_path / "backups")
+    r = pc.run(str(proj), "add 함수 고쳐줘")
+    assert r.ok, r.text
+    assert "a + b" in (proj / "calc.py").read_text(encoding="utf-8")
+    assert len(asked) == 2  # 파일 고치기, 명령 실행 둘 다 먼저 물어봄
+    back = undo(r.backup)
+    assert "a - b" in (proj / "calc.py").read_text(encoding="utf-8")
+    assert not (proj / "README.md").exists()
+    assert set(back) == {"calc.py", "README.md"}
+
+
+def test_project_coder_refuses_outside_paths(tmp_path):
+    (tmp_path / "p").mkdir()
+    changed, problems, _ = apply_edits(tmp_path / "p", [{"path": "../evil.txt", "content": "x"}])
+    assert changed == [] and problems
+    assert not (tmp_path / "evil.txt").exists()
+
+
+def test_project_coder_no_edit_when_denied(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "a.py").write_text("x = 1\n", encoding="utf-8")
+    lang = ScriptLang([{"edits": [{"path": "a.py", "find": "x = 1", "replace": "x = 2"}], "test": ""}])
+    gate, _ = _gate(tmp_path, answer=False)
+    r = ProjectCoder(lang, gate, tmp_path / "b").run(str(proj), "x 바꿔")
+    assert not r.ok and (proj / "a.py").read_text(encoding="utf-8") == "x = 1\n"
+
+
+# --- 브라우저 고리 ------------------------------------------------------------
+class FakeBrowser(Part):
+    kind = Kind.BROWSE
+    name = "fake-browser"
+
+    def __init__(self):
+        super().__init__(None)
+        self.done = []
+        self.url = "about:blank"
+
+    def _call(self, op, **kw):
+        self.done.append((op, kw))
+        if op == "open":
+            self.url = kw["url"]
+            return True
+        if op == "observe":
+            return {"url": self.url, "title": "검색", "text": "본문",
+                    "elements": [{"n": 1, "tag": "input", "type": "text", "text": "검색어", "href": ""},
+                                 {"n": 2, "tag": "button", "type": "", "text": "결제하기", "href": ""},
+                                 {"n": 3, "tag": "input", "type": "password", "text": "비번", "href": ""}]}
+        return True
+
+
+def test_browser_agent_steps_and_safety(cfg, tmp_path):
+    j = Jarvis(cfg, register_parts=False)
+    asked = []
+    j.gate.ask = lambda q: (asked.append(q), False)[1]
+    br = FakeBrowser()
+    j.registry.add(br)
+    j.registry.add(ScriptLang([
+        {"do": "type", "number": 1, "text": "날씨"},
+        {"do": "type", "number": 3, "text": "1234"},
+        {"do": "click", "number": 2},
+        {"do": "done", "answer": "맑음", "why": "찾음"},
+    ]))
+    r = j.thinker.browser_agent.run("날씨 찾아줘", "example.com")
+    assert r.ok and "맑음" in r.reason
+    ops = [o for o, _ in br.done]
+    assert ("type", {"number": 1, "text": "날씨"}) in br.done
+    assert not any(o == "type" and kw.get("number") == 3 for o, kw in br.done)  # 비밀번호 칸은 안 씀
+    assert not any(o == "click" for o in ops)  # 결제하기는 물어봤고 거절됨
+    assert any("결제" in q for q in asked)
+    j.close()
+
+
+# --- 뜻으로 찾기, 용량 -----------------------------------------------------------
+def _fake_embedder(texts, query=False):
+    # "고양이"/"냥이" 를 같은 뜻으로 보는 아주 작은 가짜 벡터
+    out = []
+    for t in texts:
+        v = np.zeros(8, dtype=np.float32)
+        if "고양이" in t or "냥이" in t:
+            v[0] = 1
+        if "커피" in t:
+            v[1] = 1
+        v[7] = 0.1
+        out.append(v / np.linalg.norm(v))
+    return out
+
+
+def test_vector_search_finds_by_meaning(tmp_path):
+    m = EpisodicMemory(tmp_path / "m.sqlite")
+    m.embedder = _fake_embedder
+    m.remember_fact("정결 님은 고양이를 키운다")
+    m.remember_fact("정결 님은 커피를 좋아한다")
+    assert m.facts("냥이 이름 뭐였지", k=1) == ["정결 님은 고양이를 키운다"]  # 단어가 안 겹쳐도 찾음
+    eid = m.add("user", "고양이 사료 주문해야 해")
+    assert m.embed_pending() >= 1
+    assert any(e.id == eid for e in m.search("냥이 밥", k=3))
+    m.close()
+
+
+def test_compact_respects_limit_and_keeps_facts(tmp_path):
+    m = EpisodicMemory(tmp_path / "m.sqlite")
+    m.remember_fact("지우면 안 되는 사실")
+    big = "가" * 2000
+    for _ in range(3000):
+        m.add("assistant", big)
+    m.mark_replayed([e.id for e in m.recent(5000)])
+    before = m.size_mb()
+    removed = m.compact(max_mb=before / 2)
+    assert removed > 0
+    assert m.size_mb() < before  # VACUUM 으로 파일이 실제로 줄어듦
+    assert m.facts(k=10) == ["지우면 안 되는 사실"]
+    m.close()
+
+
+def test_memory_md_edits_are_loaded(cfg):
+    j = Jarvis(cfg, register_parts=False)
+    j.memory.remember_fact("A 사실")
+    j.memory.remember_fact("B 사실")
+    j.close()  # MEMORY.md 를 씀
+    md = cfg.data_dir / "MEMORY.md"
+    text = md.read_text(encoding="utf-8").replace("- A 사실\n", "") + "- C 사실\n"
+    md.write_text(text, encoding="utf-8")
+    j2 = Jarvis(cfg, register_parts=False)
+    facts = set(j2.memory.facts(k=10))
+    assert facts == {"B 사실", "C 사실"}
+    j2.close()
+
+
+def test_forgotten_fact_not_readded_from_memory_md(cfg):
+    j = Jarvis(cfg, register_parts=False)
+    j.memory.remember_fact("비밀 사실")
+    j.write_memory_files()
+    j.memory.forget_fact("비밀")
+    j.memory.close()  # 비정상 종료 흉내 (MEMORY.md 는 옛날 그대로)
+    j2 = Jarvis(cfg, register_parts=False)
+    assert "비밀 사실" not in j2.memory.facts(k=10)
+    j2.close()
+
+
+# --- 화면 위치, 호출어 ------------------------------------------------------------
+def test_parse_point():
+    assert parse_point('[{"point_2d": [500, 250]}]', (1920, 1080)) == (960, 270)
+    assert parse_point('{"bbox_2d": [100, 100, 300, 300]}', (1000, 1000), (10, 0)) == (210, 200)
+    assert parse_point("모르겠어요", (100, 100)) is None
+
+
+def test_heard_wake_korean():
+    assert heard_wake("자 비 스 날씨 알려 줘", ["자비스"])
+    assert heard_wake("자비스야", ["자비스"])
+    assert not heard_wake("오늘 날씨", ["자비스"])

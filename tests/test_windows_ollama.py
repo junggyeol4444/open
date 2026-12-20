@@ -79,3 +79,104 @@ def test_agent_decides_on_notepad(jcfg):
         j.close()
     finally:
         app.kill()
+
+
+def test_embedding_finds_memory_by_meaning(jcfg):
+    """qwen3-embedding:0.6b 로 단어가 안 겹치는 기억을 뜻으로 찾는다."""
+    from jarvis.app import Jarvis
+
+    j = Jarvis(jcfg)
+    assert j._embed(["시험"]) is not None, "임베딩 부품을 못 씀"
+    j.memory.remember_fact("정결 님이 키우는 고양이 이름은 나비")
+    j.memory.remember_fact("정결 님 그래픽카드는 3080 Ti")
+    j.memory.remember_fact("정결 님은 마인크래프트 플러그인을 만든다")
+    hits = j.memory.facts("반려묘 이름이 뭐였지?", k=1)
+    print("뜻으로 찾기:", hits)
+    assert hits == ["정결 님이 키우는 고양이 이름은 나비"]
+    j.close()
+
+
+_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>자비스 시험 가게</title></head><body>
+<h1>자비스 시험 가게</h1>
+<input id="q" placeholder="상품 검색">
+<button onclick="document.getElementById('out').innerText='검색 결과: '+document.getElementById('q').value+' 재고 7개'">검색</button>
+<p id="out"></p></body></html>"""
+
+
+def test_browser_agent_with_ollama(jcfg):
+    pytest.importorskip("playwright")
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from jarvis.app import Jarvis
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            b = _PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b)
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    jcfg.parts.browser_headless = True
+    j = Jarvis(jcfg, ask=lambda q: True)
+    try:
+        r = j.thinker.browser_agent.run("상품 검색 칸에 키보드를 입력하고 검색 버튼을 눌러서 재고가 몇 개인지 알려줘",
+                                        f"http://127.0.0.1:{srv.server_address[1]}/")
+        print("브라우저 결과:", r.ok, r.reason, r.steps)
+        assert r.ok and "7" in r.reason
+    finally:
+        j.close()
+        srv.shutdown()
+
+
+def test_project_coder_with_ollama(jcfg, tmp_path):
+    from jarvis.app import Jarvis
+
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+    (proj / "test_calc.py").write_text("from calc import add\nassert add(2, 3) == 5\nprint('ok')\n", encoding="utf-8")
+    j = Jarvis(jcfg, ask=lambda q: True)
+    try:
+        out = j.handle(f"{proj} 프로젝트에서 add 함수가 빼기를 하고 있어. 더하기로 고쳐줘. 확인 명령은 python test_calc.py")
+        print("프로젝트 코딩:", out)
+        assert "a + b" in (proj / "calc.py").read_text(encoding="utf-8")
+    finally:
+        j.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32" or "1.7b" not in os.environ.get("JARVIS_LANGUAGE_MODEL", ""),
+                    reason="윈도우 + 1.7B 작업에서만 (qwen3-vl:2b 를 받음)")
+def test_vision_locates_on_screen(jcfg):
+    """번호 붙은 요소가 없을 때 쓰는 화면 위치 찾기: 메모장의 '파일' 메뉴 위치를 화면 사진만 보고 찾는다."""
+    pytest.importorskip("pywinauto")
+    from pywinauto import Application
+
+    from jarvis.parts.screen import OllamaVision, ScreenWatcher
+
+    app = Application(backend="uia").start("notepad.exe")
+    try:
+        time.sleep(2)
+        win = app.top_window()
+        win.set_focus()
+        win.maximize()
+        time.sleep(1)
+        menu = win.child_window(control_type="MenuBar")
+        r = menu.rectangle()
+        w = ScreenWatcher(jcfg)
+        w.start()
+        rgb, offset = w.grab_full()
+        png = w.call(force=True)
+        v = OllamaVision(jcfg)
+        pt = v.locate(png, "the File menu at the top-left of the Notepad window", (rgb.shape[1], rgb.shape[0]), offset)
+        print("찾은 위치:", pt, "메뉴 줄:", (r.left, r.top, r.right, r.bottom))
+        assert pt is not None
+        assert r.top - 40 <= pt[1] <= r.bottom + 40 and pt[0] <= r.left + 300
+    finally:
+        app.kill()

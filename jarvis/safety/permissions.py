@@ -23,11 +23,13 @@ class Level(IntEnum):
     ASK = 2
 
 
-_LEVEL0 = {"chat", "answer", "search_web", "read_web", "read_screen", "remember", "recall", "ask_user", "remind"}
+_LEVEL0 = {"chat", "answer", "search_web", "read_web", "read_screen", "remember", "recall", "ask_user", "remind", "schedule"}
 _LEVEL1 = {
     "run_code", "write_code", "run_skill", "save_skill", "forget",
     "act", "computer_task", "click", "type_text", "press_key", "hotkey", "scroll", "open_app", "open_url",
+    "browse", "code_project",
 }
+# edit_files(격리 폴더 밖 파일 고치기), run_command(프로젝트에서 명령 실행)는 목록에 없어서 늘 먼저 묻는다
 
 # 말 속에 이런 낱말이 있으면 무조건 2단계
 _RISKY = re.compile(

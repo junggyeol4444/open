@@ -17,22 +17,36 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     from jarvis.parts.screen import ScreenWatcher, UiaReader, OllamaVision
     from jarvis.parts.speak import MeloSpeak, WindowsSpeak
     from jarvis.parts.wake import OpenWakeWord
-    from jarvis.parts.web import SearxngSearch, WebReader
+    from jarvis.parts.web import DdgsSearch, SearxngSearch, WebReader
+    from jarvis.parts.browser import PlaywrightBrowser
+    from jarvis.parts.sherpa import SherpaKoreanHear, SherpaKoreanWake
+    from jarvis.parts.embed import OllamaEmbed
 
     # 같은 종류는 먼저 넣은 게 우선
     reg.add(OllamaLanguage(cfg))
-    reg.add(FasterWhisperHear(cfg))
+    hearers = [FasterWhisperHear(cfg), SherpaKoreanHear(cfg)]
+    if cfg.parts.stt_engine == "sherpa-onnx":
+        hearers.reverse()
+    for h in hearers:
+        reg.add(h)
     speakers = [MeloSpeak(cfg), WindowsSpeak(cfg)]
     if cfg.parts.tts_engine == "windows":
         speakers.reverse()
     for sp in speakers:
         reg.add(sp)
-    reg.add(OpenWakeWord(cfg))
+    wakers = [SherpaKoreanWake(cfg), OpenWakeWord(cfg)]  # 한국어 "자비스" 먼저
+    if cfg.parts.wake_engine == "english":
+        wakers.reverse()
+    for w in wakers:
+        reg.add(w)
     reg.add(UiaReader(cfg))        # 윈도우가 알려 주는 화면 구조 (가벼움)
     reg.add(ScreenWatcher(cfg))    # 바뀐 화면만 잡기
     reg.add(PaddleOcrReader(cfg))  # 화면 글자 읽기 (구조가 안 보일 때)
     reg.add(OllamaVision(cfg))     # 화면 이해 (필요할 때만)
     reg.add(InputController(cfg))
-    reg.add(SearxngSearch(cfg))
+    reg.add(SearxngSearch(cfg))    # 내 PC 검색 서버가 있으면 먼저
+    reg.add(DdgsSearch(cfg))       # 없으면 ddgs
     reg.add(WebReader(cfg))
     reg.add(SandboxCoder(cfg))
+    reg.add(PlaywrightBrowser(cfg))
+    reg.add(OllamaEmbed(cfg))

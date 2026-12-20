@@ -16,15 +16,20 @@ dependencies = [
 [project.optional-dependencies]
 # 귀: faster-whisper(MIT), 호출어 openWakeWord(코드 Apache-2.0, 기본 모델 CC BY-NC-SA 4.0), 마이크 sounddevice(MIT)
 # 입: 윈도우 기본 음성(SAPI5)을 comtypes(MIT)로. MeloTTS(MIT)는 선택, 공식 안내대로 따로 설치
-voice = ["faster-whisper>=1.0", "openwakeword>=0.6", "sounddevice>=0.4", "comtypes>=1.2; sys_platform == 'win32'"]
+# 한국어 호출어·말소리 구간 감지·한국어 음성 인식: sherpa-onnx(Apache-2.0)
+voice = ["faster-whisper>=1.0", "openwakeword>=0.6", "sounddevice>=0.4", "comtypes>=1.2; sys_platform == 'win32'", "sherpa-onnx>=1.12"]
 # 눈·손: mss(MIT), pywinauto(BSD-3, 윈도우 전용), pynput(LGPL-3.0), Pillow
 screen = ["mss>=9.0", "pillow>=10.0", "pynput>=1.7", "pywinauto>=0.6.8; sys_platform == 'win32'"]
+# 웹: 검색 서버 없이 검색 ddgs(MIT), 본문 뽑기 trafilatura(Apache-2.0)
+web = ["ddgs>=9.0", "trafilatura>=2.0"]
+# 브라우저 조작: playwright(Apache-2.0). 설치 뒤 python -m playwright install chromium
+browser = ["playwright>=1.40"]
 # 화면 글자 읽기: PaddleOCR(Apache-2.0)
 ocr = ["paddlepaddle>=3.0", "paddleocr>=3.0"]
 # 그래픽 메모리 측정: nvidia-ml-py(BSD-3)
 gpu = ["nvidia-ml-py>=12.0"]
 dev = ["pytest>=8.0"]
-all = ["jarvis-open[voice,screen,ocr,gpu]"]
+all = ["jarvis-open[voice,screen,web,browser,ocr,gpu]"]
 
 [project.scripts]
 jarvis = "jarvis.__main__:main"

@@ -6,8 +6,9 @@
 #   -SkipOllama : Ollama 설치·모델 받기 건너뛰기
 #   -SkipOcr    : 글자 인식(PaddleOCR) 건너뛰기
 #   -SkipMelo   : MeloTTS 건너뛰기
+#   -SkipBrowser: 브라우저 조작(크로미엄) 건너뛰기
 
-param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo)
+param([switch]$Yes, [switch]$SkipOllama, [switch]$SkipOcr, [switch]$SkipMelo, [switch]$SkipBrowser)
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -37,7 +38,19 @@ $venvPy = ".\.venv\Scripts\python.exe"
 & $venvPy -m pip install --upgrade pip
 
 Write-Host "== 3. 자비스와 기본 부품 설치 (음성, 화면, 조작, 그래픽 메모리 측정) =="
-& $venvPy -m pip install -e ".[voice,screen,gpu]"
+& $venvPy -m pip install -e ".[voice,screen,web,gpu]"
+
+Write-Host "== 3-1. 한국어 호출어 '자비스'·한국어 음성 인식 모델 (약 133MB) =="
+if (Ask "한국어 음성 모델을 받을까요? (없으면 영어 'hey jarvis'로만 부를 수 있어요)") {
+    & $venvPy -m jarvis models
+    if ($LASTEXITCODE -ne 0) { Write-Host "한국어 음성 모델을 받지 못했어요. 나중에 run.bat models 로 다시 받을 수 있어요." }
+}
+
+Write-Host "== 3-2. 브라우저 조작 (playwright + 크로미엄) =="
+if ((-not $SkipBrowser) -and (Ask "자비스 전용 브라우저(크로미엄)를 설치할까요?")) {
+    & $venvPy -m pip install -e ".[browser]"
+    & $venvPy -m playwright install chromium
+}
 
 if ((-not $SkipOcr) -and (Ask "화면 글자 인식(PaddleOCR, 큰 편)도 설치할까요?")) {
     & $venvPy -m pip install -e ".[ocr]"
@@ -58,6 +71,7 @@ if (-not $hasOllama) {
 if ($hasOllama) {
     if (Ask "언어 부품 모델 qwen3:1.7b 를 받을까요?") { & ollama pull qwen3:1.7b }
     if (Ask "화면 이해 모델 qwen3-vl:2b 를 받을까요? (그래픽 메모리를 더 씀)") { & ollama pull qwen3-vl:2b }
+    if (Ask "뜻으로 기억 찾기 모델 qwen3-embedding:0.6b (639MB) 를 받을까요?") { & ollama pull qwen3-embedding:0.6b }
 }
 }
 

@@ -58,6 +58,20 @@ CREATE TABLE IF NOT EXISTS long_term (
     source_episode INTEGER,
     uses INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS vectors (
+    owner TEXT NOT NULL,
+    ref_id INTEGER NOT NULL,
+    vec BLOB NOT NULL,
+    PRIMARY KEY(owner, ref_id)
+);
+CREATE TABLE IF NOT EXISTS schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    every TEXT NOT NULL,
+    next_due REAL NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+);
 CREATE TABLE IF NOT EXISTS reminders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     due REAL NOT NULL,
@@ -73,6 +87,7 @@ class EpisodicMemory:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.executescript(_SCHEMA)
         self.db.commit()
+        self.embedder = None  # (texts, query) -> list[np.ndarray]. 없으면 단어 겹침 검색만.
 
     # --- 기록 ------------------------------------------------------------
     def add(
@@ -124,19 +139,81 @@ class EpisodicMemory:
         return [self._row(r) for r in rows]
 
     def search(self, query: str, k: int = 5, scan: int = 2000) -> list[Episode]:
-        """비슷한 일화 찾기. 최근 scan개 안에서 글 겹침으로 고른다 (작은 PC용으로 가볍게)."""
-        q = set(tokens(query))
-        if not q:
+        """비슷한 일화 찾기. 단어 겹침 + (임베딩 부품이 있으면) 뜻 비슷함을 더해서 고른다.
+
+        단어 겹침은 최근 scan개 안에서, 뜻 검색은 벡터가 저장된 모든 일화에서 찾는다.
+        """
+        scores: dict[int, float] = {}
+        if tokens(query):
+            rows = self.db.execute("SELECT id, context, action FROM episodes ORDER BY id DESC LIMIT ?", (scan,)).fetchall()
+            for i, c, a in rows:
+                s = overlap(query, c + " " + a)
+                if s > 0:
+                    scores[i] = s
+        for i, sim in self._vector_hits("ep", query, k * 4):
+            if sim >= 0.35:
+                scores[i] = scores.get(i, 0.0) + sim
+        if not scores:
             return []
-        rows = self.db.execute(f"SELECT {self._COLS} FROM episodes ORDER BY id DESC LIMIT ?", (scan,)).fetchall()
-        scored = []
-        for r in rows:
-            ep = self._row(r)
-            s = overlap(query, ep.context + " " + ep.action)
-            if s > 0:
-                scored.append((s + 0.1 * ep.importance, ep))
-        scored.sort(key=lambda x: -x[0])
-        return [ep for _, ep in scored[:k]]
+        eps = [e for e in (self.get(i) for i in scores) if e is not None]
+        eps.sort(key=lambda e: -(scores[e.id] + 0.1 * e.importance))
+        return eps[:k]
+
+    # --- 뜻으로 찾기 (벡터) -------------------------------------------------
+    def _embed(self, texts: list[str], query: bool = False):
+        if self.embedder is None or not texts:
+            return None
+        try:
+            return self.embedder(texts, query)
+        except Exception:
+            return None
+
+    def _vector_hits(self, owner: str, query: str, k: int) -> list[tuple[int, float]]:
+        import numpy as np
+
+        from jarvis.parts.embed import from_int8
+
+        rows = self.db.execute("SELECT ref_id, vec FROM vectors WHERE owner=?", (owner,)).fetchall()
+        if not rows:
+            return []
+        qv = self._embed([query], query=True)
+        if not qv:
+            return []
+        q = qv[0]
+        mat = np.stack([from_int8(v) for _, v in rows])
+        if mat.shape[1] != q.shape[0]:
+            return []
+        sims = mat @ q
+        top = np.argsort(-sims)[:k]
+        return [(int(rows[i][0]), float(sims[i])) for i in top]
+
+    def embed_pending(self, limit: int = 256) -> int:
+        """아직 벡터가 없는 사실·대화·행동에 벡터를 붙인다 (수면 때 몰아서)."""
+        from jarvis.parts.embed import to_int8
+
+        if self.embedder is None:
+            return 0
+        done = 0
+        facts = self.db.execute(
+            "SELECT id, text FROM long_term WHERE id NOT IN (SELECT ref_id FROM vectors WHERE owner='fact') LIMIT ?", (limit,)
+        ).fetchall()
+        eps = self.db.execute(
+            "SELECT id, context FROM episodes WHERE kind IN ('user','fact','action','lesson') "
+            "AND id NOT IN (SELECT ref_id FROM vectors WHERE owner='ep') ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        for owner, rows in (("fact", facts), ("ep", eps)):
+            for start in range(0, len(rows), 32):
+                chunk = rows[start:start + 32]
+                vecs = self._embed([t for _, t in chunk])
+                if not vecs:
+                    return done
+                self.db.executemany(
+                    "INSERT OR REPLACE INTO vectors(owner, ref_id, vec) VALUES(?,?,?)",
+                    [(owner, i, to_int8(v)) for (i, _), v in zip(chunk, vecs)],
+                )
+                done += len(chunk)
+        self.db.commit()
+        return done
 
     def similar_count(self, query: str, threshold: float = 0.5, scan: int = 500) -> int:
         """비슷한 일을 몇 번 겪었는지 -> 새로움(novelty) 계산에 씀."""
@@ -165,8 +242,40 @@ class EpisodicMemory:
         cur = self.db.execute(
             "DELETE FROM episodes WHERE consolidated=1 AND t<? AND importance<?", (cut, max_importance)
         )
+        self.db.execute("DELETE FROM vectors WHERE owner='ep' AND ref_id NOT IN (SELECT id FROM episodes)")
         self.db.commit()
         return cur.rowcount
+
+    # --- 용량 ------------------------------------------------------------
+    def size_mb(self) -> float:
+        import os
+
+        return os.path.getsize(self.path) / 1e6 if os.path.exists(self.path) else 0.0
+
+    def compact(self, max_mb: float) -> int:
+        """용량 한도를 넘으면 가장 덜 중요하고 오래된 정리된 일화부터 지우고 파일을 줄인다.
+
+        사실(장기 기억), 교훈, 기술은 지우지 않는다. 지운 일화 수를 돌려준다.
+        """
+        removed = 0
+        if max_mb > 0 and self.size_mb() > max_mb:
+            total = self.count()
+            # 파일 크기가 일화 수에 비례한다고 보고, 넘친 비율만큼(+5%) 지운다
+            n = int(total * (1 - max_mb / self.size_mb()) + total * 0.05)
+            cur = self.db.execute(
+                "DELETE FROM episodes WHERE id IN (SELECT id FROM episodes WHERE consolidated=1 AND kind NOT IN ('fact','lesson') "
+                "ORDER BY importance ASC, id ASC LIMIT ?)", (max(1, n),)
+            )
+            removed = cur.rowcount
+            self.db.execute("DELETE FROM vectors WHERE owner='ep' AND ref_id NOT IN (SELECT id FROM episodes)")
+            self.db.commit()
+        self.vacuum()
+        return removed
+
+    def vacuum(self) -> None:
+        """지운 자리를 실제로 비워서 파일 크기를 줄인다 (SQLite VACUUM)."""
+        self.db.commit()
+        self.db.execute("VACUUM")
 
     def count(self) -> int:
         return int(self.db.execute("SELECT COUNT(*) FROM episodes").fetchone()[0])
@@ -177,10 +286,16 @@ class EpisodicMemory:
         if not text:
             return False
         try:
-            self.db.execute(
+            cur = self.db.execute(
                 "INSERT INTO long_term(t,text,source_episode) VALUES(?,?,?)", (time.time(), text, source_episode)
             )
             self.db.commit()
+            vec = self._embed([text])
+            if vec:
+                from jarvis.parts.embed import to_int8
+
+                self.db.execute("INSERT OR REPLACE INTO vectors VALUES('fact',?,?)", (cur.lastrowid, to_int8(vec[0])))
+                self.db.commit()
             return True
         except sqlite3.IntegrityError:
             return False
@@ -189,8 +304,12 @@ class EpisodicMemory:
         rows = self.db.execute("SELECT id, text FROM long_term ORDER BY id DESC").fetchall()
         if query is None:
             return [t for _, t in rows[:k]]
-        scored = sorted(((overlap(query, t), i, t) for i, t in rows), key=lambda x: -x[0])
-        hits = [(i, t) for s, i, t in scored if s > 0][:k]
+        score = {i: overlap(query, t) for i, t in rows}
+        for i, sim in self._vector_hits("fact", query, k * 3):
+            if sim >= 0.35:
+                score[i] = score.get(i, 0.0) + sim
+        text_of = dict(rows)
+        hits = [(i, text_of[i]) for i, s in sorted(score.items(), key=lambda x: -x[1]) if s > 0 and i in text_of][:k]
         if hits:
             self.db.executemany("UPDATE long_term SET uses=uses+1 WHERE id=?", [(i,) for i, _ in hits])
             self.db.commit()
@@ -198,8 +317,15 @@ class EpisodicMemory:
 
     def forget_fact(self, text_part: str) -> int:
         cur = self.db.execute("DELETE FROM long_term WHERE text LIKE ?", (f"%{text_part}%",))
+        self.db.execute("DELETE FROM vectors WHERE owner='fact' AND ref_id NOT IN (SELECT id FROM long_term)")
         self.db.commit()
         return cur.rowcount
+
+    def forget_fact_exact(self, text: str) -> bool:
+        cur = self.db.execute("DELETE FROM long_term WHERE text=?", (text,))
+        self.db.execute("DELETE FROM vectors WHERE owner='fact' AND ref_id NOT IN (SELECT id FROM long_term)")
+        self.db.commit()
+        return cur.rowcount > 0
 
     # --- 알림 ------------------------------------------------------------
     def add_reminder(self, due: float, text: str) -> int:
@@ -214,6 +340,34 @@ class EpisodicMemory:
             self.db.executemany("UPDATE reminders SET done=1 WHERE id=?", [(i,) for i, _ in rows])
             self.db.commit()
         return [(i, t) for i, t in rows]
+
+    # --- 반복 예약 (매일·매주·몇 분마다) ---------------------------------------
+    def add_schedule(self, kind: str, text: str, every: str, next_due: float) -> int:
+        """kind: remind(알려 주기) | task(그 일을 자비스가 함). every: schedule.py 형식."""
+        cur = self.db.execute(
+            "INSERT INTO schedules(kind,text,every,next_due) VALUES(?,?,?,?)", (kind, text, every, next_due)
+        )
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def schedules(self) -> list[tuple[int, str, str, str, float]]:
+        return self.db.execute(
+            "SELECT id, kind, text, every, next_due FROM schedules WHERE active=1 ORDER BY next_due"
+        ).fetchall()
+
+    def due_schedules(self, now: float) -> list[tuple[int, str, str, str, float]]:
+        return self.db.execute(
+            "SELECT id, kind, text, every, next_due FROM schedules WHERE active=1 AND next_due<=?", (now,)
+        ).fetchall()
+
+    def move_schedule(self, sid: int, next_due: float) -> None:
+        self.db.execute("UPDATE schedules SET next_due=? WHERE id=?", (next_due, sid))
+        self.db.commit()
+
+    def stop_schedule(self, sid: int) -> bool:
+        cur = self.db.execute("UPDATE schedules SET active=0 WHERE id=?", (sid,))
+        self.db.commit()
+        return cur.rowcount > 0
 
     def close(self) -> None:
         self.db.close()

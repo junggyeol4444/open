@@ -28,6 +28,8 @@ class Kind(str, Enum):
     SEARCH = "search"           # 웹 검색
     READ = "read"               # 웹 페이지 읽기
     CODE = "code"               # 코드 작성·실행
+    BROWSE = "browse"           # 브라우저 조작
+    EMBED = "embed"             # 뜻으로 찾기용 숫자 벡터 만들기
 
 
 @dataclass(frozen=True)

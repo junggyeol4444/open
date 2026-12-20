@@ -19,6 +19,7 @@ from jarvis.parts._http import post_json, reachable
 INTENTS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "feedback", "act",
+    "browse", "schedule", "code_project", "learn",
 ]
 
 _UNDERSTAND = (
@@ -29,11 +30,22 @@ _UNDERSTAND = (
 
 _DECIDE = (
     "너는 자비스의 손을 움직이는 번역기다. 목표와 지금 화면 요소 목록을 보고 다음 한 걸음만 JSON 하나로 답해라.\n"
-    '{"do": "click"|"type"|"key"|"hotkey"|"scroll"|"open_app"|"open_url"|"wait"|"done"|"fail", '
-    '"number": 누를 요소 번호, "text": 입력할 글, "key": 누를 키(enter 등) 또는 단축키(ctrl+c 등), '
+    '{"do": "click"|"click_target"|"type"|"key"|"hotkey"|"scroll"|"open_app"|"open_url"|"wait"|"done"|"fail", '
+    '"number": 누를 요소 번호, "target": 번호 목록이 없을 때 누를 것의 설명(예: 시작 버튼), "text": 입력할 글, '
+    '"key": 누를 키(enter 등) 또는 단축키(ctrl+c 등), '
     '"amount": 스크롤 칸 수(아래는 음수), "app": 열 프로그램 이름, "url": 열 주소, "why": 이유 한 줄}\n'
-    "목표를 이미 이뤘으면 done, 할 수 없으면 fail. 목록에 없는 번호는 쓰지 마라."
+    "목표를 이미 이뤘으면 done, 할 수 없으면 fail. 목록에 없는 번호는 쓰지 마라. 번호 목록이 없으면 click_target 을 써라."
 )
+
+_BROWSE = (
+    "너는 자비스의 브라우저 손이다. 목표와 지금 페이지의 번호 붙은 요소 목록을 보고 다음 한 걸음만 JSON 하나로 답해라.\n"
+    '{"do": "open"|"click"|"type"|"key"|"scroll"|"back"|"done"|"fail", "url": 열 주소, "number": 요소 번호, '
+    '"text": 입력할 글, "key": 누를 키(Enter 등), "amount": 스크롤 칸 수(아래는 음수), '
+    '"answer": done일 때 목표에 대한 답(페이지에서 찾은 내용), "why": 이유 한 줄}\n'
+    "목록에 없는 번호는 쓰지 마라. 비밀번호는 입력하지 마라. 목표를 이뤘으면 done, 할 수 없으면 fail."
+)
+
+_JSON = "너는 자비스의 정리 담당이다. 지시대로 JSON 하나로만 답해라. 근거에 없는 내용은 지어내지 마라."
 
 _CODE_PROMPT = (
     "너는 파이썬 코드를 쓰는 손이다. 요청을 이루는 파이썬 3 코드 하나만 ```python 블록으로 답해라. "
@@ -105,6 +117,13 @@ class OllamaLanguage(Part):
             except json.JSONDecodeError:
                 m = re.search(r"\{.*\}", raw, re.S)
                 return json.loads(m.group(0)) if m else {"do": "fail", "why": "답을 이해 못 함"}
+        if mode == "browse":
+            raw = self._chat(_BROWSE, f"목표: {text}\n\n{context}", as_json=True)
+            return _loads(raw, {"do": "fail", "why": "답을 이해 못 함"})
+        if mode == "json":
+            # text: 지시, content: 재료. 수면 때 교훈 뽑기, 웹에서 배우기, 일정 해석 등에 쓴다.
+            raw = self._chat(_JSON, f"{text}\n\n재료:\n{content[:6000]}", as_json=True)
+            return _loads(raw, {})
         if mode == "code":
             prompt = text if not context else f"{text}\n\n이전 코드와 오류:\n{context}"
             raw = self._chat(_CODE_PROMPT, prompt)
@@ -129,3 +148,17 @@ class OllamaLanguage(Part):
             )
             return self._chat(sys_prompt, text)
         raise ValueError(mode)
+
+
+def _loads(raw: str, default: dict) -> dict:
+    try:
+        d = json.loads(raw)
+        return d if isinstance(d, dict) else default
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", raw, re.S)
+        if not m:
+            return default
+        try:
+            return json.loads(m.group(0))
+        except json.JSONDecodeError:
+            return default

@@ -175,3 +175,34 @@ class OllamaVision(Part):
             "stream": False,
         }
         return post_json(self.url + "/api/chat", body).get("message", {}).get("content", "")
+
+    def locate(self, png: bytes, target: str, screen_size: tuple[int, int], offset: tuple[int, int] = (0, 0)) -> tuple[int, int] | None:
+        """화면 사진에서 target(예: "저장 버튼")의 화면 좌표를 찾는다.
+
+        UI-TARS·OmniParser 처럼 화면 사진만 보고 누를 곳을 찾는 역할. 이 둘을 넣지 않은 이유:
+        UI-TARS 는 화면 이해 모델을 하나 더 올려야 해서 그래픽 메모리 한도(6GB)를 더 쓰고,
+        OmniParser 의 아이콘 찾기 모델(icon_detect)은 AGPL 이다. 그래서 이미 쓰는 Qwen3-VL 의
+        위치 찾기(좌표를 0~1000 비율로 답함, Qwen3-VL 기술 보고서·쿡북)를 쓴다.
+        """
+        q = (f'Locate "{target}" in this screenshot. Output only JSON: '
+             '[{"point_2d": [x, y], "label": "..."}] with coordinates on a 0-1000 scale.')
+        return parse_point(self._call(png=png, question=q), screen_size, offset)
+
+
+def parse_point(answer: str, screen_size: tuple[int, int], offset: tuple[int, int] = (0, 0)) -> tuple[int, int] | None:
+    """Qwen3-VL 답에서 점(point_2d) 또는 상자(bbox_2d)를 찾아 화면 좌표로 바꾼다 (0~1000 비율 기준)."""
+    import re
+
+    w, h = screen_size
+    m = re.search(r"point_2d\"?\s*:\s*\[\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)", answer)
+    if m:
+        x, y = float(m.group(1)), float(m.group(2))
+    else:
+        m = re.search(r"bbox_2d\"?\s*:\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)", answer)
+        if not m:
+            return None
+        x1, y1, x2, y2 = (float(g) for g in m.groups())
+        x, y = (x1 + x2) / 2, (y1 + y2) / 2
+    if not (0 <= x <= 1000 and 0 <= y <= 1000):
+        return None
+    return int(offset[0] + x / 1000 * w), int(offset[1] + y / 1000 * h)

@@ -19,7 +19,7 @@ from datetime import datetime
 class Message:
     text: str
     score: float
-    kind: str  # reminder | curiosity | sleep
+    kind: str  # reminder | schedule | curiosity | sleep
 
 
 class Proactive:
@@ -35,6 +35,16 @@ class Proactive:
 
         for _, text in self.j.memory.due_reminders(now):
             out.append(Message(f"알림: {text}", 1.0, "reminder"))
+
+        from jarvis.mind.schedule import next_due
+
+        for sid, kind, text, every, _ in self.j.memory.due_schedules(now):
+            self.j.memory.move_schedule(sid, next_due(every, now))
+            if kind == "remind":
+                out.append(Message(f"알림: {text}", 1.0, "reminder"))
+            else:
+                result = self.j.handle(text)  # 일을 하면서도 안전 장치는 그대로 거친다
+                out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
 
         for topic, err in self.j.reward.curiosity():
             last = self._asked_topic.get(topic, 0.0)
