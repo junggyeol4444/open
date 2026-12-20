@@ -165,3 +165,70 @@ def test_doctor_lists_new_parts(wcfg):
     names = {d["name"] for d in j.doctor()}
     j.close()
     assert {"ddgs-search", "playwright-browser", "sherpa-korean-wake", "sherpa-korean-stt", "ollama-embed"} <= names
+
+
+@win
+def test_watcher_records_user_actions_on_notepad(wcfg):
+    """정결 님 조작 보고 배우기: 메모장 메뉴 클릭과 입력(한글 포함)이 화면 요소 이름·실제 칸 값과 함께 기록되는지."""
+    pytest.importorskip("pywinauto")
+    pytest.importorskip("pynput")
+    import time as _t
+
+    from pywinauto import Application, keyboard
+
+    from jarvis.mind.corpus import read
+    from jarvis.mind.watch import UserWatcher
+
+    w = UserWatcher(wcfg.data_dir, wcfg.parts.watch_exclude)
+    assert w.start()
+    app = Application(backend="uia").start("notepad.exe")
+    try:
+        _t.sleep(2)
+        win = app.top_window()
+        win.set_focus()
+        edit = [c for c in win.descendants() if c.element_info.control_type in ("Document", "Edit")][0]
+        edit.click_input()
+        _t.sleep(0.5)
+        keyboard.send_keys("hello 안녕", with_spaces=True, pause=0.05)
+        _t.sleep(3.5)  # 입력이 끝나고 2초 뒤에 묶어서 기록
+        items = [c for c in win.descendants(control_type="MenuItem") if c.window_text() in ("File", "파일", "파일(F)")]
+        if items:
+            items[0].click_input()
+            _t.sleep(1)
+            keyboard.send_keys("{ESC}")
+        _t.sleep(1.5)
+    finally:
+        w.stop()
+        app.kill()
+    demos = list(read(wcfg.data_dir, "demo"))
+    for d in demos:
+        print("기록:", d["window"], d["action"])
+    typed = [d for d in demos if d["action"].get("op") == "type"]
+    assert typed and "안녕" in typed[-1]["action"]["text"] and "hello" in typed[-1]["action"]["text"]
+    assert any(d["action"].get("op") == "click" for d in demos)
+
+
+@win
+def test_chat_window_opens_in_edge(wcfg):
+    import subprocess
+    import threading
+    import time as _t
+
+    from jarvis.app import Jarvis
+    from jarvis.ui.server import ChatApp
+
+    wcfg.parts.watch_user = False
+    a = ChatApp(lambda ask, notify: Jarvis(wcfg, ask=ask, notify=notify))
+    threading.Thread(target=a.serve, kwargs={"open_window": True}, daemon=True).start()
+    try:
+        _t.sleep(8)
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq msedge.exe"], capture_output=True, text=True).stdout
+        print(out[:300])
+        assert "msedge.exe" in out
+        import urllib.request
+
+        html = urllib.request.urlopen(a.url, timeout=10).read().decode("utf-8")
+        assert "자비스" in html
+    finally:
+        a.server.shutdown()
+        subprocess.run(["taskkill", "/IM", "msedge.exe", "/F"], capture_output=True)

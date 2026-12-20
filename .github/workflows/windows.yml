@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
-      - run: pip install ".[dev,voice,web,browser,selflm]"
+      - run: pip install ".[dev,voice,screen,web,browser,selflm]"
       - run: python -m playwright install chromium
       - name: 자체 언어 모델 테스트 (처음부터 학습, 커지기, 넘겨받기)
         run: python -m pytest -v -s -rs tests/test_selflm.py
