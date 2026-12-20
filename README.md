@@ -111,6 +111,8 @@ jarvis/
 - 두뇌와 부품 흐름: `tests/test_core.py`, `test_mind.py`, `test_app.py`, `test_features.py`
 - 윈도우 실제 부품(화면 잡기, 메모장 화면 구조 읽기와 입력, 윈도우 음성, 음성 인식, 호출어, 글자 인식): `tests/test_windows_real.py`를 GitHub Actions 윈도우 환경(`.github/workflows/windows.yml`)에서 돌립니다. 8개 모두 통과했습니다.
 - 윈도우 + Ollama 언어 부품(이해, 기억을 쓴 대화, 코드 쓰고 검사하기, 메모장 화면을 보고 다음 걸음 고르기): `tests/test_windows_ollama.py`. Qwen3 1.7B는 4개 모두 통과했고, 0.6B는 코드 결과가 틀려서 1.7B를 기본으로 했습니다. 그 환경(그래픽카드 없음)에서 잰 자비스+Ollama 램은 1.7B 약 2GB, 0.6B 약 1.2GB입니다.
+- 설치 스크립트: 깨끗한 윈도우 환경에서 `install.ps1 -Yes -SkipOllama -SkipOcr -SkipMelo`로 설치한 뒤 `run.bat doctor`와 `run.bat` 글 대화를 돌려 통과했습니다. Ollama, 글자 인식, MeloTTS 설치 단계는 이 시험에서 건너뛰었습니다.
+- MeloTTS(공식 안내는 윈도우에서 Docker 권장)와 SearXNG 검색 서버는 시험하지 않았습니다.
 - 마이크 녹음, 스피커 재생, 말 끊기, 호출어로 실제로 부르기는 테스트 환경에 소리 장치가 없어서 확인하지 못했습니다. 실제 PC에서 확인이 필요합니다.
 - 각 부품의 실제 램·그래픽 메모리 사용량은 대부분 공개 수치가 없어서, 부품의 `needs` 값은 예상치입니다. 실제 PC에서 `/한도`로 재고 고쳐야 합니다.
 - 처음부터 만든 느린 지식이 쓰면서 얼마나 좋아지는지는 실제로 써 봐야 압니다.
