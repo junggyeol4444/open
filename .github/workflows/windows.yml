@@ -30,3 +30,26 @@ jobs:
       - run: pip install ".[dev,voice,screen,ocr]"
       - name: 실제 부품 테스트 (화면, 메모장 조작, 윈도우 음성, 음성 인식, 호출어, 글자 인식)
         run: python -m pytest -v -rs tests/test_windows_real.py
+
+  with-ollama:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      JARVIS_OLLAMA_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: pip install ".[dev,screen]"
+      - name: Ollama 받아서 띄우기 (공식 릴리스의 윈도우 zip)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip -OutFile ollama.zip
+          Expand-Archive ollama.zip -DestinationPath ollama
+          Start-Process -FilePath .\ollama\ollama.exe -ArgumentList "serve" -WindowStyle Hidden
+          Start-Sleep -Seconds 10
+          .\ollama\ollama.exe pull qwen3:0.6b
+      - name: 언어 부품까지 붙인 확인 (이해, 대화, 코드 쓰기, 메모장 화면 보고 다음 걸음 고르기)
+        run: python -m pytest -v -s -rs tests/test_windows_ollama.py

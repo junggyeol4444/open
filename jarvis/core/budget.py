@@ -22,10 +22,31 @@ class Usage:
     vram_mb: float | None  # None = 잴 수 없음
 
 
-def _process_tree_rss_mb() -> float:
+# 자비스가 부르는 따로 도는 서버(언어·비전 모델을 올리는 Ollama)도 자비스 사용량에 넣는다
+HELPER_PROCESS_PREFIXES = ("ollama",)
+
+
+def _our_processes() -> list[psutil.Process]:
     me = psutil.Process(os.getpid())
+    procs = {p.pid: p for p in [me, *me.children(recursive=True)]}
+    for p in psutil.process_iter(["name"]):
+        try:
+            name = (p.info.get("name") or "").lower()
+        except psutil.Error:
+            continue
+        if name.startswith(HELPER_PROCESS_PREFIXES):
+            procs[p.pid] = p
+            try:
+                for c in p.children(recursive=True):
+                    procs[c.pid] = c
+            except psutil.Error:
+                pass
+    return list(procs.values())
+
+
+def _process_tree_rss_mb() -> float:
     total = 0
-    for p in [me, *me.children(recursive=True)]:
+    for p in _our_processes():
         try:
             total += p.memory_info().rss
         except psutil.Error:
@@ -41,8 +62,7 @@ def _process_vram_mb() -> float | None:
         return None
     try:
         pynvml.nvmlInit()
-        me = psutil.Process(os.getpid())
-        pids = {me.pid, *(c.pid for c in me.children(recursive=True))}
+        pids = {p.pid for p in _our_processes()}
         used = 0
         for i in range(pynvml.nvmlDeviceGetCount()):
             h = pynvml.nvmlDeviceGetHandleByIndex(i)
