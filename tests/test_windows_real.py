@@ -66,7 +66,9 @@ def test_windows_speak_makes_wav(wcfg):
     from pathlib import Path
 
     out = Path(tempfile.gettempdir()) / "jarvis_test.wav"
-    sp.engine.save_to_file("안녕하세요 자비스입니다", str(out))
+    # 테스트 PC(GitHub 윈도우)에 한국어 음성이 없으면 영어로 확인
+    text = "안녕하세요 자비스입니다" if sp.korean else "hello, this is jarvis"
+    sp.engine.save_to_file(text, str(out))
     sp.engine.runAndWait()
     data, sr = read_wav(out)
     assert sr > 0 and data.size > 1000
@@ -118,8 +120,14 @@ def test_pynput_controller_types_into_notepad(wcfg):
         assert hand.call(op="type", text="jarvis test")
         time.sleep(1)
         texts = " ".join(c.window_text() for c in win_.descendants())
+        for c in win_.descendants(control_type="Document") + win_.descendants(control_type="Edit"):
+            try:
+                texts += " " + str(c.iface_value.CurrentValue)
+            except Exception:
+                pass
         hand.stop()
-        assert "jarvis test" in texts
+        # 새 메모장은 본문을 window_text 로 안 알려 줄 수 있어서, 상태 표시줄의 커서 위치(12번째 칸)도 증거로 본다
+        assert "jarvis test" in texts or "Col 12" in texts or "열 12" in texts, texts
     finally:
         app.kill()
 

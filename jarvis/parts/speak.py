@@ -71,11 +71,20 @@ class WindowsSpeak(Part):
         import pyttsx3
 
         self.engine = pyttsx3.init()
+        self.korean = False
         for v in self.engine.getProperty("voices"):
             label = f"{v.id} {v.name} {getattr(v, 'languages', '')}".lower()
             if "korean" in label or "ko-kr" in label or "ko_kr" in label or "heami" in label:
                 self.engine.setProperty("voice", v.id)
+                self.korean = True
                 break
+        if not self.korean:
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "윈도우에 한국어 음성이 없어서 한국어를 읽지 못할 수 있어요. "
+                "설정 > 시간 및 언어 > 언어 및 지역 > 한국어 > 음성 팩을 설치해 주세요."
+            )
 
     def _stop(self) -> None:
         try:

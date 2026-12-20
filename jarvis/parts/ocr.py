@@ -66,12 +66,24 @@ class PaddleOcrReader(Part):
         return importlib.util.find_spec("paddleocr") is not None
 
     def _start(self) -> None:
+        import os
+
+        # 윈도우 CPU에서 paddlepaddle 3.x 의 oneDNN 실행기가 NotImplementedError 를 내는 경우가 있어서 끈다
+        # (GitHub Actions 윈도우 테스트에서 확인한 오류)
+        os.environ.setdefault("FLAGS_use_mkldnn", "0")
         from paddleocr import PaddleOCR
 
-        try:
-            self.ocr = PaddleOCR(lang="korean", device="cpu")
-        except TypeError:  # 2.x
-            self.ocr = PaddleOCR(lang="korean", use_angle_cls=False)
+        for kwargs in (
+            {"lang": "korean", "device": "cpu", "enable_mkldnn": False},
+            {"lang": "korean", "device": "cpu"},
+            {"lang": "korean", "use_angle_cls": False},  # 2.x
+        ):
+            try:
+                self.ocr = PaddleOCR(**kwargs)
+                return
+            except (TypeError, ValueError):
+                continue
+        raise RuntimeError("PaddleOCR 를 켤 수 없어요")
 
     def _stop(self) -> None:
         self.ocr = None
