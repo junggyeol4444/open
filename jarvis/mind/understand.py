@@ -43,6 +43,9 @@ _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*�
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
 _NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
+_FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
+_PWATCH = re.compile(r"(바뀌면|달라지면|업데이트\s*되면|새\s*글\s*올라오면|변경되면)\s*(알려|말해)|(페이지|사이트)\S*\s*(지켜|감시)\S*")
+_CONVERT = re.compile(r"(mp3|wav|m4a|jpg|jpeg|png|webp)\s*(파일)?\s*(으로|로)\s*(바꿔|변환|만들어|뽑아)", re.I)
 _BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?백업|백업\s*(해|떠|만들)")
 _ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일)\s*(내가\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)")
 _VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말)")
@@ -436,6 +439,18 @@ def rule_understand(text: str) -> dict:
         if re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|이면|은\s|는\s)", t) and convert(t):
             out.update(intent="calc", args={"op": "unit"})
             return out
+    if re.search(r"(며칠|몇\s*일|언제|무슨\s*요일|디데이|d-?day|[dD]\s*-\s*\d)", t, re.I) and \
+            not re.search(r"(알려|알람|타이머|깨워|예약|일정|약속|빈\s*시간|방송)", t):
+        from jarvis.mind.datecalc import answer as date_answer
+
+        if date_answer(t):
+            out.update(intent="date_calc", args={})
+            return out
+    if _PWATCH.search(t) and _URL.search(t):   # 'N시간마다 바뀌면 알려줘' 는 반복 알림이 아님
+        hours = re.search(r"(\d+)\s*시간\s*마다", t)
+        out.update(intent="pagewatch", args={"op": "add", "url": _URL.search(t).group(0),
+                                               "hours": int(hours.group(1)) if hours else 3})
+        return out
     from jarvis.mind.fx import parse as parse_fx
 
     if parse_fx(t) is not None and not re.search(r"(타이머|알람|알려|후원|도네|슈퍼챗)", t):
@@ -468,6 +483,20 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _CONVERT.search(t) and _WINPATH.search(t):
+        out.update(intent="convert", args={"path": _WINPATH.search(t).group(1).rstrip(".,"),
+                                             "fmt": _CONVERT.search(t).group(1).lower()})
+        return out
+    if _PWATCH.search(t):
+        url = _URL.search(t)
+        hours = re.search(r"(\d+)\s*시간\s*마다", t)
+        op = "list" if re.search(r"(목록|뭐\s*있|보여)", t) else ("stop" if re.search(r"(그만|멈춰|빼|취소)", t) else "add")
+        out.update(intent="pagewatch", args={"op": op, "url": url.group(0) if url else "",
+                                               "hours": int(hours.group(1)) if hours else 3})
+        return out
+    if _FREE.search(t):
+        out.update(intent="free_time", args={})
         return out
     if _ACTIVITY.search(t):
         out.update(intent="activity", args={})

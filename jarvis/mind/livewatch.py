@@ -323,6 +323,13 @@ class LiveWatch:
                     self.app.registry.enforce()   # 줄어든 한도를 넘는 부품 끄기
         except Exception as e:
             log.info("게임 모드 확인 실패: %s", e)
+        try:   # 웹페이지 바뀜 감시: 때가 된 것 하나만
+            from jarvis.mind.pagewatch import check_due
+
+            for m in check_due(self.app.cfg.data_dir, self._fetch_page):
+                self.notify(m)
+        except Exception as e:
+            log.info("페이지 감시 실패: %s", e)
         if getattr(self.app.cfg.proactive, "pc_warn", False):
             try:
                 for m in self.pc.tick():
@@ -334,6 +341,12 @@ class LiveWatch:
                 self.stream.tick()
             except Exception as e:
                 log.info("방송 확인 실패: %s", e)
+
+    def _fetch_page(self, url: str) -> tuple[str, str]:
+        from jarvis.core.part import Kind
+
+        r = self.app.registry.get(Kind.READ).call(url=url, max_chars=20000)
+        return r.get("title", ""), r.get("text", "")
 
     def _loop(self) -> None:
         while not self._stop.wait(self.interval):

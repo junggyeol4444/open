@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert",
 ]
 
 
@@ -1248,6 +1248,101 @@ class Thinker:
         if not lines:
             return Outcome(True, "아직 메모가 없어요.")
         return Outcome(True, f"최근 메모 (모두 {len(lines)}개):\n" + "\n".join(lines[-15:]))
+
+    # --- 날짜 계산 -------------------------------------------------------------
+    def _do_date_calc(self, a, u, text) -> Outcome:
+        from jarvis.mind.datecalc import answer
+
+        out = answer(text)
+        return Outcome(bool(out), out or "어떤 날짜를 계산할지 못 알아들었어요. 예: 크리스마스까지 며칠 남았어")
+
+    # --- 일정 빈 시간 -----------------------------------------------------------
+    def _do_free_time(self, a, u, text) -> Outcome:
+        """'내일 빈 시간 언제야': 그날 일정 사이의 30분 넘는 빈 시간 (기본 9시~24시)."""
+        from datetime import datetime as dt_
+        from datetime import timedelta as td_
+
+        from jarvis.mind.when import day_range, ko_day, parse_when
+
+        cal = self._part(Kind.CALENDAR)
+        if cal is None:
+            return Outcome(False, "연결된 일정이 없어요. `연결.bat` 2번에서 일정을 연결해 주세요.")
+        start, end = day_range(parse_when(text))
+        days = []
+        d = start
+        while d < end and len(days) < 7:
+            days.append(d)
+            d += td_(days=1)
+        now = dt_.now()
+        lines = []
+        for d0 in days:
+            lo, hi = d0.replace(hour=9), d0.replace(hour=23, minute=59)
+            if d0.date() == now.date():
+                lo = max(lo, now.replace(second=0, microsecond=0))
+            try:
+                evs = cal.call(op="events", start=d0, end=d0 + td_(days=1))["items"]
+            except Exception as e:
+                return Outcome(False, f"일정을 못 읽었어요: {e}")
+            busy = []
+            for e in evs:
+                if e.get("all_day"):
+                    continue
+                s, f = dt_.fromisoformat(e["start"]).replace(tzinfo=None), dt_.fromisoformat(e["end"]).replace(tzinfo=None)
+                busy.append((s, f))
+            free, cur = [], lo
+            for s, f in sorted(busy):
+                if s - cur >= td_(minutes=30):
+                    free.append((cur, s))
+                cur = max(cur, f)
+            if hi - cur >= td_(minutes=30):
+                free.append((cur, hi))
+            allday = [e["title"] for e in evs if e.get("all_day")]
+            txt = ", ".join(f"{a_:%H:%M}~{b_:%H:%M}" for a_, b_ in free) or "빈 시간 없음"
+            lines.append(f"- {ko_day(d0)}: {txt}" + (f" (종일 일정: {', '.join(allday)})" if allday else ""))
+        return Outcome(True, "일정 사이 30분 넘게 빈 시간이에요 (9시~24시 기준):\n" + "\n".join(lines))
+
+    # --- 웹페이지 바뀜 알림 -------------------------------------------------------
+    def _do_pagewatch(self, a, u, text) -> Outcome:
+        from jarvis.mind import pagewatch as pw
+
+        op = a.get("op", "add")
+        if op == "list":
+            items = pw.load(self.data_dir)
+            if not items:
+                return Outcome(True, "지켜보는 페이지가 없어요.")
+            return Outcome(True, "지켜보는 페이지:\n" + "\n".join(f"- {w.get('title') or w['url']} ({w['hours']:g}시간마다, 바뀐 횟수 {w.get('changes', 0)})" for w in items))
+        url = a.get("url", "")
+        if op == "stop":
+            items = pw.load(self.data_dir)
+            keep = [w for w in items if url and w["url"] != url] if url else []
+            if len(keep) == len(items):
+                return Outcome(False, "그 주소를 지켜보고 있지 않아요.")
+            pw.save(self.data_dir, keep)
+            return Outcome(True, "그만 지켜볼게요.")
+        if not url:
+            return Outcome(False, "지켜볼 페이지 주소를 같이 말해 주세요. 예: https://... 바뀌면 알려줘")
+        reader = self._part(Kind.READ)
+        if reader is None:
+            return Outcome(False, "웹페이지를 읽는 부품이 없어요 (pip install jarvis-open[web]).")
+        try:
+            r = reader.call(url=url, max_chars=20000)
+        except Exception as e:
+            return Outcome(False, f"그 페이지를 못 읽었어요: {e}")
+        w = pw.add(self.data_dir, url, r.get("text", ""), float(a.get("hours") or 3), r.get("title", ""))
+        return Outcome(True, f"'{w['title'] or url}' 를 {w['hours']:g}시간마다 한 번 확인해서 바뀌면 알려 드릴게요. "
+                             "자비스가 켜져 있을 때만 확인해요. '페이지 감시 목록'으로 볼 수 있어요.")
+
+    # --- 파일 변환 --------------------------------------------------------------
+    def _do_convert(self, a, u, text) -> Outcome:
+        from pathlib import Path as P_
+
+        from jarvis.mind.convert import convert
+
+        try:
+            out = convert(P_(a.get("path", "")), a.get("fmt", ""))
+        except (OSError, ValueError, RuntimeError) as e:
+            return Outcome(False, f"바꾸지 못했어요: {e}")
+        return Outcome(True, f"새 파일로 만들었어요: {out} (원본은 그대로예요)")
 
     # --- 루틴 -----------------------------------------------------------------
     def _do_routine(self, a, u, text) -> Outcome:
