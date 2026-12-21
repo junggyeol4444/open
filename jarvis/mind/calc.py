@@ -1,0 +1,179 @@
+"""계산과 단위 바꾸기 (언어 모델 없이, 틀리지 않게).
+
+- 계산: 숫자와 + - * / // % ** ( ) 만 받는 안전한 계산 (파이썬 ast 로 읽음, eval 안 씀).
+  한국어 말(더하기·빼기·곱하기·나누기, 제곱)과 ×·÷·^, 만·억, 1,000 같은 쉼표도 받음.
+- 단위: 길이·무게·넓이·부피·온도·시간·속도·데이터.
+  데이터는 1KB = 1024B (윈도우 탐색기와 같은 방식)로 계산하고 그렇다고 말함.
+- 환율처럼 날마다 바뀌는 것은 여기서 하지 않음 (웹 검색으로).
+"""
+
+from __future__ import annotations
+
+import ast
+import math
+import operator
+import re
+
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+        ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
+
+
+def _eval(node):
+    if isinstance(node, ast.Expression):
+        return _eval(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+        a, b = _eval(node.left), _eval(node.right)
+        if isinstance(node.op, ast.Pow) and (abs(b) > 100 or abs(a) > 1e6):
+            raise ValueError("너무 큰 거듭제곱")
+        return _OPS[type(node.op)](a, b)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        v = _eval(node.operand)
+        return -v if isinstance(node.op, ast.USub) else v
+    raise ValueError("계산할 수 없는 식")
+
+
+def _korean_numbers(t: str) -> str:
+    t = re.sub(r"(\d),(\d{3})", r"\1\2", t)
+    t = re.sub(r"(\d),(\d{3})", r"\1\2", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*억\s*(\d+(?:\.\d+)?)\s*만", lambda m: f"({m.group(1)}*100000000+{m.group(2)}*10000)", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*억", r"(\1*100000000)", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*만", r"(\1*10000)", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*천", r"(\1*1000)", t)
+    return t
+
+
+def to_expr(text: str) -> str | None:
+    t = _korean_numbers(text)
+    num = r"(\d+(?:\.\d+)?|\([^()]*\))"
+    t = re.sub(num + r"\s*의\s*(\d+(?:\.\d+)?)\s*(퍼센트|%)", r"(\1*\2/100)", t)   # 3만의 10%
+    t = re.sub(num + r"\s*의\s*(\d+(?:\.\d+)?)\s*제곱(?!근)", r"(\1**\2)", t)        # 2의 10제곱
+    t = re.sub(r"(?<=[\d)])\s*(원|개|명|번|달러|시간|분|초)(?=\s|$|[+\-*/])", " ", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*(제곱근|루트)", r"(\1**0.5)", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*(세제곱)", r"(\1**3)", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*(제곱)", r"(\1**2)", t)
+    for k, v in (("더하기", "+"), ("플러스", "+"), ("빼기", "-"), ("마이너스", "-"), ("곱하기", "*"), ("나누기", "/"),
+                 ("×", "*"), ("x", "*"), ("X", "*"), ("÷", "/"), ("^", "**")):
+        t = t.replace(k, v)
+    t = re.sub(r"(은|는|이|가)?\s*(얼마|몇)\S*|계산\S*|=|\?", " ", t)
+    t = t.strip()
+    if not re.fullmatch(r"[\d\.\s\+\-\*/%\(\)]+", t) or not re.search(r"\d\s*[\+\-\*/%]", t):
+        return None
+    return t
+
+
+def calculate(text: str) -> tuple[str, float | None] | None:
+    """(식, 값). 식처럼 보이지 않으면 None, 식인데 못 푸는 것(0으로 나누기 등)은 값이 None."""
+    expr = to_expr(text)
+    if expr is None:
+        return None
+    try:
+        return expr, _eval(ast.parse(expr, mode="eval"))
+    except (ValueError, SyntaxError, ZeroDivisionError, OverflowError):
+        return expr, None
+
+
+def fmt(v: float) -> str:
+    if isinstance(v, float) and (math.isinf(v) or math.isnan(v)):
+        return str(v)
+    if float(v).is_integer() and abs(v) < 1e15:
+        return f"{int(v):,}"
+    return f"{v:,.6f}".rstrip("0").rstrip(".")
+
+
+# --- 단위 -----------------------------------------------------------------
+# 각 단위를 기준 단위로 바꾸는 배수 (온도는 따로)
+UNITS: dict[str, tuple[str, float]] = {}
+
+
+def _add(kind: str, base: float, *names: str) -> None:
+    for n in names:
+        UNITS[n.lower()] = (kind, base)
+
+
+_add("길이", 1000, "km", "킬로미터", "키로", "킬로")
+_add("길이", 1, "m", "미터")
+_add("길이", 0.01, "cm", "센티미터", "센티", "센치")
+_add("길이", 0.001, "mm", "밀리미터", "밀리")
+_add("길이", 1609.344, "mile", "miles", "마일")
+_add("길이", 0.0254, "inch", "in", "인치")
+_add("길이", 0.3048, "ft", "feet", "foot", "피트")
+_add("길이", 0.9144, "yd", "야드")
+_add("무게", 1000, "kg", "킬로그램", "키로그램")
+_add("무게", 1, "g", "그램")
+_add("무게", 0.001, "mg", "밀리그램")
+_add("무게", 1_000_000, "t", "톤")
+_add("무게", 453.59237, "lb", "lbs", "파운드")
+_add("무게", 28.349523125, "oz", "온스")
+_add("무게", 3.75, "돈")
+_add("무게", 600, "근")
+_add("넓이", 1, "m2", "㎡", "제곱미터")
+_add("넓이", 400 / 121, "평")
+_add("넓이", 1_000_000, "km2", "㎢", "제곱킬로미터")
+_add("부피", 1, "l", "리터")
+_add("부피", 0.001, "ml", "밀리리터")
+_add("부피", 3.785411784, "gal", "gallon", "갤런")
+_add("시간", 1, "s", "초")
+_add("시간", 60, "min", "분")
+_add("시간", 3600, "h", "시간")
+_add("시간", 86400, "일")
+_add("시간", 604800, "주")
+_add("속도", 1, "km/h", "킬로미터매시", "시속")
+_add("속도", 3.6, "m/s", "초속")
+_add("속도", 1.609344, "mph", "마일매시")
+_add("데이터", 1, "b", "byte", "바이트")
+_add("데이터", 1024, "kb", "킬로바이트")
+_add("데이터", 1024 ** 2, "mb", "메가", "메가바이트")
+_add("데이터", 1024 ** 3, "gb", "기가", "기가바이트")
+_add("데이터", 1024 ** 4, "tb", "테라", "테라바이트")
+for _n in ("섭씨", "°c", "℃", "c", "화씨", "°f", "℉", "f", "켈빈", "k"):
+    UNITS[_n] = ("온도", 0)
+
+_TEMP = {"섭씨": "C", "°c": "C", "℃": "C", "c": "C", "화씨": "F", "°f": "F", "℉": "F", "f": "F", "켈빈": "K", "k": "K"}
+_NAMES = sorted(UNITS, key=len, reverse=True)
+_UNIT_RE = "|".join(re.escape(n) for n in _NAMES)
+
+
+def _temp(v: float, a: str, b: str) -> float:
+    c = {"C": v, "F": (v - 32) * 5 / 9, "K": v - 273.15}[a]
+    return {"C": c, "F": c * 9 / 5 + 32, "K": c + 273.15}[b]
+
+
+def find_units(text: str) -> tuple[float, str, str] | None:
+    """'10마일은 몇 킬로미터야', '섭씨 30도는 화씨로', '30평은 몇 제곱미터' -> (값, 단위1, 단위2)"""
+    t = _korean_numbers(text).replace(",", "")
+    t = re.sub(r"\((\d+(?:\.\d+)?)\*(\d+)\)", lambda m: str(float(m.group(1)) * int(m.group(2))), t)
+    m = re.search(rf"(섭씨|화씨|켈빈)\s*(-?\d+(?:\.\d+)?)\s*도", t)
+    if m:
+        v, u1 = float(m.group(2)), m.group(1)
+        rest = t[m.end():]
+    else:
+        m = re.search(rf"(-?\d+(?:\.\d+)?)\s*({_UNIT_RE})(?![a-zA-Z])", t, re.I)
+        if not m:
+            return None
+        v, u1 = float(m.group(1)), m.group(2)
+        rest = t[m.end():]
+    m2 = re.search(rf"({_UNIT_RE})(?![a-zA-Z])", rest, re.I)
+    if not m2:
+        return None
+    u2 = m2.group(1)
+    k1, k2 = UNITS[u1.lower()][0], UNITS[u2.lower()][0]
+    if k1 != k2 or u1.lower() == u2.lower():
+        return None
+    return v, u1, u2
+
+
+def convert(text: str) -> str | None:
+    got = find_units(text)
+    if got is None:
+        return None
+    v, u1, u2 = got
+    kind, b1 = UNITS[u1.lower()]
+    _, b2 = UNITS[u2.lower()]
+    if kind == "온도":
+        out = _temp(v, _TEMP[u1.lower()], _TEMP[u2.lower()])
+        return f"{fmt(v)}{'도' if u1 in ('섭씨', '화씨', '켈빈') else u1} ({u1}) = {fmt(round(out, 2))} ({u2})"
+    out = v * b1 / b2
+    note = " (1KB = 1024바이트 기준, 윈도우 탐색기와 같음)" if kind == "데이터" else ""
+    return f"{fmt(v)}{u1} = {fmt(round(out, 6))}{u2}{note}"

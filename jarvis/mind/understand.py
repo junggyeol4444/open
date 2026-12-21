@@ -42,6 +42,9 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_ORGANIZE = re.compile(r"(다운로드|내려받은|받은\s*파일)\S*\s*(폴더\S*)?\s*(정리|치워|분류)|정리\s*되돌려|정리한\s*거\s*되돌")
+_EVENING = re.compile(r"(하루\s*(정리|마무리|요약|결산)|오늘\s*하루\s*어땠)")
+_FOCUS = re.compile(r"(뽀모도로|집중\s*(모드|시간|타이머|시작|그만|끝|몇|남)|\d+\s*분\s*(동안\s*)?집중)")
 _SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트)|오늘\s*방송\s*어땠)")
 _MC = re.compile(r"((마크|마인크래프트)\s*서버|rcon)", re.I)
 _GAME = re.compile(r"(게임\s*모드|이건\s*게임|이거\s*게임|게임\s*(중|하는\s*중)\s*(아니|이야|이에요))")
@@ -203,6 +206,18 @@ def chzzk_args(t: str) -> dict:
     return {"op": "recent"}
 
 
+def focus_args(t: str) -> dict:
+    if re.search(r"(그만|끝내|멈춰|취소|꺼)", t):
+        return {"op": "stop"}
+    if re.search(r"(몇\s*분|얼마|남았)", t):
+        return {"op": "status"}
+    work = re.search(r"(\d+)\s*분\s*(동안\s*)?집중", t)
+    rest = re.search(r"(\d+)\s*분\s*(휴식|쉬)", t)
+    cyc = re.search(r"(\d+)\s*(번|회|세트)", t)
+    return {"op": "start", "work": int(work.group(1)) if work else 25, "rest": int(rest.group(1)) if rest else 5,
+            "cycles": int(cyc.group(1)) if cyc else 4}
+
+
 def minecraft_args(t: str) -> dict:
     m = re.search(r"(?<![\w:])/([a-zA-Z][^\n]*?)\s*(?:보내|실행|쳐|입력|해\s*줘|$)", t)
     if m:
@@ -361,6 +376,15 @@ def rule_understand(text: str) -> dict:
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
         return out
+    if not re.search(r"(타이머|알람|알려|뒤에|후에|깨워|예약|일정)", t):
+        from jarvis.mind.calc import calculate, convert
+
+        if calculate(t) is not None:
+            out.update(intent="calc", args={"op": "calc"})
+            return out
+        if re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|이면|은\s|는\s)", t) and convert(t):
+            out.update(intent="calc", args={"op": "unit"})
+            return out
     from jarvis.mind.schedule import parse as parse_schedule
 
     sch = parse_schedule(t)
@@ -388,6 +412,17 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _ORGANIZE.search(t):
+        days = re.search(r"(\d+)\s*(일|주|달)", t)
+        older = int(days.group(1)) * {"일": 1, "주": 7, "달": 30}[days.group(2)] if days else 0
+        out.update(intent="organize", args={"op": "undo" if "되돌" in t else "downloads", "older_days": older})
+        return out
+    if _EVENING.search(t):
+        out.update(intent="evening", args={})
+        return out
+    if _FOCUS.search(t):
+        out.update(intent="focus", args=focus_args(t))
         return out
     if _SREPORT.search(t):
         out.update(intent="stream_report", args={})

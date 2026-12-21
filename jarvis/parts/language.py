@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize",
 ]
 
 _UNDERSTAND = (
@@ -51,6 +51,10 @@ _UNDERSTAND = (
     'game(게임 모드: 그래픽 메모리 줄이기): args {"op": "on"|"off"|"auto"|"status"|"is_game"|"not_game"}. '
     'minecraft(마인크래프트 서버 RCON): args {"op": "status"|"players"|"command", "cmd": 서버 명령}. '
     'stream_report(방송 요약: 채팅·후원·하이라이트 수): args {}. '
+    'calc(계산·단위 바꾸기, 환율 제외): args {}. '
+    'evening(하루 마무리: 끝낸 일·남은 일·내일 일정): args {}. '
+    'organize(다운로드 폴더 종류별 정리, 옮기기만): args {"op": "downloads"|"undo", "older_days": 며칠 지난 것만}. '
+    'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 

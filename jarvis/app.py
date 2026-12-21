@@ -134,6 +134,7 @@ class Jarvis:
     chzzk = None
     discord = None
     livewatch = None
+    focus = None     # 집중 타이머 {"ids", "dues", "until"}
     overlay = None   # 채팅 창(ChatApp)이 켜면 여기 걸어 둠
     youtube = None
     _notify = None

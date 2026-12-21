@@ -30,6 +30,7 @@ class Proactive:
         self._used_since_sleep = True
         self._last_think = 0.0
         self._brief_day = ""
+        self._evening_day = ""
         from jarvis.mind.initiative import Initiative
 
         self.initiative = Initiative(jarvis, jarvis.cfg.data_dir / "initiative.json")
@@ -120,6 +121,19 @@ class Proactive:
 
                 logging.getLogger(__name__).info("아침 보고 실패: %s", e)
 
+        # 하루 마무리 보고: 밤(evening_hour 시 이후)에 PC 앞에 계실 때 한 번
+        if (getattr(cfg, "evening_brief", False) and dt.hour >= cfg.evening_hour and self.pc_idle_minutes(now) < 5
+                and self._evening_day != dt.date().isoformat()):
+            self._evening_day = dt.date().isoformat()
+            try:
+                from jarvis.mind.evening import evening
+
+                out.append(Message(evening(self.j, dt), 1.0, "evening"))
+            except Exception as e:
+                import logging
+
+                logging.getLogger(__name__).info("마무리 보고 실패: %s", e)
+
         # 스스로 생각하기: 정결 님이 PC 앞에 계실 때(30분 안에 쓰심)만, 주기마다
         if cfg.think_minutes > 0 and now - self._last_think >= cfg.think_minutes * 60 and self.pc_idle_minutes(now) < 30:
             self._last_think = now
@@ -128,6 +142,9 @@ class Proactive:
                 lw = getattr(self.j, "livewatch", None)
                 if lw is not None and lw.game.on:
                     return True   # 게임 모드
+                f = getattr(self.j, "focus", None)
+                if f and f.get("until", 0) > time.time():
+                    return True   # 집중 시간
                 if not cfg.quiet_fullscreen:
                     return False
                 from jarvis.core.foreground import foreground

@@ -46,6 +46,12 @@ class ProactiveConfig:
     think_threshold: float = 0.6      # 이 점수 이상인 생각만 말함
     game_mode_auto: bool = True       # 게임을 하시면 알아서 게임 모드 (그래픽 메모리 줄이고 먼저 말하기 미룸)
     quiet_fullscreen: bool = True     # 전체 화면(게임·영상)일 때는 스스로 생각한 말은 미룸 (알림·일정은 그대로)
+    pc_warn: bool = True              # 저장 공간 부족·메모리 가득·그래픽카드 뜨거움을 알림 (같은 것은 6시간에 한 번)
+    disk_warn_gb: float = 10.0
+    ram_warn_percent: float = 92.0
+    gpu_warn_temp: int = 85
+    evening_brief: bool = True        # 밤(evening_hour 시 이후)에 PC 를 쓰고 계시면 하루 마무리(끝낸 일·남은 일·내일 일정)를 한 번
+    evening_hour: int = 22
     morning_brief: bool = True        # 아침(5~11시)에 PC 를 처음 쓰실 때 날씨·일정·메일을 먼저 한 번에 알려 줌
 
 

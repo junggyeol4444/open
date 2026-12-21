@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize",
 ]
 
 
@@ -1200,6 +1200,99 @@ class Thinker:
         else:
             lines.append("다시 인코딩하지 않고 잘라서, 시작이 몇 초 앞당겨질 수 있어요.")
         return Outcome(bool(r["made"]), "\n".join(lines))
+
+    # --- 다운로드 폴더 정리 ------------------------------------------------------
+    downloads_folder = None   # 시험용
+
+    def _do_organize(self, a, u, text) -> Outcome:
+        """'다운로드 폴더 정리해줘': 종류별 하위 폴더로 옮기기만 (지우지 않음). 옮기기 전에 묻는다."""
+        from pathlib import Path as P_
+
+        from jarvis.mind import organize as org
+
+        logs = P_(self.data_dir or ".") / "organize_logs"
+        if a.get("op") == "undo":
+            if not self.gate.allow("organize_undo", "마지막 다운로드 폴더 정리를 되돌릴까요? (옮긴 파일을 원래 자리로)"):
+                return Outcome(False, "알겠어요, 그대로 둘게요.")
+            n, errs = org.undo_last(logs)
+            return Outcome(n > 0, f"{n}개를 원래 자리로 되돌렸어요." + ("\n" + "\n".join(errs[:5]) if errs else ""))
+        folder = P_(self.downloads_folder) if self.downloads_folder else org.downloads_dir()
+        moves = org.plan(folder, older_days=float(a.get("older_days") or 0))
+        if not moves:
+            return Outcome(True, f"{folder} 에 옮길 파일이 없어요 (받는 중이거나 10분 안에 바뀐 파일은 건드리지 않아요).")
+        q = f"{folder} 의 파일 {len(moves)}개를 종류별 폴더로 옮길까요? ({org.summary(moves)}) 지우지는 않아요."
+        if not self.gate.allow("organize_files", q):
+            return Outcome(False, "알겠어요, 옮기지 않았어요.")
+        n, errs, _ = org.apply(moves, logs)
+        msg = f"{n}개를 옮겼어요 ({org.summary(moves)}). '정리 되돌려줘'로 원래대로 돌릴 수 있어요."
+        if errs:
+            msg += f"\n못 옮긴 것 {len(errs)}개: " + "; ".join(errs[:5])
+        return Outcome(n > 0, msg)
+
+    # --- 하루 마무리 ----------------------------------------------------------
+    def _do_evening(self, a, u, text) -> Outcome:
+        from jarvis.mind.evening import evening
+
+        return Outcome(True, evening(self.app))
+
+    # --- 집중 타이머 ----------------------------------------------------------
+    def _do_focus(self, a, u, text) -> Outcome:
+        """'25분 집중', '뽀모도로 시작', '집중 그만'. 끝날 때마다 알림(타이머와 같은 방식), 집중 중엔 먼저 말 걸지 않음."""
+        import time as time_
+
+        from jarvis.mind.understand import focus_args
+
+        if not a.get("op"):
+            a = focus_args(text)
+        app = self.app
+        f = getattr(app, "focus", None) or {}
+        now = time_.time()
+        active = f.get("until", 0) > now
+        if a["op"] == "stop":
+            if not active:
+                return Outcome(True, "집중 시간이 켜져 있지 않아요.")
+            for rid in f.get("ids", []):
+                self.memory.cancel_reminder(rid)
+            app.focus = None
+            return Outcome(True, "집중 시간을 끝냈어요. 남은 알림도 껐어요.")
+        if a["op"] == "status":
+            if not active:
+                return Outcome(True, "집중 시간이 켜져 있지 않아요.")
+            nxt = min((d for d in f.get("dues", []) if d > now), default=f["until"])
+            return Outcome(True, f"다음 알림까지 {int((nxt - now) // 60)}분 {int((nxt - now) % 60)}초, 모두 끝나는 건 "
+                                 f"{__import__('datetime').datetime.fromtimestamp(f['until']):%H:%M} 이에요.")
+        if active:
+            return Outcome(False, "이미 집중 시간 중이에요. '집중 그만'으로 끝낸 뒤 다시 시작해 주세요.")
+        work, rest, cycles = max(1, int(a.get("work", 25))), max(1, int(a.get("rest", 5))), max(1, min(12, int(a.get("cycles", 4))))
+        t, ids, dues = now, [], []
+        for i in range(1, cycles + 1):
+            t += work * 60
+            last = i == cycles
+            msg = f"집중 {i}번째 끝! " + ("다 했어요. 길게 쉬세요." if last else f"{rest}분 쉬세요.")
+            ids.append(self.memory.add_reminder(t, msg))
+            dues.append(t)
+            if not last:
+                t += rest * 60
+                ids.append(self.memory.add_reminder(t, f"쉬는 시간 끝, 집중 {i + 1}번째 시작해요."))
+                dues.append(t)
+        app.focus = {"ids": ids, "dues": dues, "until": t}
+        return Outcome(True, f"{work}분 집중 + {rest}분 휴식을 {cycles}번 할게요. 끝날 때마다 알려 드리고, 그동안 먼저 말 걸지 않을게요. "
+                             f"모두 {__import__('datetime').datetime.fromtimestamp(t):%H:%M} 에 끝나요.")
+
+    # --- 계산·단위 ------------------------------------------------------------
+    def _do_calc(self, a, u, text) -> Outcome:
+        from jarvis.mind.calc import calculate, convert, fmt
+
+        c = calculate(text)
+        if c is not None:
+            expr, v = c
+            if v is None:
+                return Outcome(False, f"{expr} 는 계산할 수 없어요 (0으로 나누기 같은 경우).")
+            return Outcome(True, f"{fmt(v)} 이에요. ({' '.join(expr.split())})")
+        out = convert(text)
+        if out:
+            return Outcome(True, out)
+        return Outcome(False, "계산할 식이나 바꿀 단위를 못 찾았어요. 예: 3만의 10%, 10마일은 몇 킬로미터")
 
     # --- 방송 요약 ------------------------------------------------------------
     def _do_stream_report(self, a, u, text) -> Outcome:

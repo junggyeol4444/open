@@ -218,6 +218,91 @@ class StreamAuto:
         return "방송이 끝났어요. 수고하셨어요.\n" + report_text(n)
 
 
+class PcWarn:
+    """5분마다 PC 상태를 보고 문제가 생기면 한 번 알림 (같은 문제는 6시간 안에 다시 안 알림).
+    - 저장 공간(C:) 이 disk_warn_gb 보다 적음
+    - 메모리 사용이 ram_warn_percent 이상으로 두 번 연속
+    - 그래픽카드 온도가 gpu_warn_temp 이상 (nvidia-smi)"""
+
+    def __init__(self, cfg, disk=None, ram=None, gpu=None, clock=time.time) -> None:
+        self.cfg = cfg
+        self._disk, self._ram, self._gpu, self.clock = disk, ram, gpu, clock
+        self.last: dict[str, float] = {}
+        self._ram_high = 0
+        self._next = 0.0
+
+    def _once(self, kind: str, text: str) -> str | None:
+        now = self.clock()
+        if now - self.last.get(kind, -1e18) < 6 * 3600:
+            return None
+        self.last[kind] = now
+        return text
+
+    def disk(self) -> float:
+        if self._disk is not None:
+            return self._disk()
+        import sys
+
+        import psutil
+
+        return psutil.disk_usage("C:\\" if sys.platform == "win32" else "/").free / 2**30
+
+    def ram(self) -> tuple[float, str]:
+        if self._ram is not None:
+            return self._ram()
+        import psutil
+
+        top = max(psutil.process_iter(["name", "memory_info"]),
+                  key=lambda p: p.info["memory_info"].rss if p.info.get("memory_info") else 0)
+        name = f"{top.info['name']} {top.info['memory_info'].rss / 2**30:.1f}GB" if top.info.get("memory_info") else ""
+        return psutil.virtual_memory().percent, name
+
+    def gpu(self) -> list[dict]:
+        if self._gpu is not None:
+            return self._gpu()
+        import os
+        import subprocess
+
+        from jarvis.core.system import gpu_status
+
+        flags = 0x08000000 if os.name == "nt" else 0   # 콘솔 창 안 뜨게
+        return gpu_status(run=lambda *a, **k: subprocess.run(*a, creationflags=flags, **k))
+
+    def tick(self) -> list[str]:
+        now = self.clock()
+        if now < self._next:
+            return []
+        self._next = now + 300
+        p, out = self.cfg.proactive, []
+        try:
+            free = self.disk()
+            if free < p.disk_warn_gb:
+                m = self._once("disk", f"저장 공간(C:)이 {free:.1f}GB 남았어요. 녹화나 설치가 실패할 수 있어요. "
+                                       "'다운로드 폴더 정리해줘'나 오래된 녹화 옮기기를 생각해 보세요.")
+                if m:
+                    out.append(m)
+        except Exception as e:
+            log.info("PC 경고: 저장 공간 못 봄 %s", e)
+        try:
+            pct, top = self.ram()
+            self._ram_high = self._ram_high + 1 if pct >= p.ram_warn_percent else 0
+            if self._ram_high >= 2:
+                m = self._once("ram", f"메모리를 {pct:.0f}% 쓰고 있어요." + (f" 가장 많이 쓰는 건 {top} 이에요." if top else ""))
+                if m:
+                    out.append(m)
+        except Exception as e:
+            log.info("PC 경고: 메모리 못 봄 %s", e)
+        try:
+            for g in self.gpu():
+                if g.get("temp", 0) >= p.gpu_warn_temp:
+                    m = self._once("gpu", f"그래픽카드({g['name']}) 온도가 {g['temp']}도예요. 케이스 바람이 잘 통하는지 봐 주세요.")
+                    if m:
+                        out.append(m)
+        except Exception as e:
+            log.info("PC 경고: 그래픽카드 못 봄 %s", e)
+        return out
+
+
 class LiveWatch:
     def __init__(self, app, notify, interval: float = 15.0) -> None:
         self.app = app
@@ -225,6 +310,7 @@ class LiveWatch:
         self.interval = interval
         self.game = GameMode(app.cfg.data_dir, app.guard, app.cfg.budget)
         self.stream = StreamAuto(app, notify)
+        self.pc = PcWarn(app.cfg)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -237,6 +323,12 @@ class LiveWatch:
                     self.app.registry.enforce()   # 줄어든 한도를 넘는 부품 끄기
         except Exception as e:
             log.info("게임 모드 확인 실패: %s", e)
+        if getattr(self.app.cfg.proactive, "pc_warn", False):
+            try:
+                for m in self.pc.tick():
+                    self.notify(m)
+            except Exception as e:
+                log.info("PC 경고 실패: %s", e)
         if self.app.cfg.connect.stream_auto:
             try:
                 self.stream.tick()
