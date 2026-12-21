@@ -338,6 +338,13 @@ class LiveWatch:
                 self.notify(m)
         except Exception as e:
             log.info("페이지 감시 실패: %s", e)
+        try:   # 다운로드 끝 알림
+            w = getattr(self.app, "dlwatch", None)
+            m = w.check() if w is not None else None
+            if m:
+                self.notify(m)
+        except Exception as e:
+            log.info("다운로드 확인 실패: %s", e)
         if getattr(self.app.cfg.proactive, "pc_warn", False):
             try:
                 for m in self.pc.tick():

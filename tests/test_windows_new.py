@@ -418,3 +418,51 @@ def test_overlay_window_on_windows():
     assert not ctypes.windll.user32.IsWindowVisible(hwnd)
     ov.stop()
     assert ov.proc.poll() is not None, "구석 표시 프로세스가 안 꺼짐"
+
+
+@win
+def test_window_layout_real_window(tmp_path):
+    """창 배치: 진짜 창(tkinter)을 찾아 자리를 저장하고, 옮긴 뒤 되돌리면 그 자리로 돌아오는지 (WINDOWPLACEMENT 크기 확인)."""
+    import subprocess
+    import time
+
+    from jarvis.core import winlayout
+
+    code = ("import tkinter as tk; r = tk.Tk(); r.title('jarvis-layout-test'); "
+            "r.geometry('300x200+100+100'); r.after(30000, r.destroy); r.mainloop()")
+    p = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        be = winlayout.WinBackend()
+        mine = []
+        for _ in range(50):
+            time.sleep(0.2)
+            mine = [w for w in be.list() if w[2] == "jarvis-layout-test"]
+            if mine:
+                break
+        assert mine, "시험 창을 못 찾음 (GetWindowPlacement 실패일 수 있음)"
+        hwnd, exe, _, place = mine[0]
+        assert exe.startswith("python")
+        print("저장된 자리", place)
+        winlayout.save(tmp_path, "시험", be)
+        moved = list(place)
+        moved[6:10] = [400, 300, 700, 500]
+        assert be.place(hwnd, moved), "SetWindowPlacement 실패"
+        time.sleep(0.5)
+        now = [w for w in be.list() if w[0] == hwnd][0][3]
+        assert now[6:10] == [400, 300, 700, 500], now
+        moves, missing = winlayout.plan(tmp_path, "시험", be)
+        mv = [m for m in moves if m[0] == hwnd]
+        assert mv and be.place(hwnd, mv[0][1])
+        time.sleep(0.5)
+        assert [w for w in be.list() if w[0] == hwnd][0][3][6:10] == place[6:10]
+    finally:
+        p.kill()
+
+
+@win
+def test_top_processes_real():
+    from jarvis.core.system import top_processes
+
+    out = top_processes("both")
+    print(out)
+    assert "램 많이 쓰는 프로그램:" in out and "CPU 많이 쓰는 프로그램:" in out

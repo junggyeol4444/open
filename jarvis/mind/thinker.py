@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import time
+from pathlib import Path as _Path
 from dataclasses import dataclass, field
 
 from jarvis.core.part import Kind, PartUnavailable
@@ -39,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout",
 ]
 
 
@@ -921,6 +922,11 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "top":
+            try:
+                return Outcome(True, sysm.top_processes(str(a.get("by") or "both")))
+            except Exception as e:
+                return Outcome(False, f"프로그램 사용량을 못 읽었어요: {e}")
         if op == "net":
             from jarvis.core import netcheck
 
@@ -1389,6 +1395,84 @@ class Thinker:
         out = d / f"QR {dt_.now():%Y-%m-%d %H-%M-%S}.png"
         qrcode.make(data).save(out)
         return Outcome(True, f"QR 코드를 만들었어요: {out}\n담긴 내용: {data[:120]}")
+
+    # --- 스팀 게임 -----------------------------------------------------------
+    steam_opener = None
+    steam_root = None
+
+    def _do_steam(self, a, u, text) -> Outcome:
+        from jarvis.mind import steam
+
+        root = self.steam_root or steam.steam_root()
+        if root is None:
+            return Outcome(False, "스팀이 깔린 곳을 못 찾았어요. 스팀이 설치돼 있는지 확인해 주세요.")
+        gs = steam.games(root)
+        if a.get("op") == "list" or not gs:
+            if not gs:
+                return Outcome(False, f"스팀 게임을 못 찾았어요 ({root} 의 steamapps 에 설치된 게임이 없어요).")
+            return Outcome(True, f"스팀에 깔린 게임 {len(gs)}개: " + ", ".join(g["name"] for g in gs[:30])
+                           + (f" 외 {len(gs) - 30}개" if len(gs) > 30 else ""))
+        name = str(a.get("name") or "").strip()
+        if not name:
+            return Outcome(False, "어떤 게임을 켤지 말해 주세요. 예: 스팀에서 배그 켜줘 ('스팀 게임 목록'으로 깔린 게임을 볼 수 있어요)")
+        hits = steam.find(gs, name)
+        if not hits:
+            return Outcome(False, f"'{name}' 와 맞는 스팀 게임이 없어요. 깔린 게임: " + ", ".join(g["name"] for g in gs[:15]))
+        if len(hits) > 1:
+            return Outcome(False, f"'{name}' 와 맞는 게임이 여러 개예요: " + ", ".join(g["name"] for g in hits[:8])
+                           + ". 이름을 더 정확히 말해 주세요.")
+        g = hits[0]
+        if not self.gate.allow("steam_run", f"스팀으로 {g['name']} 를 켤게요"):
+            return Outcome(False, "알겠어요, 켜지 않았어요.")
+        try:
+            steam.launch(g["appid"], self.steam_opener)
+        except Exception as e:
+            return Outcome(False, f"{g['name']} 를 켜지 못했어요: {e}")
+        return Outcome(True, f"스팀에 {g['name']} 실행을 보냈어요. 업데이트가 있으면 스팀이 먼저 받을 수 있어요.")
+
+    # --- 다운로드 끝 알림 ---------------------------------------------------
+    def _do_downloads(self, a, u, text) -> Outcome:
+        from jarvis.mind.dlwatch import DownloadWatch
+        from jarvis.mind.organize import downloads_dir
+
+        w = getattr(self.app, "dlwatch", None)
+        if w is None:
+            w = self.app.dlwatch = DownloadWatch()
+        if a.get("op") == "stop":
+            return Outcome(True, w.stop())
+        folder = getattr(self.app.cfg.connect, "downloads_dir", "") or str(downloads_dir())
+        msg = w.start(_Path(folder))
+        if w.active and getattr(self.app, "livewatch", None) is None:
+            msg += " (자비스가 알아서 살피기가 꺼져 있어서 알림이 늦거나 안 올 수 있어요)"
+        return Outcome(w.active, msg)
+
+    # --- 창 배치 --------------------------------------------------------------
+    win_backend = None
+
+    def _do_window_layout(self, a, u, text) -> Outcome:
+        from jarvis.core import winlayout
+
+        d = _Path(self.data_dir or ".")
+        name = str(a.get("name") or "기본")
+        if a.get("op") == "list":
+            ns = winlayout.names(d)
+            return Outcome(True, ("저장한 창 배치: " + ", ".join(ns)) if ns else "저장한 창 배치가 없어요. '방송용 창 배치 저장해줘'처럼 말해 주세요.")
+        be = self.win_backend or winlayout.backend()
+        if be is None:
+            return Outcome(False, "창 배치는 윈도우에서만 할 수 있어요.")
+        if a.get("op") == "save":
+            return Outcome(True, winlayout.save(d, name, be))
+        if name not in winlayout.names(d):
+            ns = winlayout.names(d)
+            return Outcome(False, f"'{name}' 창 배치가 없어요." + (f" 저장한 것: {', '.join(ns)}" if ns else ""))
+        moves, missing = winlayout.plan(d, name, be)
+        tail = f" 안 켜져 있는 프로그램: {', '.join(missing)}" if missing else ""
+        if not moves:
+            return Outcome(True, f"'{name}' 창 배치 그대로예요." + tail)
+        if not self.gate.allow("window_place", f"창 {len(moves)}개를 '{name}' 배치 자리로 옮길게요"):
+            return Outcome(False, "알겠어요, 옮기지 않았어요.")
+        ok = sum(1 for h, place, _ in moves if be.place(h, place))
+        return Outcome(ok > 0, f"창 {ok}개를 '{name}' 배치로 옮겼어요." + (f" {len(moves) - ok}개는 못 옮겼어요 (관리자 권한 프로그램일 수 있어요)." if ok < len(moves) else "") + tail)
 
     # --- 화면 글자 복사 ---------------------------------------------------------
     def _do_screen_copy(self, a, u, text) -> Outcome:

@@ -136,6 +136,7 @@ class Jarvis:
     chzzk = None
     discord = None
     livewatch = None
+    dlwatch = None
     _hl_keys = None
 
     def mark_highlight(self, notify, how: str = "단축키") -> str:

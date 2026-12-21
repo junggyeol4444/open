@@ -44,6 +44,9 @@ _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*�
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
 _NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
 _THUMB = re.compile(r"썸네일\S*\s*(크기|규격|비율|사이즈|용|으로|로)\S*\s*(맞춰|바꿔|만들|잘라)")
+_STEAM = re.compile(r"(스팀|steam)", re.I)
+_DLWATCH = re.compile(r"다운(로드)?\S*\s*(다\s*)?(끝나면|완료되면|다\s*되면|다\s*받아지면|끝날\s*때)")
+_WINLAYOUT = re.compile(r"창\s*(배치|위치|자리|정렬)")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -120,6 +123,9 @@ def system_args(t: str) -> dict | None:
         m = re.search(r"(\d+)\s*(시간|분)\s*(뒤|후|있다)", t)
         mins = int(m.group(1)) * (60 if m.group(2) == "시간" else 1) if m else 1
         return {"op": "restart" if re.search(r"(재시작|다시\s*시작|리부팅)", t) else "shutdown", "minutes": mins}
+    if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
+            re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
+        return {"op": "top", "by": "cpu" if re.search(r"(cpu|씨피유)", t, re.I) else "ram" if re.search(r"(램|메모리)", t) else "both"}
     if re.search(r"(인터넷|와이파이|wifi|네트워크|핑|랙\s*걸|렉\s*걸)\S*\s*(괜찮|상태|느려|느린|끊|어때|확인|재|좋)", t, re.I):
         return {"op": "net"}
     if _SYS_STATUS.search(t):
@@ -520,9 +526,43 @@ def rule_understand(text: str) -> dict:
     if any(w in t for w in ("잊어", "지워줘 기억", "기억 지워")):
         out.update(intent="forget", args={"what": re.sub(r"(잊어\S*|기억 지워\S*)", "", t).strip()})
         return out
+    if _WINLAYOUT.search(t):
+        m = re.search(r"(\S+?)\s*(?:용|으로|로)?\s*창\s*(?:배치|위치|자리|정렬)", t)
+        nm = m.group(1) if m and not re.search(r"^(지금|이|현재|내|저|그)$", m.group(1)) else "기본"
+        nm = re.sub(r"(용|으로|로)$", "", nm.strip("'\"“”‘’")) or "기본"
+        if re.search(r"(목록|뭐\s*(있|저장))", t):
+            op = "list"
+        elif re.search(r"(저장\s*해|기억\s*해|남겨)", t):
+            op = "save"
+        elif re.search(r"(돌려|되돌|불러|복원|맞춰|적용|해\s*줘|로\s*바꿔)", t):
+            op = "restore"
+        else:
+            op = ""
+        if op:
+            out.update(intent="window_layout", args={"op": op, "name": nm})
+            return out
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _STEAM.search(t) and re.search(r"(켜|실행|틀어|시작|하자|돌려|목록|뭐|무슨|어떤|깔려|설치)", t):
+        if re.search(r"(목록|뭐|무슨|어떤|깔려|설치된|있어)", t) and not re.search(r"(켜|실행|틀어|하자)", t):
+            out.update(intent="steam", args={"op": "list"})
+            return out
+        name = ""
+        for pat in (r"(?:스팀|steam)\s*(?:에서|으로|로)?\s*(.+?)\s*(?:게임)?\s*(?:좀\s*)?(?:켜|실행|틀어|시작|하자|돌려)",
+                    r"^(.+?)\s*(?:게임)?\s*(?:을|를)?\s*(?:스팀|steam)\s*(?:에서|으로|로)"):
+            m = re.search(pat, t, re.I)
+            if m and m.group(1).strip():
+                name = re.sub(r"\s*(을|를)$", "", m.group(1).strip())
+                break
+        out.update(intent="steam", args={"op": "run", "name": name})
+        return out
+    if re.search(r"다운(로드)?\S*\s*(알림)?\s*(그만|꺼|취소|안\s*알려)", t) and "정리" not in t:
+        out.update(intent="downloads", args={"op": "stop"})
+        return out
+    if _DLWATCH.search(t):
+        out.update(intent="downloads", args={"op": "start"})
         return out
     if _THUMB.search(t) and find_path(t, True):
         out.update(intent="thumbnail", args={"path": find_path(t, True).group(1),

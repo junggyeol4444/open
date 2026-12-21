@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 import subprocess
 import sys
 
@@ -81,6 +82,44 @@ def status_text(gpu=gpu_status) -> str:
     names = [f"{p.info['name']} {p.info['memory_info'].rss / 2**20:.0f}MB" for p in top if p.info.get("memory_info")]
     if names:
         lines.append("메모리 많이 쓰는 프로그램: " + ", ".join(names))
+    return "\n".join(lines)
+
+
+def top_processes(by: str = "both", n: int = 5, sample: float = 0.5, procs=None) -> str:
+    """램·CPU 많이 쓰는 프로그램. 같은 이름(크롬 탭 여러 개 등)은 합쳐서 셈. CPU 는 sample 초 동안 잰 값."""
+    import psutil
+
+    ps = list(procs) if procs is not None else list(psutil.process_iter(["name", "memory_info"]))
+    if by in ("cpu", "both") and procs is None:
+        for p in ps:
+            try:
+                p.cpu_percent(None)
+            except Exception:
+                pass
+        time.sleep(sample)
+    ram: dict[str, float] = {}
+    cpu: dict[str, float] = {}
+    for p in ps:
+        try:
+            name = (p.info.get("name") or "").removesuffix(".exe") or "?"
+            if name.lower() in ("system idle process", "idle"):
+                continue
+            mi = p.info.get("memory_info")
+            ram[name] = ram.get(name, 0) + (mi.rss / 2**20 if mi else 0)
+            if by in ("cpu", "both"):
+                cpu[name] = cpu.get(name, 0) + p.cpu_percent(None)
+        except Exception:
+            continue
+    cores = psutil.cpu_count() or 1
+    lines = []
+    if by in ("ram", "both"):
+        top = sorted(ram.items(), key=lambda kv: -kv[1])[:n]
+        total = psutil.virtual_memory().total / 2**20
+        lines.append("램 많이 쓰는 프로그램: " + ", ".join(
+            f"{k} {v / 1024:.1f}GB({v / total * 100:.0f}%)" if v >= 1024 else f"{k} {v:.0f}MB" for k, v in top))
+    if by in ("cpu", "both"):
+        top = [kv for kv in sorted(cpu.items(), key=lambda kv: -kv[1]) if kv[1] > 0][:n]
+        lines.append("CPU 많이 쓰는 프로그램: " + (", ".join(f"{k} {v / cores:.0f}%" for k, v in top) if top else "거의 없어요"))
     return "\n".join(lines)
 
 

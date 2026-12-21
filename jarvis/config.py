@@ -146,6 +146,7 @@ class ConnectConfig:
     mc_plugins_dir: str = ""             # 서버 plugins 폴더 (예: D:\\server\\plugins)
     backup_dir: str = ""                 # 프로젝트 백업 zip 을 둘 폴더 (비우면 자비스 폴더 안 project_backups)
     record_archive_dir: str = ""         # 오래된 녹화를 옮길 폴더 (말로 폴더를 주면 그쪽)
+    downloads_dir: str = ""              # "다운로드 끝나면 알려줘"에서 볼 폴더 (비우면 사용자 Downloads)
     music_site: str = "youtube"          # "아이유 노래 틀어줘": youtube | youtube_music 검색 결과를 엶
     stream_auto: bool = True             # OBS 방송을 시작하면 치지직·유튜브 채팅·후원 받기를 켜고, 끝나면 유튜브는 끔(쿼터 아끼기)
     record_dir: str = ""                 # 녹화 폴더 (비우면 OBS 에 물어보고, OBS 가 꺼져 있으면 내 동영상 폴더)
