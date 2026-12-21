@@ -40,12 +40,12 @@ class RMSNorm(nn.Module):
         return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * self.weight
 
 
-def rope(x: torch.Tensor) -> torch.Tensor:
-    """x: (B, H, T, Dh). 회전 위치 표현."""
+def rope(x: torch.Tensor, start: int = 0) -> torch.Tensor:
+    """x: (B, H, T, Dh). 회전 위치 표현. start: 이 조각의 첫 위치 (이어 쓰기 때)."""
     T, Dh = x.shape[-2], x.shape[-1]
     half = Dh // 2
     freq = 1.0 / (10000 ** (torch.arange(half, device=x.device, dtype=torch.float32) / half))
-    ang = torch.arange(T, device=x.device, dtype=torch.float32)[:, None] * freq[None, :]
+    ang = torch.arange(start, start + T, device=x.device, dtype=torch.float32)[:, None] * freq[None, :]
     cos, sin = ang.cos().to(x.dtype), ang.sin().to(x.dtype)
     x1, x2 = x[..., :half], x[..., half:]
     return torch.cat([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1)
@@ -60,12 +60,19 @@ class Attention(nn.Module):
         self.v = nn.Linear(d, n_head * head_dim, bias=False)
         self.o = nn.Linear(n_head * head_dim, d, bias=False)
 
-    def forward(self, x):
+    def forward(self, x, cache: dict | None = None):
+        """cache: 이어 쓰기용 저장소 {"k","v"} (만들 때만). 앞에서 계산한 k, v 를 다시 계산하지 않는다."""
         B, T, _ = x.shape
-        sh = lambda t: t.view(B, T, self.n_head, self.head_dim).transpose(1, 2)  # noqa: E731
+        sh = lambda t: t.reshape(B, T, self.n_head, self.head_dim).transpose(1, 2)  # noqa: E731
         q, k, v = sh(self.q(x)), sh(self.k(x)), sh(self.v(x))
-        q, k = rope(q), rope(k)
-        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        start = 0 if cache is None or "k" not in cache else cache["k"].shape[-2]
+        q, k = rope(q, start), rope(k, start)
+        if cache is not None:
+            if "k" in cache:
+                k = torch.cat([cache["k"], k], dim=-2)
+                v = torch.cat([cache["v"], v], dim=-2)
+            cache["k"], cache["v"] = k, v
+        y = F.scaled_dot_product_attention(q, k, v, is_causal=(start == 0 and T > 1))
         return self.o(y.transpose(1, 2).reshape(B, T, self.n_head * self.head_dim))
 
 
@@ -87,8 +94,8 @@ class Block(nn.Module):
         self.n2 = RMSNorm(cfg["d_model"])
         self.mlp = MLP(cfg["d_model"], cfg["d_mlp"])
 
-    def forward(self, x):
-        x = x + self.attn(self.n1(x))
+    def forward(self, x, cache: dict | None = None):
+        x = x + self.attn(self.n1(x), cache)
         return x + self.mlp(self.n2(x))
 
 
@@ -115,10 +122,10 @@ class SelfLM(nn.Module):
     def n_params(self) -> int:
         return sum(p.numel() for p in self.parameters())
 
-    def forward(self, idx, targets=None, mask=None):
+    def forward(self, idx, targets=None, mask=None, caches: list | None = None):
         x = self.emb(idx)
-        for b in self.blocks:
-            x = b(x)
+        for i, b in enumerate(self.blocks):
+            x = b(x, caches[i] if caches is not None else None)
         logits = self.head(self.norm(x))
         if targets is None:
             return logits, None
@@ -134,11 +141,12 @@ class SelfLM(nn.Module):
         self.eval()
         dev = next(self.parameters()).device
         ids = [BOS] + list(prompt) + [SEP]
-        ids = ids[-self.cfg["max_len"]:]
+        ids = ids[-(self.cfg["max_len"] - max_new):] if len(ids) + max_new > self.cfg["max_len"] else ids
         out: list[int] = []
+        caches = [{} for _ in self.blocks]  # 이어 쓰기 저장소: 글자 하나마다 앞 글 전체를 다시 계산하지 않음
         x = torch.tensor([ids], device=dev)
         for _ in range(max_new):
-            logits, _ = self(x[:, -self.cfg["max_len"]:])
+            logits, _ = self(x, caches=caches)
             logit = logits[0, -1, :256].clone()  # 답은 바이트만
             eos_logit = logits[0, -1, EOS]
             if eos_logit > logit.max():
@@ -148,7 +156,7 @@ class SelfLM(nn.Module):
             else:
                 nxt = int(logit.argmax())
             out.append(nxt)
-            x = torch.cat([x, torch.tensor([[nxt]], device=dev)], dim=1)
+            x = torch.tensor([[nxt]], device=dev)
         return bytes(out)
 
 

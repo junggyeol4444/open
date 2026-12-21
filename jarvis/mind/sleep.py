@@ -42,6 +42,7 @@ class SleepReport:
     packed: int = 0
     macros: list[str] = field(default_factory=list)
     selflm: dict = field(default_factory=dict)
+    studied: dict = field(default_factory=dict)
     habits: list[str] = field(default_factory=list)
     db_mb: float = 0.0
 
@@ -57,8 +58,15 @@ class SleepReport:
 
     def _selflm_line(self) -> str:
         s = self.selflm or {}
+        st = self.studied or {}
+        pre = ""
+        if st.get("understand") or st.get("chat"):
+            pre = f"\n선생(Qwen3)에게 배울 거리: 이해 {st.get('understand', 0)}개, 대화 {st.get('chat', 0)}개 (오늘 {st.get('today', 0)}개)"
         if not s:
-            return ""
+            return pre
+        return pre + self._selflm_core(s)
+
+    def _selflm_core(self, s: dict) -> str:
         if "skipped" in s or "error" in s:
             return f"\n자체 모델: {s.get('skipped') or s.get('error')}"
         line = (f"\n자체 모델: {s['params']:,}개 파라미터, 시험 손실 {s['val_before']:.3f} -> {s['val_after']:.3f}"

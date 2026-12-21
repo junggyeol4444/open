@@ -94,6 +94,8 @@ class SelfLMConfig:
     spot_check_every: int = 10         # 넘겨받은 뒤 몇 번에 한 번 Qwen3 와 비교
     stop_when_user_back: bool = True   # 학습 중 PC 를 다시 쓰시면 바로 멈춤 (게임 방해 안 하게)
     stop_if_active_seconds: float = 5.0
+    study_minutes: float = 20.0        # 잘 때 학습 전에 선생(Qwen3)에게 배울 거리를 만들게 하는 시간
+    study_per_day: int = 400           # 하루에 만드는 배울 거리 한도 (선생을 너무 오래 돌리지 않게)
 
 
 @dataclass

@@ -115,6 +115,34 @@ jobs:
       - name: 언어 부품까지 붙인 확인 (이해, 대화, 코드 쓰기, 메모장 화면 보고 다음 걸음 고르기)
         run: python -m pytest -v -s -rs tests/test_windows_ollama.py
 
+  selflm-long:
+    # 자체 모델이 실제 Qwen3 1.7B 에게 오래 배워서 일을 넘겨받는지 재기 (그래픽카드 없는 환경이라 CPU)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      JARVIS_SELFLM_LONG: "1"
+      JARVIS_LANGUAGE_MODEL: "qwen3:1.7b"
+      JARVIS_STUDY_MIN: "25"
+      JARVIS_TRAIN_MIN: "25"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: pip install ".[dev,selflm]"
+      - name: Ollama 받아서 띄우기
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip -OutFile ollama.zip
+          Expand-Archive ollama.zip -DestinationPath ollama
+          Start-Process -FilePath .\ollama\ollama.exe -ArgumentList "serve" -WindowStyle Hidden
+          Start-Sleep -Seconds 10
+          .\ollama\ollama.exe pull qwen3:1.7b
+      - name: 공부 -> 학습 -> 넘겨받기 두 번
+        run: python -m pytest -v -s -rs tests/test_selflm_long.py
+
   install-script:
     runs-on: windows-latest
     steps:

@@ -152,6 +152,10 @@ class Jarvis:
             except Exception as e:
                 log.info("재료 압축 실패: %s", e)
             try:
+                rep.studied = self.study_selflm()
+            except Exception as e:
+                log.info("공부 재료 만들기 실패: %s", e)
+            try:
                 rep.selflm = self.train_selflm()
             except Exception as e:
                 log.warning("자체 모델 학습 실패: %s", e)
@@ -181,6 +185,18 @@ class Jarvis:
     def stop_watching(self) -> None:
         if getattr(self, "watcher", None) is not None:
             self.watcher.stop()
+
+    def study_selflm(self, minutes: float | None = None, per_day: int | None = None) -> dict:
+        """잘 때 학습 전에: 선생(Qwen3)에게 배울 거리를 만들게 한다 (지식 증류). 정결 님이 돌아오면 멈춤."""
+        sc = self.cfg.selflm
+        if not sc.enabled or self.router is None or not self.router.teacher.available():
+            return {"skipped": "선생(Qwen3)이 꺼져 있음"}
+        from jarvis.core.activity import ACTIVITY
+        from jarvis.selflm.study import Study
+
+        st = Study(self.cfg.data_dir, self.router.teacher, self.memory)
+        return st.run(sc.study_minutes if minutes is None else minutes, sc.study_per_day if per_day is None else per_day,
+                      should_stop=lambda: ACTIVITY.user_active(sc.stop_if_active_seconds))
 
     def train_selflm(self, max_minutes: float | None = None) -> dict:
         """자체 모델: 잘 때 학습 -> 스스로 커지기 판단 -> 일 종류별 점수 -> 넘겨받기."""
