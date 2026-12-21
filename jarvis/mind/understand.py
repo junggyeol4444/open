@@ -47,6 +47,11 @@ _THUMB = re.compile(r"썸네일\S*\s*(크기|규격|비율|사이즈|용|으로|
 _STEAM = re.compile(r"(스팀|steam)", re.I)
 _DLWATCH = re.compile(r"다운(로드)?\S*\s*(다\s*)?(끝나면|완료되면|다\s*되면|다\s*받아지면|끝날\s*때)")
 _WINLAYOUT = re.compile(r"창\s*(배치|위치|자리|정렬)")
+_UNZIP = re.compile(r"(압축\s*(을\s*)?(풀|해제)|(zip|집)\s*(파일)?\S*\s*(풀|해제))", re.I)
+_ZIP = re.compile(r"(압축\s*(해|좀|시켜|하고)|(zip|집\s*파일)\S*\s*(으로|로)\s*(묶|만들|압축))", re.I)
+_BIGF = re.compile(r"(큰|용량\s*큰|무거운|용량\s*많이\s*차지하는)\s*파일\S*\s*(좀\s*)?(찾|뭐|알려|보여|있)")
+_DUPF = re.compile(r"(같은|중복(된|되는)?|똑같은|겹치는)\s*파일\S*\s*(좀\s*)?(찾|뭐|알려|보여|있)")
+_RESIZE = re.compile(r"(크기|사이즈|용량)?\s*(줄여|작게|축소|리사이즈)")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -63,7 +68,27 @@ _SCREEN_TR = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트
 _WINPATH = re.compile(r"([A-Za-z]:\\[^\s\"'“”]+|(?<!\S)/(?:[^\s\"'“”/]+/)+[^\s\"'“”/]+)")   # 윈도우 경로 (시험용 / 경로도)
 _QUOTED_PATH = re.compile(r"[\"'“”‘’]((?:[A-Za-z]:\\|/)[^\"'“”‘’]+)[\"'“”‘’]")
 _FILE_PATH = re.compile(r"((?:[A-Za-z]:\\|(?<!\S)/)[^\"'“”\n]*?\.[A-Za-z0-9]{2,5})(?=\s|$|[,.](?:\s|$))")
-_DIR_PATH = re.compile(r"((?:[A-Za-z]:\\|(?<!\S)/)[^\"'“”\n]*?)\s*(?=(?:으로|로|에서|을|를|의)?\s+(?:플러그인|백업|폴더|30일|\d+\s*일|지난|녹화|프로젝트)|\s*$)")
+_DIR_PATH = re.compile(r"((?:[A-Za-z]:\\|(?<!\S)/)[^\"'“”\n]*?)\s*(?=(?:으로|로|에서|을|를|의)?\s+(?:플러그인|백업|폴더|30일|\d+\s*일|지난|녹화|프로젝트|압축|zip|큰|같은|중복|용량)(?![\\/])|\s*$)")
+
+
+_PATH_START = re.compile(r"(?:[A-Za-z]:\\|(?<!\S)/(?=\S))")
+_TAIL = re.compile(r"(에서|으로|로|을|를|의|에|은|는|이|가)$")
+
+
+def _longest_existing(rest: str, file: bool) -> str | None:
+    import os
+
+    words = rest.split(" ")
+    best = None
+    for i in range(1, min(len(words), 12) + 1):
+        c = " ".join(words[:i]).rstrip(".,")
+        for cand in (c, _TAIL.sub("", c)):
+            try:
+                if cand and (os.path.isfile(cand) if file else os.path.exists(cand)):
+                    best = cand
+            except (OSError, ValueError):
+                pass
+    return best
 
 
 class _M:
@@ -79,6 +104,11 @@ def find_path(t: str, file: bool = False):
     m = _QUOTED_PATH.search(t)
     if m:
         return _M(m.group(1).strip())
+    st = _PATH_START.search(t)
+    if st:   # 실제로 있는 경로 중 가장 긴 것 ('D:\\녹화 폴더' 처럼 말과 겹치는 이름도)
+        best = _longest_existing(t[st.start():], file)
+        if best:
+            return _M(best)
     m = (_FILE_PATH if file else _DIR_PATH).search(t)
     if m and m.group(1).strip():
         return _M(m.group(1).strip().rstrip(".,"))
@@ -563,6 +593,25 @@ def rule_understand(text: str) -> dict:
         return out
     if _DLWATCH.search(t):
         out.update(intent="downloads", args={"op": "start"})
+        return out
+    if _UNZIP.search(t) and find_path(t, True):
+        out.update(intent="files", args={"op": "unzip", "path": find_path(t, True).group(1)})
+        return out
+    if _ZIP.search(t) and not re.search(r"(풀|해제)", t) and find_path(t):
+        out.update(intent="files", args={"op": "zip", "path": find_path(t).group(1)})
+        return out
+    if _BIGF.search(t) or _DUPF.search(t):
+        m = find_path(t)
+        drv = re.search(r"(?<![A-Za-z])([A-Za-z])\s*(드라이브|드)", t)
+        path = m.group(1) if m else (drv.group(1).upper() + ":\\" if drv else ("downloads" if "다운로드" in t else ""))
+        out.update(intent="files", args={"op": "big" if _BIGF.search(t) else "dupes", "path": path})
+        return out
+    if _RESIZE.search(t) and find_path(t, True) and re.search(r"\.(png|jpe?g|webp|bmp|gif|tiff?)(?=\s|$|[,.])", t, re.I):
+        pct = re.search(r"(\d{1,2})\s*(%|퍼센트|프로)", t)
+        wd = re.search(r"(?:가로|너비|폭)\s*(\d{2,5})|(\d{3,5})\s*(?:px|픽셀)", t, re.I)
+        out.update(intent="files", args={"op": "resize", "path": find_path(t, True).group(1),
+                                          "percent": int(pct.group(1)) if pct else None,
+                                          "width": int(wd.group(1) or wd.group(2)) if wd else None})
         return out
     if _THUMB.search(t) and find_path(t, True):
         out.update(intent="thumbnail", args={"path": find_path(t, True).group(1),

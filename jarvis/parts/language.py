@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files",
 ]
 
 _UNDERSTAND = (
@@ -74,6 +74,7 @@ _UNDERSTAND = (
     'steam(스팀 게임): args {"op": "list"|"run", "name": 게임 이름}. '
     'downloads(다운로드 끝나면 알림): args {"op": "start"|"stop"}. '
     'window_layout(창 배치 저장·되돌리기): args {"op": "save"|"restore"|"list", "name": 배치 이름}. '
+    'files(파일 압축·풀기·큰 파일·같은 파일·사진 줄이기): args {"op": "zip"|"unzip"|"big"|"dupes"|"resize", "path": 경로, "percent": 숫자, "width": 숫자}. '
     'thumbnail(사진을 유튜브 썸네일 비율·크기로): args {"path": 사진, "shorts": true면 9:16}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'

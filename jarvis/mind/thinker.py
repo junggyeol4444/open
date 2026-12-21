@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files",
 ]
 
 
@@ -1473,6 +1473,56 @@ class Thinker:
             return Outcome(False, "알겠어요, 옮기지 않았어요.")
         ok = sum(1 for h, place, _ in moves if be.place(h, place))
         return Outcome(ok > 0, f"창 {ok}개를 '{name}' 배치로 옮겼어요." + (f" {len(moves) - ok}개는 못 옮겼어요 (관리자 권한 프로그램일 수 있어요)." if ok < len(moves) else "") + tail)
+
+    # --- 파일 도구 ------------------------------------------------------------
+    def _do_files(self, a, u, text) -> Outcome:
+        from jarvis.mind import filetools as ft
+
+        op, path = a.get("op"), str(a.get("path") or "")
+        if op in ("big", "dupes"):
+            if path == "downloads":
+                from jarvis.mind.organize import downloads_dir
+
+                path = getattr(self.app.cfg.connect, "downloads_dir", "") or str(downloads_dir())
+            if not path:
+                return Outcome(False, "어느 폴더에서 찾을지 말해 주세요. 예: D 드라이브에서 큰 파일 찾아줘, D:\\녹화에서 같은 파일 찾아줘")
+            root = _Path(path)
+            if not root.is_dir():
+                return Outcome(False, f"폴더가 없어요: {root}")
+            if op == "big":
+                top, cut, count = ft.big_files(root)
+                if not top:
+                    return Outcome(True, f"{root} 에 파일이 없어요.")
+                lines = [f"{i}. {ft.size_text(sz)}  {p}" for i, (sz, p) in enumerate(top, 1)]
+                tail = f"\n시간이 오래 걸려서 {count:,}개까지만 봤어요." if cut else f"\n파일 {count:,}개를 봤어요."
+                return Outcome(True, f"{root} 에서 큰 파일:\n" + "\n".join(lines) + tail + " 지우지는 않았어요.")
+            groups, cut = ft.duplicates(root)
+            if not groups:
+                return Outcome(True, f"{root} 에서 내용이 똑같은 파일을 못 찾았어요." + (" (시간이 오래 걸려서 일부만 봤어요)" if cut else ""))
+            waste = sum(g[0].stat().st_size * (len(g) - 1) for g in groups)
+            lines = []
+            for i, g in enumerate(groups[:8], 1):
+                lines.append(f"{i}. {ft.size_text(g[0].stat().st_size)} x {len(g)}개: " + " / ".join(str(p) for p in g[:4])
+                             + (f" 외 {len(g) - 4}개" if len(g) > 4 else ""))
+            return Outcome(True, f"{root} 에서 내용이 똑같은 파일 {len(groups)}묶음 (하나만 두면 {ft.size_text(waste)} 아낄 수 있어요):\n"
+                           + "\n".join(lines) + ("\n시간이 오래 걸려서 일부만 봤어요." if cut else "")
+                           + "\n지우지는 않았어요. 어느 쪽을 지울지는 직접 골라 주세요.")
+        try:
+            if op == "zip":
+                out, n = ft.zip_path(_Path(path))
+                return Outcome(True, f"압축했어요: {out} (파일 {n}개, {ft.size_text(out.stat().st_size)}). 원본은 그대로예요.")
+            if op == "unzip":
+                dest, n, skipped = ft.unzip(_Path(path))
+                msg = f"{dest} 폴더에 풀었어요 (파일 {n}개)."
+                if skipped:
+                    msg += f" 폴더 밖으로 나가는 이름이라 {len(skipped)}개는 건너뛰었어요: " + ", ".join(skipped[:3])
+                return Outcome(True, msg)
+            if op == "resize":
+                out, info = ft.resize(_Path(path), a.get("percent"), a.get("width"))
+                return Outcome(True, f"새 파일로 줄였어요: {out} ({info}). 원본은 그대로예요.")
+        except (OSError, ValueError, RuntimeError, __import__("zipfile").BadZipFile) as e:
+            return Outcome(False, f"하지 못했어요: {e}")
+        return Outcome(False, "무엇을 할지 모르겠어요.")
 
     # --- 화면 글자 복사 ---------------------------------------------------------
     def _do_screen_copy(self, a, u, text) -> Outcome:
