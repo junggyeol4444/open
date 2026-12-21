@@ -144,6 +144,7 @@ class ConnectConfig:
     chzzk_read_donations: bool = False   # 치지직 후원을 소리 내어 읽기 ("후원 읽어줘"로 켬). 알림은 늘 띄움
     mc_host: str = "127.0.0.1"           # 마인크래프트 서버 RCON 주소 (비밀번호는 `연결.bat` 12번)
     mc_port: int = 25575                 # server.properties 의 rcon.port
+    mc_game_port: int = 25565            # 접속 포트 (RCON 없이 켜져 있는지·접속자 수 볼 때)
     plugin_project: str = ""             # 마크 플러그인 프로젝트 폴더 (말로 폴더를 주면 그걸 기억해서 다음에 씀)
     mc_plugins_dir: str = ""             # 서버 plugins 폴더 (예: D:\\server\\plugins)
     backup_dir: str = ""                 # 프로젝트 백업 zip 을 둘 폴더 (비우면 자비스 폴더 안 project_backups)

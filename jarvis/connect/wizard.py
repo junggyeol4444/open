@@ -245,7 +245,7 @@ class Wizard:
         redirect = f"http://localhost:{port}/chzzk"
         print("\n치지직 개발자 센터에서 애플리케이션을 등록하세요 (공식 문서: https://chzzk.gitbook.io/chzzk).")
         print(f"  - 로그인 리디렉션 URL: {redirect}")
-        print("  - 권한(API Scope): '채팅 메시지 조회'")
+        print("  - 권한(API Scope): '채팅 메시지 조회' (방송 제목·카테고리를 말로 바꾸려면 '방송 설정 조회', '방송 설정 변경'도)")
         cid = _ask("Client ID")
         sec = getpass.getpass("Client Secret - 화면에 안 보여요: ").strip()
         if not cid or not sec:

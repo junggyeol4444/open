@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol",
 ]
 
 
@@ -1570,7 +1570,7 @@ class Thinker:
         if a.get("op") == "stop":
             return Outcome(True, rec.stop())
         secs = int(a.get("seconds") or 30)
-        if not self.gate.allow("screen_record", f"화면을 {secs}초 녹화할게요 (내 PC 에만 저장)"):
+        if not self.gate.allow("screen_record_start", f"화면을 {secs}초 녹화할게요 (내 PC 에만 저장)"):
             return Outcome(False, "알겠어요, 녹화하지 않았어요.")
         folder = _Path(self.data_dir or ".") / "screen_recordings"
         notify = getattr(self.app, "_notify", None) or (lambda m: log.info("%s", m))
@@ -1729,6 +1729,95 @@ class Thinker:
             return Outcome(True, answer(str(a.get("text") or text)))
         except Exception as e:
             return Outcome(False, f"시간을 계산하지 못했어요: {e} (윈도우는 tzdata 부품이 필요해요. install.ps1 을 다시 실행해 주세요)")
+
+    # --- 치지직 방송 설정 · 원격 켜기 --------------------------------------------------
+    live_setting_factory = None   # 시험용
+    wol_send = None               # 시험용
+
+    def _do_live_setting(self, a, u, text) -> Outcome:
+        """'방송 제목 ○○로 바꿔줘', '방송 카테고리 마인크래프트로 바꿔줘', '방송 태그 마크, 천마로 바꿔줘', '방송 제목 뭐야'.
+        바꾸기는 시청자에게 바로 보여서 늘 먼저 묻는다."""
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.remote.chzzk import ChzzkAuth, LiveSetting
+
+        ls = (self.live_setting_factory or (lambda: LiveSetting(ChzzkAuth(SecretStore(self.data_dir)))))()
+        try:
+            cur = ls.get()
+        except Exception as e:
+            return Outcome(False, f"치지직 방송 설정을 못 읽었어요: {e} (`연결.bat` 치지직에서 '방송 설정 조회'·'방송 설정 변경' 권한이 필요해요)")
+        cat = cur.get("category") or {}
+        now = (f"지금 방송 제목: {cur.get('defaultLiveTitle', '')}\n카테고리: {cat.get('categoryValue') or '없음'}"
+               + (f"\n태그: {', '.join(cur.get('tags') or [])}" if cur.get("tags") else ""))
+        if a.get("op") != "set":
+            return Outcome(True, now)
+        field, value = a.get("field"), str(a.get("value") or "").strip()
+        if not value:
+            return Outcome(False, "무엇으로 바꿀지 말해 주세요. 예: 방송 제목 오늘은 마크 탐험으로 바꿔줘")
+        try:
+            if field == "title":
+                if not self.gate.allow("live_setting_change", f"치지직 방송 제목을 바꿀까요?\n지금: {cur.get('defaultLiveTitle', '')}\n바꿀 것: {value}"):
+                    return Outcome(False, "알겠어요, 바꾸지 않았어요.")
+                ls.patch(defaultLiveTitle=value)
+                return Outcome(True, f"방송 제목을 바꿨어요: {value}")
+            if field == "tags":
+                tags = [x.strip().lstrip("#") for x in re.split(r"[,，\s]+", value) if x.strip()]
+                if not self.gate.allow("live_setting_change", f"치지직 방송 태그를 {', '.join(tags)} 로 바꿀까요?"):
+                    return Outcome(False, "알겠어요, 바꾸지 않았어요.")
+                ls.patch(tags=tags)
+                return Outcome(True, f"방송 태그를 바꿨어요: {', '.join(tags)}")
+            found = ls.search_category(value)
+            exact = [c for c in found if c.get("categoryValue", "").replace(" ", "").lower() == value.replace(" ", "").lower()]
+            pick = exact[0] if len(exact) == 1 else (found[0] if len(found) == 1 else None)
+            if pick is None:
+                if not found:
+                    return Outcome(False, f"'{value}' 카테고리를 치지직에서 못 찾았어요.")
+                return Outcome(False, f"'{value}' 로 찾은 카테고리가 여러 개예요: " + ", ".join(c.get("categoryValue", "") for c in found[:6])
+                               + ". 정확한 이름으로 다시 말해 주세요.")
+            if not self.gate.allow("live_setting_change", f"치지직 방송 카테고리를 '{pick.get('categoryValue')}'({pick.get('categoryType')}) 로 바꿀까요? 지금: {cat.get('categoryValue') or '없음'}"):
+                return Outcome(False, "알겠어요, 바꾸지 않았어요.")
+            ls.patch(categoryType=pick.get("categoryType"), categoryId=pick.get("categoryId"))
+            return Outcome(True, f"방송 카테고리를 '{pick.get('categoryValue')}' 로 바꿨어요.")
+        except ValueError as e:
+            return Outcome(False, str(e))
+        except Exception as e:
+            return Outcome(False, f"치지직 방송 설정을 바꾸지 못했어요: {e}")
+
+    def _do_wol(self, a, u, text) -> Outcome:
+        """'원격 켜기 등록해줘: 방송용 PC = 00:11:22:33:44:55', '방송용 PC 켜줘' (Wake-on-LAN)."""
+        import json as json_
+
+        from jarvis.core import wol
+        from jarvis.core.atomic import write_json
+
+        f = _Path(self.data_dir or ".") / "wol.json"
+        try:
+            devs = json_.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            devs = {}
+        if a.get("op") == "add":
+            name, mac = str(a.get("name") or "").strip(), str(a.get("mac") or "")
+            try:
+                wol.parse_mac(mac)
+            except ValueError:
+                return Outcome(False, "예: 원격 켜기 등록해줘: 방송용 PC = 00:11:22:33:44:55 (켤 PC 의 MAC 주소는 그 PC 에서 'getmac' 명령으로 볼 수 있어요)")
+            devs[name] = mac
+            write_json(f, devs, indent=1)
+            return Outcome(True, f"'{name}'({mac})을 등록했어요. '{name} 켜줘'로 켤게요. 그 PC 의 바이오스·랜카드에서 Wake-on-LAN 이 켜져 있어야 해요.")
+        name = str(a.get("name") or "").strip()
+        norm = lambda x: x.replace(" ", "").lower()
+        hits = [k for k in devs if norm(k) == norm(name)] or [k for k in devs if norm(name) and (norm(name) in norm(k) or norm(k) in norm(name))]
+        if len(hits) != 1:
+            if not devs:
+                return Outcome(False, "원격으로 켤 PC 가 등록돼 있지 않아요. 예: 원격 켜기 등록해줘: 방송용 PC = 00:11:22:33:44:55")
+            return Outcome(False, f"어느 PC 를 켤지 모르겠어요. 등록한 것: {', '.join(devs)}")
+        k = hits[0]
+        if not self.gate.allow("wol_send", f"'{k}' 를 원격으로 켤게요"):
+            return Outcome(False, "알겠어요, 켜지 않았어요.")
+        try:
+            (self.wol_send or wol.send)(devs[k])
+        except OSError as e:
+            return Outcome(False, f"켜는 신호를 보내지 못했어요: {e}")
+        return Outcome(True, f"'{k}' 에 켜는 신호를 보냈어요. 켜졌는지는 그 PC 에서 확인해 주세요 (같은 공유기에 있어야 해요).")
 
     # --- 화면 글자 복사 ---------------------------------------------------------
     def _do_screen_copy(self, a, u, text) -> Outcome:
@@ -2214,10 +2303,15 @@ class Thinker:
 
         if not a.get("op"):
             a = minecraft_args(text)
+        c = self.app.cfg.connect
         pw = SecretStore(self.data_dir).get("mc:rcon")
+        if a.get("host") or (not pw and a.get("op") in ("status", "players")):
+            out = self._mc_ping(a.get("host") or c.mc_host, a.get("port") or getattr(c, "mc_game_port", 25565))
+            if not pw and not a.get("host"):
+                out.text += "\n(RCON 비밀번호가 없어서 접속 포트로만 봤어요. 명령을 보내려면 `연결.bat` 12번에서 RCON 을 넣어 주세요.)"
+            return out
         if not pw:
             return Outcome(False, "마크 서버 RCON 비밀번호가 없어요. `연결.bat` 12번에서 넣어 주세요.")
-        c = self.app.cfg.connect
         r = (self.rcon_factory or Rcon)(c.mc_host, c.mc_port, pw)
         try:
             op = a["op"]
@@ -2240,6 +2334,21 @@ class Thinker:
             return Outcome(False, f"마크 서버에 붙지 못했어요 ({c.mc_host}:{c.mc_port}): {e}")
         finally:
             r.close()
+
+    mc_ping_connect = None   # 시험용
+
+    def _mc_ping(self, host: str, port: int) -> Outcome:
+        """RCON 없이 서버 목록 핑으로 켜져 있는지·접속자 수 (minecraft.wiki Server List Ping)."""
+        from jarvis.remote.mcping import status
+
+        try:
+            st = status(host, int(port), connect=self.mc_ping_connect)
+        except (OSError, ValueError) as e:
+            return Outcome(False, f"마크 서버({host}:{port})에 연결이 안 돼요. 꺼져 있거나 주소·포트가 다를 수 있어요 ({e}).")
+        names = f" ({', '.join(st['names'][:10])})" if st["names"] else ""
+        motd = f"\n서버 소개: {st['motd'][:80]}" if st["motd"] else ""
+        return Outcome(True, f"마크 서버({host}:{port}) 켜져 있어요. 접속 {st['online']}/{st['max']}명{names}, 버전 {st['version']}, 응답 {st['ms']}ms."
+                       + motd)
 
     # --- 게임 모드 ------------------------------------------------------------
     def _do_game(self, a, u, text) -> Outcome:

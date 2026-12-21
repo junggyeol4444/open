@@ -65,6 +65,8 @@ _SNIP_SAVE = re.compile(r"(상용구|자주\s*쓰는\s*(문구|말)|문구)\s*(�
 _SNIP_USE = re.compile(r"^(.+?)\s*(문구|상용구)?\s*(좀\s*)?(붙여\s*넣어|붙여넣어|입력해|쳐\s*줘|복사해\s*줘)")
 _CHARCOUNT = re.compile(r"(글자\s*수|글자수|몇\s*(글자|자))\S*\s*(좀\s*)?(세|알려|몇|뭐|돼|야|\?)")
 _WORLDTIME = re.compile(r"(지금\s*몇\s*시|시간\s*(알려|뭐|어때|몇)|몇\s*시(야|예요|에요|지|냐|인지)|시간으로|시차)")
+_LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이틀|카테고리|태그)")
+_WOL = re.compile(r"(원격\s*(으로)?\s*(켜|부팅)|wol|웨이크\s*온\s*랜|(PC|피씨|컴퓨터|컴|서버)\s*(좀\s*)?(원격으로\s*)?켜\s*줘)", re.I)
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -384,9 +386,11 @@ def minecraft_args(t: str) -> dict:
     m = re.search(r"명령(?:어)?\s*[:：]?\s*(.+?)\s*(?:보내|실행|쳐|입력|해\s*줘)", t)
     if m:
         return {"op": "command", "cmd": m.group(1).strip()}
+    host = re.search(r"((?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?", t)
+    extra = {"host": host.group(1), "port": int(host.group(2)) if host.group(2) else None} if host else {}
     if re.search(r"(접속자|누구|몇\s*명|플레이어|사람)", t):
-        return {"op": "players"}
-    return {"op": "status"}
+        return {"op": "players", **extra}
+    return {"op": "status", **extra}
 
 
 def game_args(t: str) -> dict:
@@ -660,6 +664,24 @@ def rule_understand(text: str) -> dict:
         if any(k != "한국" and k != "서울" for _, k in places(t)) or any(k in t for k in MULTI):
             out.update(intent="worldtime", args={"text": t})
             return out
+    if _LIVESET.search(t) and not re.search(r"(일정|공지|요약|채팅)", t):
+        m = re.search(r"(제목|타이틀|카테고리|태그)\S*\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|변경|설정|해\s*줘|정해)", t)
+        what = re.search(r"(제목|타이틀|카테고리|태그)", t).group(1)
+        key = {"제목": "title", "타이틀": "title", "카테고리": "category", "태그": "tags"}[what]
+        if m:
+            out.update(intent="live_setting", args={"op": "set", "field": key, "value": m.group(2).strip()})
+        else:
+            out.update(intent="live_setting", args={"op": "get"})
+        return out
+    if re.search(r"(원격\s*켜기|원격으로\s*켤)\S*\s*(등록|저장|추가)", t):
+        m = re.search(r"[:：]\s*(.+?)\s*[=:：]\s*([0-9A-Fa-f]{2}(?:[:-]?[0-9A-Fa-f]{2}){5})", text)
+        out.update(intent="wol", args={"op": "add", "name": m.group(1).strip() if m else "", "mac": m.group(2) if m else ""})
+        return out
+    if _WOL.search(t) and not re.search(r"(꺼|끄|재시작|절전|상태|마크|마인크래프트)", t):
+        m = re.search(r"^(.+?)\s*(?:을|를)?\s*(?:좀\s*)?(?:원격\s*(?:으로)?\s*)?(?:켜|부팅)", t)
+        nm = re.sub(r"\s*(을|를)$", "", m.group(1).strip()) if m else ""
+        out.update(intent="wol", args={"op": "wake", "name": nm})
+        return out
     if _SCHEDIMG.search(t):
         out.update(intent="schedule_image", args={})
         return out

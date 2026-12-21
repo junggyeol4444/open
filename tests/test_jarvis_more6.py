@@ -78,7 +78,8 @@ def test_minecraft_asks_before_changing(cfg):
     asked = []
     j = Jarvis(cfg, register_parts=False, ask=lambda q: asked.append(q) or False)
     cfg.connect.mc_port = srv.port
-    assert "비밀번호가 없어요" in j.handle("마크 서버 접속자 누구야")
+    out = j.handle("마크 서버 접속자 누구야")   # RCON 비밀번호가 없으면 접속 포트로 봄 (시험엔 서버가 없음)
+    assert "연결이 안 돼요" in out and "RCON 비밀번호가 없어서" in out
     SecretStore(cfg.data_dir).set("mc:rcon", "pw")
     out = j.handle("마크 서버 상태 어때")
     assert "켜져 있어요" in out and "Steve" in out and "Unknown" not in out

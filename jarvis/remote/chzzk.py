@@ -43,6 +43,50 @@ def _req(method: str, path: str, body: dict | None = None, token: str = "", time
     return d.get("content") or {}
 
 
+def _client_req(path: str, client_id: str, client_secret: str, timeout: float = 15.0, opener=None) -> dict:
+    """Client 인증 API (공식 문서 tips#client-api: Client-Id, Client-Secret 헤더). 예: 카테고리 검색."""
+    headers = {"Client-Id": client_id, "Client-Secret": client_secret, "Content-Type": "application/json",
+               "User-Agent": "jarvis-open/0.1"}
+    req = urllib.request.Request(API + path, headers=headers, method="GET")
+    with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+        d = json.loads(r.read().decode("utf-8"))
+    if d.get("code") not in (200, None):
+        raise RuntimeError(f"치지직 API 오류 {d.get('code')}: {d.get('message')}")
+    return d.get("content") or {}
+
+
+class LiveSetting:
+    """방송 설정 (공식 문서 Live: GET/PATCH /open/v1/lives/setting, '방송 설정 조회'·'방송 설정 변경' 권한).
+    PATCH 는 바꿀 값만 보냄: defaultLiveTitle(빈 값 불가), categoryType(GAME|SPORTS|ETC)+categoryId, tags(공백·특수문자 불가).
+    카테고리 검색: GET /open/v1/categories/search?query=..&size=.. (Client 인증)."""
+
+    def __init__(self, auth: "ChzzkAuth", request=None, client_request=None) -> None:
+        self.auth = auth
+        self._request = request
+        self._client_request = client_request
+
+    def get(self) -> dict:
+        return (self._request or _req)("GET", "/open/v1/lives/setting", token=self.auth.token())
+
+    def patch(self, **fields) -> None:
+        body = {k: v for k, v in fields.items() if v is not None}
+        if "defaultLiveTitle" in body and not str(body["defaultLiveTitle"]).strip():
+            raise ValueError("방송 제목은 비워 둘 수 없어요")
+        if "tags" in body:
+            bad = [t for t in body["tags"] if re.search(r"[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]", t)]
+            if bad:
+                raise ValueError("태그에는 띄어쓰기·특수문자를 쓸 수 없어요: " + ", ".join(bad))
+        (self._request or _req)("PATCH", "/open/v1/lives/setting", body, token=self.auth.token())
+
+    def search_category(self, query: str, size: int = 10) -> list[dict]:
+        app = self.auth.store.get_json("chzzk:app") or {}
+        if not app.get("client_id"):
+            raise RuntimeError("치지직 앱 정보가 없어요. `연결.bat` > 치지직에서 연결해 주세요.")
+        q = urllib.parse.urlencode({"query": query, "size": max(1, min(size, 50))})
+        c = (self._client_request or _client_req)(f"/open/v1/categories/search?{q}", app["client_id"], app["client_secret"])
+        return list(c.get("data") or [])
+
+
 class ChzzkAuth:
     """토큰을 SecretStore 에 두고, 만료되면 refreshToken 으로 새로 받는다 (새 refreshToken 도 저장)."""
 
