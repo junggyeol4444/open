@@ -331,11 +331,14 @@ def test_initiative_thinks_with_real_qwen(jcfg):
         print("상황:\n" + "\n".join(f"{i}. {l}" for i, l in enumerate(lines, 1)))
         ideas = ini.think(lines)
         for i in ideas:
-            print("생각:", i)
+            print("생각(근거 맞음):", i)
+        for i in ini.dropped:
+            print("버린 생각(근거와 안 맞음):", i)
         said = ini.tick(threshold=0.0, per_day=6)
-        print("먼저 한 말:", said)
-        assert ideas, "생각이 하나도 안 나옴"
-        assert all(i.evidence for i in ideas)
+        for t in said:
+            print("먼저 한 말:", t)
+        # 2시간 뒤 치과는 꼭 먼저 말해야 한다 (모델이 놓쳐도)
+        assert any("치과" in t for t in said), said
     finally:
         j.close()
 

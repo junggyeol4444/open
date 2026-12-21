@@ -31,8 +31,32 @@ _PROMPT = (
     "많아야 3개 생각해라. 쓸모없는 인사·잡담은 빼라. 상황에 없는 사실은 지어내지 마라.\n"
     '각 생각: {"say": 정결 님께 할 말(한두 문장, 존댓말), "why": 이유, "evidence": [근거 줄 번호들], '
     '"score": 0~1 (지금 말할 가치), "do": 미리 해 둘 일을 정결 님 말투 한 문장으로(예: "오늘 일정 알려줘") 또는 ""}\n'
+    'evidence 에는 그 말의 내용이 실제로 적힌 줄 번호만 넣어라. 1번(지금 시각)만으로는 근거가 안 된다.\n'
+    '예) 상황 "2. 일정: 12-21 15:00 치과 예약 @강남" 이면 '
+    '{"say": "3시 강남 치과 예약이 있어요. 1시간 전에 다시 알려 드릴게요.", "why": "곧 일정", "evidence": [2], "score": 0.8, "do": ""}\n'
     'JSON: {"ideas": [...]}. 말할 게 없으면 {"ideas": []}.'
 )
+
+_STOP = {"일정", "기억", "지금", "메일", "예약", "정결", "최근", "화면", "활동", "추정", "습관", "보통", "안 읽은"}
+
+
+def _grams(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text):
+        for k in range(len(w) - 1):
+            g = w[k:k + 2]
+            if g not in _STOP and not g.isdigit():
+                out.add(g.lower())
+    return out
+
+
+def grounded(say: str, evidence_lines: list[str]) -> bool:
+    """말이 근거 줄과 실제로 이어지는지: 근거 줄의 낱말 조각(두 글자)이 말에 하나라도 있어야 한다.
+    작은 모델이 엉뚱한 줄 번호를 다는 일이 있어서 (윈도우 CI, qwen3:1.7b: 치과 줄을 근거로 방송 이야기)."""
+    ev = set()
+    for line in evidence_lines:
+        ev |= _grams(line.split(":", 1)[-1])
+    return bool(ev & _grams(say))
 
 
 @dataclass
@@ -61,11 +85,17 @@ class Initiative:
 
         now = now or datetime.now()
         lines = [f"지금: {now:%Y-%m-%d %H:%M} ({'월화수목금토일'[now.weekday()]}요일)"]
+        self.events = []  # (줄 번호, 시작, 제목, 장소, 종일)
         reg = self.j.registry
         if reg.has(Kind.CALENDAR):
             try:
                 r = reg.get(Kind.CALENDAR).call(op="events", start=now, end=now + timedelta(hours=36))
                 for e in r["items"][:8]:
+                    try:
+                        st = datetime.fromisoformat(e["start"]).replace(tzinfo=None)
+                        self.events.append((len(lines) + 1, st, e["title"], e.get("location") or "", bool(e.get("all_day"))))
+                    except Exception:
+                        pass
                     lines.append(f"일정: {e['start'][5:16].replace('T', ' ')} {e['title']}" + (f" @{e['location']}" if e.get("location") else ""))
             except Exception as e:
                 log.info("상황: 일정 못 읽음 %s", e)
@@ -95,9 +125,11 @@ class Initiative:
     def think(self, lines: list[str]) -> list[Idea]:
         from jarvis.core.part import Kind
 
+        self.dropped = []
         if not self.j.registry.has(Kind.LANGUAGE):
             return []
         lang = self.j.registry.get(Kind.LANGUAGE)
+        self.dropped = []
         ctx = "[상황]\n" + "\n".join(f"{i}. {l}" for i, l in enumerate(lines, 1))
         try:
             d = lang.call(mode="json", text=_PROMPT, content=ctx)
@@ -114,9 +146,27 @@ class Initiative:
                 continue
             # 근거 줄이 실제로 있고, '지금 시각' 줄만 근거인 건 버림 (지어낸 생각 막기)
             ev_ok = [i for i in idea.evidence if 2 <= i <= len(lines)]
+            if idea.say and ev_ok and not grounded(idea.say, [lines[i - 1] for i in ev_ok]):
+                log.info("근거와 안 맞는 생각 버림: %s %s", idea.say, ev_ok)
+                self.dropped.append(idea)
+                continue
             if idea.say and ev_ok:
                 idea.evidence = ev_ok
                 out.append(idea)
+        return out
+
+    def rules(self, now: datetime) -> list[Idea]:
+        """언어 모델이 놓쳐도 꼭 말할 것: 3시간 안에 시작하는 일정 (종일 일정 제외).
+        15분 전 알림(connected_news)과 별개로, 준비할 시간이 있게 미리 말한다."""
+        out = []
+        for n, st, title, loc, all_day in getattr(self, "events", []):
+            mins = (st - now).total_seconds() / 60
+            if all_day or not (20 <= mins <= 180):
+                continue
+            h, m = divmod(int(round(mins / 5) * 5), 60)
+            left = (f"{h}시간 " if h else "") + (f"{m}분" if m else "")
+            where = f" {loc}" if loc else ""
+            out.append(Idea(f"{left.strip()} 뒤 {st:%H:%M}에{where} '{title}' 일정이 있어요.", "곧 시작하는 일정", [n], 0.8))
         return out
 
     # --- 3) 걸러 내기 ----------------------------------------------------------------
@@ -164,7 +214,11 @@ class Initiative:
         if busy is not None and busy():
             return []
         lines = self.situation(datetime.fromtimestamp(now))
-        ideas = self.filter(self.think(lines), now, threshold, per_day)
+        thought = self.think(lines)
+        self.last_thought = thought
+        cited = {k for i in thought for k in i.evidence}
+        must = [r for r in self.rules(datetime.fromtimestamp(now)) if not set(r.evidence) & cited]  # 모델이 이미 말한 일정은 겹치지 않게
+        ideas = self.filter(must + thought, now, threshold, per_day)
         out = []
         for i in ideas:
             original = i.say  # 반복 확인은 덧붙이기 전 말로
