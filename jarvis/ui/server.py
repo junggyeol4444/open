@@ -369,7 +369,10 @@ class ChatApp:
             reply = f"하다가 문제가 생겼어요: {e}"
         finally:
             stream.flush()
-        self.events.push("reply", reply)
+        th = getattr(self.j, "thinker", None)
+        self.events.push("reply", reply, keep=not (th is not None and getattr(th, "last_private", False)))
+        if th is not None:
+            th.last_private = False
         router = getattr(self.j, "router", None)
         while router is not None and router.notes:
             self.events.push("notify", router.notes.pop(0))

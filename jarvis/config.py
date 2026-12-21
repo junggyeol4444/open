@@ -81,6 +81,7 @@ class PartsConfig:
     overlay: bool = True                   # 화면 구석 작은 자비스 표시 (윈도우)
     overlay_corner: str = "bottom-right"   # bottom-right / bottom-left / top-right / top-left
     schedule_font: str = ""              # 방송 일정표 그림 글꼴 파일 (비우면 맑은 고딕)
+    clip_history: bool = False           # 복사 기록 (PC 램에만 20개, "복사 기록 켜줘"로도 켬)
     overlay_click_through: bool = True     # 마우스가 표시를 지나 뒤 창으로 (게임·방송 방해 안 함)
     ui_port: int = 0                       # 채팅 창 서버 포트 (0 이면 빈 포트 자동)
     ask_if_active_seconds: float = 30.0    # 이 시간 안에 마우스·키보드를 쓰셨으면 화면 조작 전에 물어봄

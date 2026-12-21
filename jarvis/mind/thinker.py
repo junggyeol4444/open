@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime",
 ]
 
 
@@ -92,6 +92,7 @@ class Thinker:
         self.carry: str = ""               # 여러 일 한 번에: 앞 단계 결과 (다음 단계 재료)
         self.file_roots = None             # 파일 찾기 폴더 (None 이면 바탕 화면·다운로드·문서 등)
         self.clipboard_reader = None       # 시험용으로 바꿔 끼움
+        self.last_private = False
         self.foreground_reader = None      # 시험용으로 바꿔 끼움
         self.screen_grabber = None         # 시험용으로 바꿔 끼움
         self.app = None                    # app 이 정해 줌 (상황 보고)
@@ -219,12 +220,15 @@ class Thinker:
         actual = 1.0 if out.ok else 0.0
         sig = self.reward.evaluate(predicted, actual, self.memory.similar_count(context))
         self.reward.note_topic(u.get("topic", ""), sig.error)
+        private = bool(out.data.get("private"))   # 복사 기록처럼 보여 주기만 하고 어디에도 남기지 않는 답
+        self.last_private = private
+        shown = "(복사 기록을 보여 줌, 내용은 남기지 않음)" if private else out.text
         self.last_action_episode = self.memory.add(
             "action", context, action, predicted, actual, sig.error, sig.importance,
-            meta={"text": text, "result": out.text[:500], "goal": goal, **{k: v for k, v in out.data.items() if k == "code"}},
+            meta={"text": text, "result": shown[:500], "goal": goal, **{k: v for k, v in out.data.items() if k == "code"}},
         )
-        self.memory.add("assistant", out.text)
-        if self.data_dir is not None and not (action == "mail" and self._mail_private()):
+        self.memory.add("assistant", shown)
+        if self.data_dir is not None and not private and not (action == "mail" and self._mail_private()):
             from jarvis.mind.corpus import append
 
             append(self.data_dir, "chat", {"user": text, "reply": out.text, "action": action, "ok": out.ok})
@@ -1622,6 +1626,109 @@ class Thinker:
         if len(items) < 2:
             return Outcome(False, "고를 것을 두 개 이상 말해 주세요. 예: 짜장, 짬뽕, 볶음밥 중에 골라줘")
         return Outcome(True, f"{len(items)}개 중에서: {rand.pick(items)}")
+
+    # --- 복사 기록 · 자주 쓰는 문구 · 글자 수 · 나라별 시간 ------------------------------
+    def _do_cliphist(self, a, u, text) -> Outcome:
+        from datetime import datetime as dt_
+
+        from jarvis.core.clipboard import write_text
+        from jarvis.mind.cliphist import ClipHistory
+
+        h = getattr(self.app, "cliphist", None)
+        op = a.get("op")
+        if op == "on":
+            if h is None:
+                h = self.app.cliphist = ClipHistory()
+            h.start()
+            return Outcome(True, "복사 기록을 켰어요. 앞으로 복사하는 글을 PC 램에만 20개까지 기억해요 (파일에 안 남기고, 비밀번호 관리자에서 복사한 것·비밀번호처럼 보이는 글은 빼요).")
+        if h is None or not h.on:
+            if op in ("off", "clear"):
+                return Outcome(True, "복사 기록은 꺼져 있어요.")
+            return Outcome(False, "복사 기록이 꺼져 있어요. '복사 기록 켜줘'라고 하시면 그때부터 기억해요.")
+        if op == "off":
+            h.stop()
+            return Outcome(True, "복사 기록을 끄고 기억하던 것도 지웠어요.")
+        if op == "clear":
+            h.items.clear()
+            return Outcome(True, "복사 기록을 비웠어요.")
+        items = h.newest_first()
+        if not items:
+            return Outcome(True, "켠 뒤로 복사한 글이 아직 없어요." + (f" (비밀번호처럼 보여서 뺀 것 {h.skipped}개)" if h.skipped else ""))
+        if op == "copy":
+            n = int(a.get("n") or 0)
+            if not 1 <= n <= len(items):
+                return Outcome(False, f"{n}번이 없어요. 1~{len(items)}번 중에서 말해 주세요.")
+            if not (self.clipboard_writer or write_text)(items[n - 1][1]):
+                return Outcome(False, "클립보드에 넣지 못했어요.")
+            return Outcome(True, f"{n}번을 다시 복사해 뒀어요. Ctrl+V 로 붙여 넣으시면 돼요.")
+        lines = []
+        for i, (t0, body) in enumerate(items[:10], 1):
+            one = " ".join(body.split())
+            lines.append(f"{i}. {dt_.fromtimestamp(t0):%H:%M} {one[:60]}{'…' if len(one) > 60 else ''}")
+        return Outcome(True, "최근 복사한 글 (새것부터, 이 답은 대화 기록에 남기지 않아요):\n" + "\n".join(lines)
+                       + "\n'복사 기록 2번 다시 복사해줘'처럼 말하면 다시 복사해요.", {"private": True})
+
+    def _do_snippet(self, a, u, text) -> Outcome:
+        import time as t_
+
+        from jarvis.core.clipboard import write_text
+        from jarvis.mind import snippets as sn
+
+        d = _Path(self.data_dir or ".")
+        op, name = a.get("op"), str(a.get("name") or "").strip()
+        if op == "save":
+            body = str(a.get("body") or "").strip()
+            if not name or not body:
+                return Outcome(False, "예: 상용구 저장해줘: 방송 인사말 = 안녕하세요 천마입니다")
+            return Outcome(True, sn.save(d, name, body))
+        if op == "list":
+            items = sn.load(d)["items"]
+            if not items:
+                return Outcome(True, "저장한 문구가 없어요. 예: 상용구 저장해줘: 방송 인사말 = 안녕하세요")
+            return Outcome(True, "저장한 문구:\n" + "\n".join(f"- {k}: {v[:40]}{'…' if len(v) > 40 else ''}" for k, v in items.items()))
+        if op == "remove":
+            return Outcome(True, sn.remove(d, name))
+        hit = sn.find(d, name)
+        if hit is None:
+            names = list(sn.load(d)["items"])
+            return Outcome(False, f"'{name}' 문구가 없어요." + (f" 저장한 것: {', '.join(names[:10])}" if names else ""))
+        key, body = hit
+        if not (self.clipboard_writer or write_text)(body):
+            return Outcome(False, "클립보드에 넣지 못했어요.")
+        if op == "copy":
+            return Outcome(True, f"'{key}' 문구를 복사해 뒀어요. Ctrl+V 로 붙여 넣으시면 돼요.")
+        ctl = self._part(Kind.ACT)
+        if ctl is None:
+            return Outcome(True, f"'{key}' 문구를 복사해 뒀어요. 키보드를 쓸 수 없어서 Ctrl+V 는 직접 눌러 주세요.")
+        if not self.gate.allow("paste_text", f"지금 커서가 있는 칸에 '{key}' 문구를 붙여 넣을게요 (보내기는 안 눌러요)"):
+            return Outcome(False, f"알겠어요. '{key}' 문구는 복사만 해 뒀어요.")
+        t_.sleep(0.2)
+        ctl.call(op="hotkey", key="ctrl+v")
+        return Outcome(True, f"'{key}' 문구를 붙여 넣었어요. 보내기(Enter)는 직접 눌러 주세요.")
+
+    def _do_charcount(self, a, u, text) -> Outcome:
+        from jarvis.core.clipboard import read_text
+
+        body = str(a.get("text") or "")
+        src = "말씀하신 글"
+        if not body:
+            body = (self.clipboard_reader or read_text)()
+            src = "복사한 글"
+        if not body.strip():
+            return Outcome(False, "셀 글이 없어요. 글을 복사(Ctrl+C)한 뒤 '복사한 글 글자 수 세줘'라고 해 주세요.")
+        n_all = len(body.strip("\r\n"))
+        n_nospace = len("".join(body.split()))
+        n_lines = len(body.strip("\r\n").splitlines()) or 1
+        n_bytes = len(body.encode("utf-8"))
+        return Outcome(True, f"{src}: 공백 포함 {n_all:,}자, 공백 빼고 {n_nospace:,}자, {n_lines:,}줄 (UTF-8 {n_bytes:,}바이트)")
+
+    def _do_worldtime(self, a, u, text) -> Outcome:
+        from jarvis.mind.worldtime import answer
+
+        try:
+            return Outcome(True, answer(str(a.get("text") or text)))
+        except Exception as e:
+            return Outcome(False, f"시간을 계산하지 못했어요: {e} (윈도우는 tzdata 부품이 필요해요. install.ps1 을 다시 실행해 주세요)")
 
     # --- 화면 글자 복사 ---------------------------------------------------------
     def _do_screen_copy(self, a, u, text) -> Outcome:

@@ -110,6 +110,14 @@ def enable_shutdown_privilege() -> bool:
 
     adv, k32 = ctypes.WinDLL("advapi32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
     k32.GetCurrentProcess.restype = w.HANDLE
+    # 핸들(-1 같은 가짜 핸들 포함)은 64비트라 argtypes 를 꼭 정해야 함 (안 정하면 int 로 넘기다 OverflowError, 윈도우 CI 에서 잡힘)
+    adv.OpenProcessToken.argtypes = [w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]
+    adv.OpenProcessToken.restype = w.BOOL
+    adv.LookupPrivilegeValueW.argtypes = [w.LPCWSTR, w.LPCWSTR, ctypes.POINTER(LUID)]
+    adv.LookupPrivilegeValueW.restype = w.BOOL
+    adv.AdjustTokenPrivileges.argtypes = [w.HANDLE, w.BOOL, ctypes.POINTER(TOKEN_PRIVILEGES), w.DWORD, ctypes.c_void_p, ctypes.c_void_p]
+    adv.AdjustTokenPrivileges.restype = w.BOOL
+    k32.CloseHandle.argtypes = [w.HANDLE]
     tok = w.HANDLE()
     if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x20 | 0x8, ctypes.byref(tok)):
         return False

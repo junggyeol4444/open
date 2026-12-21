@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
     "psutil>=5.9",
+    "tzdata>=2024.1; sys_platform == 'win32'",   # 나라별 시간 (윈도우에는 시간대 자료가 없음, Apache-2.0)
 ]
 
 [project.optional-dependencies]

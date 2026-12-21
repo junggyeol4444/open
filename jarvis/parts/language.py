@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime",
 ]
 
 _UNDERSTAND = (
@@ -78,6 +78,10 @@ _UNDERSTAND = (
     'screen_record(화면 녹화): args {"op": "start"|"stop", "seconds": 숫자}. '
     'weekly(이번 주 정리): args {}. '
     'schedule_image(캘린더의 방송 일정으로 일정표 그림): args {}. '
+    'cliphist(복사 기록, 켜야 동작): args {"op": "on"|"off"|"show"|"copy"|"clear", "n": 번호}. '
+    'snippet(자주 쓰는 문구): args {"op": "save"|"list"|"paste"|"copy"|"remove", "name": 이름, "body": 글}. '
+    'charcount(글자 수): args {"text": 글, "clipboard": true면 복사한 글}. '
+    'worldtime(나라·도시별 시간, 시차): args {"text": 말 그대로}. '
     'random(뽑기·룰렛·주사위·동전): args {"op": "pick"|"number"|"dice"|"coin", "items": "a, b, c", "lo": 숫자, "hi": 숫자, "n": 주사위 수}. '
     'thumbnail(사진을 유튜브 썸네일 비율·크기로): args {"path": 사진, "shorts": true면 9:16}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '

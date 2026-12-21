@@ -65,6 +65,14 @@ class Jarvis:
         )
         self.thinker.backups_dir = d / "backups"
         self.thinker.data_dir = d
+        from jarvis.mind import understand as _und
+
+        _und.SNIPPET_DIR = d   # '방송 인사말 붙여넣어줘'처럼 저장한 문구 이름을 알아듣게
+        if getattr(self.cfg.parts, "clip_history", False):
+            from jarvis.mind.cliphist import ClipHistory
+
+            self.cliphist = ClipHistory()
+            self.cliphist.start()
         from jarvis.mind.learn import WebLearner
 
         self.learner = WebLearner(self)
@@ -137,6 +145,7 @@ class Jarvis:
     discord = None
     livewatch = None
     dlwatch = None
+    cliphist = None
     _hl_keys = None
 
     def mark_highlight(self, notify, how: str = "단축키") -> str:
@@ -492,6 +501,8 @@ class Jarvis:
         self.alarms.stop()
         if self.livewatch is not None:
             self.livewatch.stop()
+        if self.cliphist is not None:
+            self.cliphist.stop()
         if self._hl_keys is not None:
             try:
                 self._hl_keys.stop()

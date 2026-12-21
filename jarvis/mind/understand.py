@@ -60,6 +60,11 @@ _COIN = re.compile(r"동전\s*(좀\s*)?(던져|굴려|뒤집|튕겨)")
 _RANGE_PICK = re.compile(r"(\d+)\s*(?:부터|에서|~|-)\s*(\d+)\s*(?:까지)?\s*(?:중|사이)?\S*\s*(?:에서\s*)?(?:숫자\s*)?(?:하나\s*)?(?:만\s*)?(?:좀\s*)?(?:뽑|골라|랜덤)")
 _LIST_PICK = re.compile(r"^(?:룰렛\s*(?:돌려\S*)?\s*[:：]\s*)?(.+?)\s*(?:중에서|중에|중|가운데)\s*(?:하나|아무거나|랜덤으로|랜덤)?\s*(?:만\s*)?(?:좀\s*)?(?:골라|뽑아|정해|돌려)")
 _ROULETTE = re.compile(r"룰렛\s*(좀\s*)?(돌려|굴려)\S*\s*[:：]?\s*(.*)$")
+_CLIPHIST = re.compile(r"(복사\s*(기록|내역|목록|히스토리)|아까\s*복사한\s*(것|거|글)\S*\s*(들\s*)?(보여|뭐|목록|알려))")
+_SNIP_SAVE = re.compile(r"(상용구|자주\s*쓰는\s*(문구|말)|문구)\s*(저장|등록|추가|만들어)\S*\s*[:：]\s*(.+?)\s*[=:：]\s*(.+)$", re.S)
+_SNIP_USE = re.compile(r"^(.+?)\s*(문구|상용구)?\s*(좀\s*)?(붙여\s*넣어|붙여넣어|입력해|쳐\s*줘|복사해\s*줘)")
+_CHARCOUNT = re.compile(r"(글자\s*수|글자수|몇\s*(글자|자))\S*\s*(좀\s*)?(세|알려|몇|뭐|돼|야|\?)")
+_WORLDTIME = re.compile(r"(지금\s*몇\s*시|시간\s*(알려|뭐|어때|몇)|몇\s*시(야|예요|에요|지|냐|인지)|시간으로|시차)")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -97,6 +102,20 @@ def _longest_existing(rest: str, file: bool) -> str | None:
             except (OSError, ValueError):
                 pass
     return best
+
+
+SNIPPET_DIR = None   # 앱이 켜질 때 데이터 폴더를 걸어 둠 (말 이해는 이름이 있는 상용구만 받음)
+
+
+def _snippet_exists(name: str) -> bool:
+    if SNIPPET_DIR is None:
+        return False
+    try:
+        from jarvis.mind.snippets import find
+
+        return find(SNIPPET_DIR, name) is not None
+    except Exception:
+        return False
 
 
 class _M:
@@ -606,6 +625,41 @@ def rule_understand(text: str) -> dict:
     if _DLWATCH.search(t):
         out.update(intent="downloads", args={"op": "start"})
         return out
+    if _CLIPHIST.search(t) or re.search(r"복사\s*기록\S*\s*(켜|꺼|지워|비워)", t):
+        if re.search(r"(켜)", t):
+            op = "on"
+        elif re.search(r"(꺼|그만)", t):
+            op = "off"
+        elif re.search(r"(지워|비워)", t):
+            op = "clear"
+        else:
+            m = re.search(r"(\d+)\s*번\S*\s*(다시\s*)?(복사|붙여|가져)", t)
+            op, n = ("copy", int(m.group(1))) if m else ("show", 0)
+            out.update(intent="cliphist", args={"op": op, "n": n})
+            return out
+        out.update(intent="cliphist", args={"op": op, "n": 0})
+        return out
+    m = _SNIP_SAVE.search(text.strip())
+    if m:
+        out.update(intent="snippet", args={"op": "save", "name": m.group(4).strip(" '\""), "body": m.group(5).strip()})
+        return out
+    if re.search(r"(상용구|자주\s*쓰는\s*문구)\S*\s*(목록|뭐|보여|뭐\s*있)", t):
+        out.update(intent="snippet", args={"op": "list"})
+        return out
+    m = re.search(r"^(.+?)\s*(문구|상용구)\s*(좀\s*)?(지워|빼|삭제)", t)
+    if m:
+        out.update(intent="snippet", args={"op": "remove", "name": m.group(1).strip(" '\"")})
+        return out
+    if _CHARCOUNT.search(t):
+        out.update(intent="charcount", args={"clipboard": bool(re.search(r"(복사|클립보드)", t)),
+                                              "text": (re.search(r"[\"'“‘](.+?)[\"'”’]", t) or [None, ""])[1]})
+        return out
+    if _WORLDTIME.search(t):
+        from jarvis.mind.worldtime import MULTI, places
+
+        if any(k != "한국" and k != "서울" for _, k in places(t)) or any(k in t for k in MULTI):
+            out.update(intent="worldtime", args={"text": t})
+            return out
     if _SCHEDIMG.search(t):
         out.update(intent="schedule_image", args={})
         return out
@@ -783,6 +837,11 @@ def rule_understand(text: str) -> dict:
         return out
     if _PAGE.search(t) and not _URL.search(t):
         out.update(intent="page", args={"task": t})
+        return out
+    m = _SNIP_USE.search(t)
+    if m and (m.group(2) or _snippet_exists(m.group(1).strip(" '\""))):
+        out.update(intent="snippet", args={"op": "paste" if re.search(r"(붙여|입력|쳐)", t) else "copy",
+                                            "name": m.group(1).strip(" '\"")})
         return out
     if _CLIP.search(t):
         out.update(intent="clipboard", args={"task": t})
