@@ -5,9 +5,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+# GitHub 서버에 부담을 덜 주기: 같은 브랜치에 새로 올리면 앞 실행은 멈춘다.
+# 자체 모델 긴 학습 시험(약 75분)은 뺐다. 학습은 정결 님 PC 에서 한다 (tests/test_selflm_long.py 는 PC 에서 직접 돌릴 수 있음).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,6 +26,7 @@ jobs:
 
   real-parts:
     runs-on: windows-latest
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
     steps:
@@ -33,6 +41,7 @@ jobs:
 
   new-parts:
     runs-on: windows-latest
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
     steps:
@@ -61,6 +70,7 @@ jobs:
     # 이 서버들은 리눅스용이라 우분투에서 돌린다. 자비스 코드는 같다.
     # 24.04 고정: 설정 파일을 Dovecot 2.3·Postfix 3.8 기준으로 맞춰 확인함 (최신 우분투는 Dovecot 2.4 라 설정 문법이 다름)
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
     steps:
@@ -90,6 +100,7 @@ jobs:
 
   with-ollama:
     runs-on: windows-latest
+    timeout-minutes: 30
     # 0.6b 는 비교용 (코드 결과가 틀리는 걸 확인함). 실패해도 전체를 막지 않음
     continue-on-error: ${{ matrix.model == 'qwen3:0.6b' }}
     strategy:
@@ -121,36 +132,9 @@ jobs:
       - name: 언어 부품까지 붙인 확인 (이해, 대화, 코드 쓰기, 메모장 화면 보고 다음 걸음 고르기)
         run: python -m pytest -v -s -rs tests/test_windows_ollama.py
 
-  selflm-long:
-    # 자체 모델이 실제 Qwen3 1.7B 에게 오래 배워서 일을 넘겨받는지 재기 (그래픽카드 없는 환경이라 CPU)
-    runs-on: windows-latest
-    timeout-minutes: 120
-    env:
-      PYTHONUTF8: "1"
-      JARVIS_SELFLM_LONG: "1"
-      JARVIS_LANGUAGE_MODEL: "qwen3:1.7b"
-      JARVIS_STUDY_MIN: "25"
-      JARVIS_TRAIN_MIN: "25"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python -m pip install --upgrade pip
-      - run: pip install ".[dev,selflm]"
-      - name: Ollama 받아서 띄우기
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip -OutFile ollama.zip
-          Expand-Archive ollama.zip -DestinationPath ollama
-          Start-Process -FilePath .\ollama\ollama.exe -ArgumentList "serve" -WindowStyle Hidden
-          Start-Sleep -Seconds 10
-          .\ollama\ollama.exe pull qwen3:1.7b
-      - name: 공부 -> 학습 -> 넘겨받기 두 번
-        run: python -m pytest -v -s -rs tests/test_selflm_long.py
-
   install-script:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
