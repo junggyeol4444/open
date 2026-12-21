@@ -124,6 +124,13 @@ class ChatOps:
     def settings(self) -> dict:
         return self._r("GET", "/open/v1/chats/settings")
 
+    def blind(self, chat_channel_id: str, message_time: int, sender_channel_id: str) -> None:
+        """채팅 가리기: POST /open/v1/chats/blind-message (권한 '채팅 메시지 쓰기'). 400 스트리머 아님, 403 권한 없음, 404 없는 채팅."""
+        if not (chat_channel_id and message_time and sender_channel_id):
+            raise ValueError("그 채팅은 가리는 데 필요한 정보(채널·보낸 사람·시각)가 없어요")
+        self._r("POST", "/open/v1/chats/blind-message", {"chatChannelId": chat_channel_id, "messageTime": int(message_time),
+                                                         "senderChannelId": sender_channel_id})
+
     def update(self, **changes) -> dict:
         if "chatSlowModeSec" in changes and changes["chatSlowModeSec"] not in self.SLOW:
             raise ValueError("슬로우 모드는 " + ", ".join(f"{x}초" for x in self.SLOW[1:]) + " 중에서만 돼요")
@@ -133,6 +140,48 @@ class ChatOps:
         body.update(changes)
         self._r("PUT", "/open/v1/chats/settings", body)
         return body
+
+
+class ChannelInfo:
+    """내 채널 정보 (공식 문서 User·Channel).
+    - GET /open/v1/users/me (권한 '유저 정보 조회') -> channelId, channelName
+    - GET /open/v1/channels?channelIds=.. (Client 인증, 20개까지) -> channelName, followerCount, verifiedMark
+    - GET /open/v1/channels/followers?page=&size=(1~50) (권한 '채널 팔로워 조회') -> channelId, channelName, createdDate
+    - GET /open/v1/channels/subscribers?page=&size=&sort=RECENT|LONGER (권한 '채널 구독자 조회') -> channelName, month, tierNo, createdDate"""
+
+    def __init__(self, auth: "ChzzkAuth", request=None, client_request=None) -> None:
+        self.auth = auth
+        self._request = request
+        self._client_request = client_request
+
+    def _r(self, path: str) -> dict:
+        return (self._request or _req)("GET", path, token=self.auth.token())
+
+    def me(self) -> dict:
+        return self._r("/open/v1/users/me")
+
+    def channel(self, channel_id: str) -> dict:
+        app = self.auth.store.get_json("chzzk:app") or {}
+        q = urllib.parse.urlencode({"channelIds": channel_id})
+        c = (self._client_request or _client_req)(f"/open/v1/channels?{q}", app.get("client_id", ""), app.get("client_secret", ""))
+        data = c.get("data") or []
+        return data[0] if data else {}
+
+    def _pages(self, path: str, extra: dict | None = None, max_pages: int = 4) -> tuple[list[dict], bool]:
+        out = []
+        for page in range(max_pages):
+            q = urllib.parse.urlencode({"page": page, "size": 50, **(extra or {})})
+            data = list(self._r(f"{path}?{q}").get("data") or [])
+            out += data
+            if len(data) < 50:
+                return out, False
+        return out, True
+
+    def followers(self, max_pages: int = 4) -> tuple[list[dict], bool]:
+        return self._pages("/open/v1/channels/followers", None, max_pages)
+
+    def subscribers(self, max_pages: int = 20) -> tuple[list[dict], bool]:
+        return self._pages("/open/v1/channels/subscribers", {"sort": "RECENT"}, max_pages)
 
 
 def settings_text(st: dict) -> str:
@@ -323,7 +372,9 @@ class ChzzkChat:
             self.on_donation(d)
         elif name == "CHAT" and isinstance(data, dict):
             c = {"nick": (data.get("profile") or {}).get("nickname", ""), "text": data.get("content", ""),
-                 "t": (data.get("messageTime") or time.time() * 1000) / 1000}
+                 "t": (data.get("messageTime") or time.time() * 1000) / 1000,
+                 # 채팅 가리기(blind-message)에 필요한 값 (공식 문서: chatChannelId, messageTime, senderChannelId)
+                 "chan": data.get("channelId", ""), "sender": data.get("senderChannelId", ""), "ms": data.get("messageTime")}
             self.recent.append(c)
             self.on_chat(c)
 

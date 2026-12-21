@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel",
 ]
 
 
@@ -93,6 +93,7 @@ class Thinker:
         self.file_roots = None             # 파일 찾기 폴더 (None 이면 바탕 화면·다운로드·문서 등)
         self.clipboard_reader = None       # 시험용으로 바꿔 끼움
         self.last_private = False
+        self.last_chat_shown = ("", [])
         self.foreground_reader = None      # 시험용으로 바꿔 끼움
         self.screen_grabber = None         # 시험용으로 바꿔 끼움
         self.app = None                    # app 이 정해 줌 (상황 보고)
@@ -1121,10 +1122,13 @@ class Thinker:
             lang = self._part(Kind.LANGUAGE)
             body = "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-150:])
             if lang is None:
-                return Outcome(True, "최근 채팅:\n" + "\n".join(body.splitlines()[-15:]))
+                return Outcome(True, "최근 채팅:\n" + "\n".join(body.splitlines()[-15:]), {"private": True})
             return Outcome(True, str(lang.call(mode="chat", text="방송 채팅을 세 줄로 요약해. 시청자들이 궁금해하거나 원하는 걸 먼저. 없는 내용은 쓰지 마.",
-                                                context=f"[최근 {where} 채팅]\n" + body, private=True)))
-        return Outcome(True, f"최근 {where} 채팅 {min(len(msgs), 15)}개:\n" + "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-15:]))
+                                                context=f"[최근 {where} 채팅]\n" + body, private=True)), {"private": True})
+        shown = msgs[-15:]
+        self.last_chat_shown = (where, shown)   # '채팅 3번 가려줘'에서 씀 (램에만)
+        return Outcome(True, f"최근 {where} 채팅 {len(shown)}개 (시청자 글이라 대화 기록에 안 남겨요):\n"
+                       + "\n".join(f"{i}. {m['nick']}: {m['text']}" for i, m in enumerate(shown, 1)), {"private": True})
 
     def _chat_answers(self) -> Outcome:
         """시청자가 자주 묻는 질문에 답할 말 초안 (채팅에 보내지는 않음)."""
@@ -1741,7 +1745,7 @@ class Thinker:
 
         ops = (self.chat_ops_factory or (lambda: ChatOps(ChzzkAuth(SecretStore(self.data_dir)))))()
         op = a.get("op")
-        need = {"send": "채팅 메시지 쓰기", "notice": "채팅 공지 쓰기", "settings": "채팅 설정 조회", "set": "채팅 설정 조회·변경"}.get(op, "")
+        need = {"send": "채팅 메시지 쓰기", "blind": "채팅 메시지 쓰기", "notice": "채팅 공지 쓰기", "settings": "채팅 설정 조회", "set": "채팅 설정 조회·변경"}.get(op, "")
         try:
             if op in ("send", "notice"):
                 msg = str(a.get("message") or "").strip()
@@ -1757,6 +1761,26 @@ class Thinker:
                     return Outcome(True, f"치지직 채팅창에 보냈어요: {msg}")
                 ops.notice(msg)
                 return Outcome(True, f"치지직 채팅 공지로 올렸어요: {msg}")
+            if op == "blind":
+                where, shown = self.last_chat_shown
+                chat = getattr(self.app, "chzzk", None)
+                pool = list(getattr(chat, "recent", []) or [])
+                n, nick = int(a.get("n") or 0), str(a.get("nick") or "").strip()
+                if n:
+                    if where != "치지직" or not 1 <= n <= len(shown):
+                        return Outcome(False, "몇 번 채팅인지 모르겠어요. 먼저 '방송 채팅 보여줘'로 번호를 보고 말해 주세요.")
+                    m = shown[n - 1]
+                elif nick:
+                    mine = [x for x in pool if x.get("nick") == nick]
+                    if not mine:
+                        return Outcome(False, f"최근 치지직 채팅에서 '{nick}' 의 글을 못 찾았어요.")
+                    m = mine[-1]
+                else:
+                    return Outcome(False, "어떤 채팅을 가릴지 말해 주세요. 예: 채팅 3번 가려줘, ○○ 채팅 가려줘")
+                if not self.gate.allow("chzzk_blind", f"치지직 채팅을 가릴까요? (시청자 모두에게서 가려져요)\n{m.get('nick')}: {m.get('text', '')[:80]}"):
+                    return Outcome(False, "알겠어요, 가리지 않았어요.")
+                ops.blind(m.get("chan", ""), m.get("ms") or 0, m.get("sender", ""))
+                return Outcome(True, f"{m.get('nick')} 님의 채팅을 가렸어요.", {"private": True})
             cur = ops.settings()
             if op == "settings":
                 return Outcome(True, "지금 치지직 채팅 설정: " + settings_text(cur))
@@ -1772,6 +1796,64 @@ class Thinker:
             return Outcome(False, str(e))
         except Exception as e:
             return Outcome(False, f"치지직 채팅을 다루지 못했어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
+
+    channel_info_factory = None   # 시험용
+
+    def _do_chzzk_channel(self, a, u, text) -> Outcome:
+        """'내 채널 팔로워 몇 명이야', '최근 팔로워 누구야', '구독자 몇 명이야'. 팔로워 수는 날짜별 숫자만 남겨 늘어난 걸 알려 줌."""
+        import json as json_
+        from datetime import date as date_
+        from datetime import timedelta as td_
+
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.core.atomic import write_json
+        from jarvis.remote.chzzk import ChannelInfo, ChzzkAuth
+
+        ci = (self.channel_info_factory or (lambda: ChannelInfo(ChzzkAuth(SecretStore(self.data_dir)))))()
+        op = a.get("op") or "count"
+        need = {"count": "유저 정보 조회", "followers": "채널 팔로워 조회", "subscribers": "채널 구독자 조회"}[op]
+        try:
+            if op == "followers":
+                rows, more = ci.followers()
+                rows.sort(key=lambda x: str(x.get("createdDate", "")), reverse=True)
+                if not rows:
+                    return Outcome(True, "팔로워가 아직 없어요.")
+                lines = [f"{i}. {x.get('channelName', '')} ({str(x.get('createdDate', ''))[:16].replace('T', ' ')})" for i, x in enumerate(rows[:10], 1)]
+                tail = f"\n(팔로워가 많아서 {len(rows)}명까지만 보고 고른 거라, 더 최근 팔로워가 빠졌을 수 있어요)" if more else ""
+                return Outcome(True, "최근 팔로워 (시청자 정보라 대화 기록에 안 남겨요):\n" + "\n".join(lines) + tail, {"private": True})
+            if op == "subscribers":
+                rows, more = ci.subscribers()
+                if not rows:
+                    return Outcome(True, "구독자가 아직 없어요.")
+                t2 = sum(1 for x in rows if int(x.get("tierNo") or 1) == 2)
+                head = f"구독자 {len(rows)}명{' 넘게' if more else ''}" + (f" (2티어 {t2}명)" if t2 else "")
+                recent = ", ".join(f"{x.get('channelName', '')}({x.get('month', '?')}개월)" for x in rows[:5])
+                return Outcome(True, f"{head}. 최근 구독: {recent}", {"private": True})
+            me = ci.me()
+            ch = ci.channel(me.get("channelId", ""))
+            n = ch.get("followerCount")
+            if n is None:
+                return Outcome(False, "팔로워 수를 못 읽었어요 (채널 정보가 비어 있어요).")
+            f = _Path(self.data_dir or ".") / "stream_stats" / "followers.json"
+            try:
+                hist = json_.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                hist = {}
+            today = date_.today().isoformat()
+            hist[today] = int(n)
+            write_json(f, hist, indent=1)
+            msg = f"{ch.get('channelName') or me.get('channelName', '')} 채널 팔로워 {int(n):,}명이에요."
+            yday = hist.get((date_.today() - td_(days=1)).isoformat())
+            week = hist.get((date_.today() - td_(days=7)).isoformat())
+            if yday is not None:
+                msg += f" 어제보다 {int(n) - yday:+,}명."
+            if week is not None:
+                msg += f" 일주일 전보다 {int(n) - week:+,}명."
+            if yday is None and week is None and len(hist) == 1:
+                msg += " 오늘부터 숫자를 남겨 두고, 다음에 물어보시면 얼마나 늘었는지 알려 드릴게요."
+            return Outcome(True, msg)
+        except Exception as e:
+            return Outcome(False, f"치지직 채널 정보를 못 읽었어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
 
     # --- 치지직 방송 설정 · 원격 켜기 --------------------------------------------------
     live_setting_factory = None   # 시험용

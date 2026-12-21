@@ -667,6 +667,16 @@ def rule_understand(text: str) -> dict:
         if any(k != "한국" and k != "서울" for _, k in places(t)) or any(k in t for k in MULTI):
             out.update(intent="worldtime", args={"text": t})
             return out
+    if re.search(r"채팅\S*\s*(\d+\s*번\S*\s*)?(좀\s*)?(가려|블라인드|숨겨)", t):
+        m = re.search(r"(\d+)\s*번", t)
+        nk = re.search(r"^(.+?)\s*(?:님)?\s*(?:의|이|가)?\s*(?:마지막\s*)?채팅", t)
+        nick = nk.group(1).strip() if nk and not m and not re.search(r"(방금|아까|그|저|이|치지직|방송)$", nk.group(1).strip()) else ""
+        out.update(intent="chzzk_chat", args={"op": "blind", "n": int(m.group(1)) if m else 0, "nick": nick})
+        return out
+    if re.search(r"(팔로워|팔로우|구독자)", t) and re.search(r"(몇\s*명|수|누구|최근|새로|늘었|얼마|알려|보여)", t) and not re.search(r"(만\s*채팅|전용|모드)", t):
+        op = "subscribers" if "구독자" in t else ("followers" if re.search(r"(누구|최근|새로\s*팔로)", t) else "count")
+        out.update(intent="chzzk_channel", args={"op": op})
+        return out
     m = _CHAT_NOTICE.search(t)
     if m:
         out.update(intent="chzzk_chat", args={"op": "notice", "message": m.group(4).strip(" '\"“”")})
