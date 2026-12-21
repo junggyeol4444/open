@@ -130,3 +130,14 @@ def test_no_wake_word_no_answer(models, voice):
     sil = np.zeros(16000, dtype=np.float32)
     src = ArraySource(np.concatenate([sil, _load(f"{voice}_cmd.wav"), sil]))
     assert SherpaKoreanWake(cfg).wait(source=src) == "end"
+
+
+def test_wake_word_close_sounds():
+    """음성 인식이 살짝 다르게 적은 호출어는 받고, 다른 말은 안 받는다."""
+    from jarvis.parts.sherpa import heard_wake
+
+    w = ["자비스"]
+    for ok in ["자비스.", "자비세.", "자비스야 불 꺼줘", "어 자비시"]:
+        assert heard_wake(ok, w), ok
+    for no in ["자기 20.", "자비심이 많다", "차비 줘", "오늘 날씨 어때?", "제압이 씬", "비스킷"]:
+        assert not heard_wake(no, w), no

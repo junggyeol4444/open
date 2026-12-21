@@ -156,9 +156,52 @@ class ArraySource:
         return np.pad(f, (0, self.n - len(f))) if len(f) < self.n else f
 
 
+_CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+_JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+_JONG = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"
+
+
+def jamo(s: str) -> str:
+    """한글 음절을 자모로 풀기 ("자비스" -> "ㅈㅏㅂㅣㅅㅡ"). 한글이 아닌 글자는 그대로."""
+    out = []
+    for ch in s:
+        c = ord(ch) - 0xAC00
+        if 0 <= c < 11172:
+            out += [_CHO[c // 588], _JUNG[(c % 588) // 28]]
+            if c % 28:
+                out.append(_JONG[c % 28])
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _edit(a: str, b: str) -> int:
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
 def heard_wake(text: str, words: list[str]) -> bool:
+    """호출어가 들렸는지. 그대로 있으면 바로 맞음.
+    세 글자 이상 호출어는 자모 하나만 다른 소리도 받는다: 음성 인식이 "자비스"를 "자비세"로 적는 일이 있어서
+    (윈도우 CI, Edge 여자 목소리로 확인). "자기"·"자비심"처럼 둘 이상 다르면 받지 않는다."""
     t = norm(text)
-    return any(norm(w) and norm(w) in t for w in words)
+    for w in words:
+        w = norm(w)
+        if not w:
+            continue
+        if w in t:
+            return True
+        if len(w) >= 3:
+            jw = jamo(w)
+            for i in range(len(t) - len(w) + 1):
+                if _edit(jamo(t[i:i + len(w)]), jw) <= 1:
+                    return True
+    return False
 
 
 class SherpaKoreanWake(Part):
