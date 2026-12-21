@@ -21,7 +21,8 @@ def gather(j, now: datetime | None = None) -> dict:
     now = now or datetime.now()
     day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
     tom0, tom1 = day0 + timedelta(days=1), day0 + timedelta(days=2)
-    g: dict = {"now": now, "done": [], "open": [], "events": None, "reminders": [], "stream": None, "highlights": 0}
+    g: dict = {"now": now, "done": [], "open": [], "events": None, "reminders": [], "stream": None, "highlights": 0,
+               "followers": None}
     try:
         rows = j.memory.db.execute("SELECT text FROM todos WHERE state=1 AND done_t>=? ORDER BY done_t",
                                    (day0.timestamp(),)).fetchall()
@@ -40,6 +41,9 @@ def gather(j, now: datetime | None = None) -> dict:
     rep = last_report(j.cfg.data_dir)
     if rep and rep.get("start", 0) >= day0.timestamp():
         g["stream"] = rep
+    from jarvis.mind.followers import change
+
+    g["followers"] = change(j.cfg.data_dir, 1, now.date())
     f = Path(j.cfg.data_dir) / "highlights" / f"{now:%Y-%m-%d}.txt"
     if f.exists():
         g["highlights"] = len([x for x in f.read_text(encoding="utf-8").splitlines() if x.strip()])
@@ -68,6 +72,9 @@ def compose(g: dict) -> str:
             lines.append(f"- 내일 일정 {len(evs)}개: " + ", ".join(items))
         else:
             lines.append("- 내일 일정은 없어요.")
+    c = g.get("followers")
+    if c is not None:
+        lines.append(f"- 팔로워 {c[0]:,}명 (어제보다 {c[1]:+,}명)")
     tomorrow = (now + timedelta(days=1)).date()
     rem = [(d, t) for d, t in g["reminders"] if datetime.fromtimestamp(d).date() == tomorrow]
     if rem:

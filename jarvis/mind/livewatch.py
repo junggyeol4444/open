@@ -154,6 +154,7 @@ class StreamAuto:
         self.notify = notify
         self.live: bool | None = None   # 처음 한 번은 알리지 않고 지금 상태만 앎
         self.started_at = 0.0
+        self.followers_at_start: int | None = None
 
     def tick(self) -> None:
         from jarvis.core.part import Kind
@@ -180,8 +181,13 @@ class StreamAuto:
             self.notify(self.on_end())
 
     def on_start(self) -> str:
+        from jarvis.mind.followers import fetch_count, record
+
         on = []
         app = self.app
+        self.followers_at_start = fetch_count(app)
+        if self.followers_at_start is not None:
+            record(app.cfg.data_dir, self.followers_at_start)
         try:
             app.start_bridges(self.notify)
             if app.chzzk is not None:
@@ -208,6 +214,14 @@ class StreamAuto:
         if not self.started_at:   # 자비스가 켜지기 전부터 하던 방송: 시작 시각을 모름
             return "방송이 끝났어요. 수고하셨어요. (자비스가 켜지기 전에 시작한 방송이라 요약은 못 해요)"
         n = stream_numbers(app, self.started_at)
+        from jarvis.mind.followers import fetch_count, record
+
+        end_f = fetch_count(app)
+        if end_f is not None:
+            record(app.cfg.data_dir, end_f)
+            if self.followers_at_start is not None:
+                n["followers_gain"] = end_f - self.followers_at_start
+            n["followers"] = end_f
         try:
             save_numbers(app.cfg.data_dir, n)
             app.memory.add("stream", f"방송 {n['minutes']}분, 채팅 {n['chzzk_chats'] + n['youtube_chats']}개, "
@@ -315,6 +329,9 @@ class LiveWatch:
         from jarvis.mind.routine import TriggerWatch
 
         self.triggers = TriggerWatch(app.cfg.data_dir, self._run_routine)
+        from jarvis.mind.followers import DailyFollowers
+
+        self.followers = DailyFollowers(app)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -338,6 +355,10 @@ class LiveWatch:
                 self.notify(m)
         except Exception as e:
             log.info("페이지 감시 실패: %s", e)
+        try:   # 팔로워 수 하루 한 번 (치지직 연결이 있을 때)
+            self.followers.tick()
+        except Exception as e:
+            log.info("팔로워 수 기록 실패: %s", e)
         try:   # 다운로드 끝 알림
             w = getattr(self.app, "dlwatch", None)
             m = w.check() if w is not None else None

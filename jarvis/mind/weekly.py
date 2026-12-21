@@ -53,6 +53,16 @@ def weekly(j, now: datetime | None = None, gap_cap: float = 1800.0) -> str:
         chats = sum(int(r.get("chzzk_chats", 0)) + int(r.get("youtube_chats", 0)) for r in reps)
         don = sum(int(r.get("donation_total", 0)) for r in reps)
         lines.append(f"- 방송 {len(reps)}번, 모두 {_hm(mins * 60)}: 채팅 {chats:,}개, 후원 {don:,}원")
+    from jarvis.mind.followers import change
+
+    c = change(j.cfg.data_dir, 7, now.date())
+    if c is not None:
+        lines.append(f"- 팔로워 {c[0]:,}명 (일주일 전보다 {c[1]:+,}명)")
+    subs_n = 0
+    for r in reps:
+        subs_n += int(r.get("sub_count", 0))
+    if subs_n:
+        lines.append(f"- 방송 중 새 구독 {subs_n}번")
     hl = 0
     for i in range(7):
         f = Path(j.cfg.data_dir) / "highlights" / f"{(day0 + timedelta(days=i)):%Y-%m-%d}.txt"

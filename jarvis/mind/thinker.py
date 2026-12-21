@@ -1801,12 +1801,7 @@ class Thinker:
 
     def _do_chzzk_channel(self, a, u, text) -> Outcome:
         """'내 채널 팔로워 몇 명이야', '최근 팔로워 누구야', '구독자 몇 명이야'. 팔로워 수는 날짜별 숫자만 남겨 늘어난 걸 알려 줌."""
-        import json as json_
-        from datetime import date as date_
-        from datetime import timedelta as td_
-
         from jarvis.connect.secrets import SecretStore
-        from jarvis.core.atomic import write_json
         from jarvis.remote.chzzk import ChannelInfo, ChzzkAuth
 
         ci = (self.channel_info_factory or (lambda: ChannelInfo(ChzzkAuth(SecretStore(self.data_dir)))))()
@@ -1834,22 +1829,18 @@ class Thinker:
             n = ch.get("followerCount")
             if n is None:
                 return Outcome(False, "팔로워 수를 못 읽었어요 (채널 정보가 비어 있어요).")
-            f = _Path(self.data_dir or ".") / "stream_stats" / "followers.json"
-            try:
-                hist = json_.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                hist = {}
-            today = date_.today().isoformat()
-            hist[today] = int(n)
-            write_json(f, hist, indent=1)
+            from jarvis.mind import followers as fl
+
+            d = _Path(self.data_dir or ".")
+            first = not fl.history(d)
+            fl.record(d, int(n))
             msg = f"{ch.get('channelName') or me.get('channelName', '')} 채널 팔로워 {int(n):,}명이에요."
-            yday = hist.get((date_.today() - td_(days=1)).isoformat())
-            week = hist.get((date_.today() - td_(days=7)).isoformat())
-            if yday is not None:
-                msg += f" 어제보다 {int(n) - yday:+,}명."
-            if week is not None:
-                msg += f" 일주일 전보다 {int(n) - week:+,}명."
-            if yday is None and week is None and len(hist) == 1:
+            c1, c7 = fl.change(d, 1), fl.change(d, 7)
+            if c1 is not None:
+                msg += f" 어제보다 {c1[1]:+,}명."
+            if c7 is not None:
+                msg += f" 일주일 전보다 {c7[1]:+,}명."
+            if first:
                 msg += " 오늘부터 숫자를 남겨 두고, 다음에 물어보시면 얼마나 늘었는지 알려 드릴게요."
             return Outcome(True, msg)
         except Exception as e:

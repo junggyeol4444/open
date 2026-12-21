@@ -214,7 +214,14 @@ class Jarvis:
                 if self.cfg.connect.chzzk_read_donations:
                     self._say_later(f"{d['nick']}님 {d['amount']}원 후원 감사합니다. {d['text']}")
 
-            self.chzzk = ChzzkChat(ChzzkAuth(store), on_chat=on_chat, on_donation=on_donation)
+            def on_subscription(d):
+                from jarvis.remote.chzzk import subscription_line
+
+                notify(subscription_line(d))
+                if self.cfg.connect.chzzk_read_donations:
+                    self._say_later(f"{d['nick']}님 구독 감사합니다.")
+
+            self.chzzk = ChzzkChat(ChzzkAuth(store), on_chat=on_chat, on_donation=on_donation, on_subscription=on_subscription)
             self.chzzk.start()
         tok = store.get("discord:token")
         if self.discord is None and tok:

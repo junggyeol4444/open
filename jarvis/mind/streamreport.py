@@ -45,12 +45,13 @@ def stream_numbers(app, start: float, end: float | None = None) -> dict:
     ytchats = _within(getattr(yt, "recent", []), start, end)
     dons = _within(getattr(ch, "donations", []), start, end)
     supers = _within(getattr(yt, "superchats", []), start, end)
+    subs = _within(getattr(ch, "subs", []), start, end)
     return {
         "start": start, "end": end, "minutes": int((end - start) / 60),
         "chzzk_chats": len(chats), "youtube_chats": len(ytchats),
         "chatters": len({m.get("nick") for m in chats + ytchats if m.get("nick")}),
         "donation_count": len(dons), "donation_total": sum(int(d.get("amount") or 0) for d in dons),
-        "superchat_count": len(supers),
+        "superchat_count": len(supers), "sub_count": len(subs),
         "highlights": _highlights(app.cfg.data_dir, start, end),
         "_chats": chats + ytchats, "_dons": dons,
     }
@@ -76,6 +77,10 @@ def report_text(n: dict) -> str:
             top = max(n["_dons"], key=lambda d: int(d.get("amount") or 0))
             line += f" (가장 큰 후원 {top.get('nick', '')}님 {int(top.get('amount') or 0):,}원)"
         lines.append(line)
+    if n.get("sub_count"):
+        lines.append(f"- 새 구독: {n['sub_count']}번")
+    if n.get("followers_gain") is not None:
+        lines.append(f"- 팔로워: 방송 중 {n['followers_gain']:+,}명 (지금 {n['followers']:,}명)")
     if n["superchat_count"]:
         lines.append(f"- 유튜브 슈퍼챗: {n['superchat_count']}번")
     if n["highlights"]:

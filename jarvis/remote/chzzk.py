@@ -293,13 +293,16 @@ def faq(messages: list[str], top: int = 5) -> list[tuple[str, int]]:
 
 
 class ChzzkChat:
-    def __init__(self, auth: ChzzkAuth, on_chat=None, request=None, connect=None, on_donation=None) -> None:
+    def __init__(self, auth: ChzzkAuth, on_chat=None, request=None, connect=None, on_donation=None, on_subscription=None) -> None:
         self.auth = auth
         self._request = request
         self.on_chat = on_chat or (lambda c: None)
         self.on_donation = on_donation or (lambda d: None)
         self.donations: deque = deque(maxlen=300)
         self.donation_ok = None  # 후원 구독이 되었는지 (권한이 없으면 False)
+        self.on_subscription = on_subscription or (lambda d: None)
+        self.subs: deque = deque(maxlen=300)
+        self.subscription_ok = None  # 구독 이벤트 구독이 되었는지 (앱에 '구독 조회' 권한이 없으면 False)
         self._connect = connect
         self.recent: deque = deque(maxlen=500)
         self._stop = threading.Event()
@@ -359,6 +362,12 @@ class ChzzkChat:
                 except Exception as e:
                     self.donation_ok = False
                     log.info("치지직 후원 구독 실패 (앱에 '후원 조회' 권한 필요): %s", e)
+                try:  # 공식 문서: POST /open/v1/sessions/events/subscribe/subscription ('구독 조회' 권한)
+                    self.request("POST", "/open/v1/sessions/events/subscribe/subscription?" + q, body={}, token=self.auth.token())
+                    self.subscription_ok = True
+                except Exception as e:
+                    self.subscription_ok = False
+                    log.info("치지직 구독 이벤트 구독 실패 (앱에 '구독 조회' 권한 필요): %s", e)
             elif data.get("type") == "subscribed":
                 self.connected = True
         elif name == "DONATION" and isinstance(data, dict):
@@ -370,6 +379,13 @@ class ChzzkChat:
                  "kind": data.get("donationType", "CHAT"), "t": time.time()}
             self.donations.append(d)
             self.on_donation(d)
+        elif name == "SUBSCRIPTION" and isinstance(data, dict):
+            # 공식 문서 필드: subscriberChannelId, subscriberNickname, tierNo(1|2), tierName, month
+            # (month 설명은 문서 글이 깨져 있어 정확한 뜻을 확인 못 해서 알림에는 쓰지 않음)
+            d = {"nick": data.get("subscriberNickname", "") or "익명", "tier": int(data.get("tierNo") or 1),
+                 "tier_name": data.get("tierName", ""), "month": data.get("month"), "t": time.time()}
+            self.subs.append(d)
+            self.on_subscription(d)
         elif name == "CHAT" and isinstance(data, dict):
             c = {"nick": (data.get("profile") or {}).get("nickname", ""), "text": data.get("content", ""),
                  "t": (data.get("messageTime") or time.time() * 1000) / 1000,
@@ -398,6 +414,10 @@ class ChzzkChat:
 
     def stop(self) -> None:
         self._stop.set()
+
+
+def subscription_line(d: dict) -> str:
+    return f"⭐ {d['nick']}님 구독" + (f" ({d['tier_name']})" if d.get("tier_name") else f" (티어 {d.get('tier', 1)})")
 
 
 def donation_line(d: dict) -> str:
