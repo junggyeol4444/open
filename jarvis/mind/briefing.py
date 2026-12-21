@@ -34,7 +34,8 @@ def gather(j, now: datetime | None = None) -> dict:
             out["mails"] = reg.get(Kind.MAIL).call(op="recent", limit=10, unread_only=True)["items"]
         except Exception as e:
             log.info("보고: 메일 못 봄 %s", e)
-    end = now.replace(hour=23, minute=59, second=59)
+    # 오늘 끝까지, 밤늦게는 앞으로 6시간까지 (밤 11시 50분에 10분 뒤 알림이 빠지던 것 고침)
+    end = max(now.replace(hour=23, minute=59, second=59), now + timedelta(hours=6))
     out["reminders"] = j.memory.upcoming_reminders(end.timestamp(), now.timestamp())
     out["todos"] = j.memory.todos()[:5]
     out["news"] = []
@@ -78,7 +79,10 @@ def compose(g: dict) -> str:
         else:
             lines.append("- 안 읽은 메일은 없어요.")
     if g["reminders"]:
-        lines.append("- 오늘 알림: " + ", ".join(f"{datetime.fromtimestamp(d):%H:%M} {t}" for d, t in g["reminders"][:5]))
+        day0 = g["now"].date()
+        lines.append("- 다가오는 알림: " + ", ".join(
+            (f"{datetime.fromtimestamp(d):%H:%M}" if datetime.fromtimestamp(d).date() == day0 else f"내일 {datetime.fromtimestamp(d):%H:%M}") + f" {t}"
+            for d, t in g["reminders"][:5]))
     if g["schedules"]:
         lines.append("- 오늘 할 예약: " + ", ".join(f"{datetime.fromtimestamp(s[4]):%H:%M} {s[2]}" for s in g["schedules"][:5]))
     if g.get("todos"):

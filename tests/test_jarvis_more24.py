@@ -80,6 +80,6 @@ def test_evening_and_weekly_show_followers(cfg):
     fl.record(j.cfg.data_dir, 900, today - timedelta(days=7))
     fl.record(j.cfg.data_dir, 950, today - timedelta(days=1))
     fl.record(j.cfg.data_dir, 960, today)
-    assert "팔로워 960명 (어제보다 +10명)" in j.handle("오늘 하루 정리해줘")
-    assert "팔로워 960명 (일주일 전보다 +60명)" in j.handle("이번 주 정리해줘")
+    assert "치지직 팔로워 960명 (어제보다 +10명)" in j.handle("오늘 하루 정리해줘")
+    assert "치지직 팔로워 960명 (일주일 전보다 +60명)" in j.handle("이번 주 정리해줘")
     j.close()

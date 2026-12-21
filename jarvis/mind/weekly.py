@@ -57,7 +57,10 @@ def weekly(j, now: datetime | None = None, gap_cap: float = 1800.0) -> str:
 
     c = change(j.cfg.data_dir, 7, now.date())
     if c is not None:
-        lines.append(f"- 팔로워 {c[0]:,}명 (일주일 전보다 {c[1]:+,}명)")
+        lines.append(f"- 치지직 팔로워 {c[0]:,}명 (일주일 전보다 {c[1]:+,}명)")
+    y = change(j.cfg.data_dir, 7, now.date(), "youtube")
+    if y is not None:
+        lines.append(f"- 유튜브 구독자 {y[0]:,}명 (일주일 전보다 {y[1]:+,}명, 유튜브 숫자는 대략)")
     subs_n = 0
     for r in reps:
         subs_n += int(r.get("sub_count", 0))

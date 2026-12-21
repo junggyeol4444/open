@@ -673,6 +673,13 @@ def rule_understand(text: str) -> dict:
         nick = nk.group(1).strip() if nk and not m and not re.search(r"(방금|아까|그|저|이|치지직|방송)$", nk.group(1).strip()) else ""
         out.update(intent="chzzk_chat", args={"op": "blind", "n": int(m.group(1)) if m else 0, "nick": nick})
         return out
+    if re.search(r"(유튜브|유튭|youtube)", t, re.I) and re.search(r"(구독자|조회\s*수|조회수|영상\s*(통계|반응)|채널\s*(통계|정보|숫자))", t) \
+            and not re.search(r"(채팅|슈퍼챗|썸네일|라이브\s*채팅)", t):
+        out.update(intent="youtube_stats", args={"op": "videos" if re.search(r"(조회|영상)", t) else "subs"})
+        return out
+    if re.search(r"(최근|지난|새)\s*영상\S*\s*(조회\s*수|조회수|반응|좋아요)", t):
+        out.update(intent="youtube_stats", args={"op": "videos"})
+        return out
     if re.search(r"(팔로워|팔로우|구독자)", t) and re.search(r"(몇\s*명|수|누구|최근|새로|늘었|얼마|알려|보여)", t) and not re.search(r"(만\s*채팅|전용|모드)", t):
         op = "subscribers" if "구독자" in t else ("followers" if re.search(r"(누구|최근|새로\s*팔로)", t) else "count")
         out.update(intent="chzzk_channel", args={"op": op})

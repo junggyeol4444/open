@@ -44,6 +44,7 @@ def gather(j, now: datetime | None = None) -> dict:
     from jarvis.mind.followers import change
 
     g["followers"] = change(j.cfg.data_dir, 1, now.date())
+    g["yt_subs"] = change(j.cfg.data_dir, 1, now.date(), "youtube")
     f = Path(j.cfg.data_dir) / "highlights" / f"{now:%Y-%m-%d}.txt"
     if f.exists():
         g["highlights"] = len([x for x in f.read_text(encoding="utf-8").splitlines() if x.strip()])
@@ -74,7 +75,10 @@ def compose(g: dict) -> str:
             lines.append("- 내일 일정은 없어요.")
     c = g.get("followers")
     if c is not None:
-        lines.append(f"- 팔로워 {c[0]:,}명 (어제보다 {c[1]:+,}명)")
+        lines.append(f"- 치지직 팔로워 {c[0]:,}명 (어제보다 {c[1]:+,}명)")
+    y = g.get("yt_subs")
+    if y is not None:
+        lines.append(f"- 유튜브 구독자 {y[0]:,}명 (어제보다 {y[1]:+,}명, 유튜브 숫자는 대략)")
     tomorrow = (now + timedelta(days=1)).date()
     rem = [(d, t) for d, t in g["reminders"] if datetime.fromtimestamp(d).date() == tomorrow]
     if rem:

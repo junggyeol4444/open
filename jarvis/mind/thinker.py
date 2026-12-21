@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats",
 ]
 
 
@@ -1845,6 +1845,48 @@ class Thinker:
             return Outcome(True, msg)
         except Exception as e:
             return Outcome(False, f"치지직 채널 정보를 못 읽었어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
+
+    youtube_stats_factory = None   # 시험용
+
+    def _do_youtube_stats(self, a, u, text) -> Outcome:
+        """'유튜브 구독자 몇 명이야', '최근 영상 조회수 알려줘' (공개 숫자, API 키)."""
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.mind import followers as fl
+        from jarvis.remote.youtube import YouTubeStats
+
+        try:
+            if self.youtube_stats_factory is not None:
+                ys = self.youtube_stats_factory()
+            else:
+                key = SecretStore(self.data_dir).get("youtube:key")
+                if not key:
+                    return Outcome(False, "유튜브 API 키가 없어요. `연결.bat` 11번에서 넣어 주세요.")
+                ys = YouTubeStats(key, self.app.cfg.connect.youtube_channel_id)
+            if a.get("op") == "videos":
+                vs = ys.recent_videos(5)
+                if not vs:
+                    return Outcome(True, "올린 공개 영상이 없어요.")
+                lines = []
+                for i, v in enumerate(vs, 1):
+                    extra = "".join([f", 좋아요 {v['likes']:,}" if v["likes"] is not None else "",
+                                     f", 댓글 {v['comments']:,}" if v["comments"] is not None else ""])
+                    live = " (라이브 중)" if v["live"] == "live" else " (예정)" if v["live"] == "upcoming" else ""
+                    lines.append(f"{i}. {v['title'][:40]}{live} - {v['published'][:10]}, 조회 {v['views']:,}{extra}")
+                return Outcome(True, "최근 유튜브 영상:\n" + "\n".join(lines))
+            ch = ys.channel()
+            if ch["subs"] is None:
+                return Outcome(True, f"{ch['title']} 채널은 구독자 수를 숨겨 두어서 API 키로는 못 봐요. 영상 {ch['videos']:,}개, 전체 조회 {ch['views']:,}회.")
+            d = _Path(self.data_dir or ".")
+            fl.record(d, ch["subs"], kind="youtube")
+            msg = f"{ch['title']} 유튜브 구독자 {ch['subs']:,}명이에요 (유튜브가 세 자리까지만 알려 줘서 대략이에요). 공개 영상 {ch['videos']:,}개, 전체 조회 {ch['views']:,}회."
+            c1, c7 = fl.change(d, 1, kind="youtube"), fl.change(d, 7, kind="youtube")
+            if c1 is not None:
+                msg += f" 어제보다 {c1[1]:+,}명."
+            if c7 is not None:
+                msg += f" 일주일 전보다 {c7[1]:+,}명."
+            return Outcome(True, msg)
+        except Exception as e:
+            return Outcome(False, f"유튜브 채널 숫자를 못 읽었어요: {e}")
 
     # --- 치지직 방송 설정 · 원격 켜기 --------------------------------------------------
     live_setting_factory = None   # 시험용

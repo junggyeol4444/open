@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats",
 ]
 
 _UNDERSTAND = (
@@ -85,6 +85,7 @@ _UNDERSTAND = (
     'live_setting(치지직 방송 제목·카테고리·태그 보기·바꾸기): args {"op": "get"|"set", "field": "title"|"category"|"tags", "value": 값}. '
     'wol(다른 PC 원격으로 켜기): args {"op": "wake"|"add", "name": 이름, "mac": MAC 주소}. '
     'chzzk_channel(치지직 내 채널 팔로워 수·최근 팔로워·구독자): args {"op": "count"|"followers"|"subscribers"}. '
+    'youtube_stats(내 유튜브 구독자 수·최근 영상 조회수): args {"op": "subs"|"videos"}. '
     'chzzk_chat(치지직 채팅창에 글 보내기·공지·채팅 설정, 늘 물어봄): args {"op": "send"|"notice"|"settings"|"set"|"blind", "n": 가릴 채팅 번호, "nick": 가릴 사람 닉네임, "message": 정결 님이 말한 글 그대로, "chatSlowModeSec": 초, "chatAvailableGroup": "ALL"|"FOLLOWER"|"SUBSCRIBER"|"MANAGER", "chatEmojiMode": true/false}. '
     'random(뽑기·룰렛·주사위·동전): args {"op": "pick"|"number"|"dice"|"coin", "items": "a, b, c", "lo": 숫자, "hi": 숫자, "n": 주사위 수}. '
     'thumbnail(사진을 유튜브 썸네일 비율·크기로): args {"path": 사진, "shorts": true면 9:16}. '

@@ -123,3 +123,50 @@ class YouTubeChat:
 
     def stop(self) -> None:
         self._stop.set()
+
+
+class YouTubeStats:
+    """내 유튜브 채널 숫자 (공개 정보, API 키로 읽음). 구글 문서:
+    - channels.list(part=statistics,contentDetails, id) -> statistics.subscriberCount(세 자리 유효숫자로 내림),
+      hiddenSubscriberCount, viewCount, videoCount(공개 영상만), contentDetails.relatedPlaylists.uploads
+    - playlistItems.list(part=contentDetails, playlistId=uploads, maxResults 0~50) -> contentDetails.videoId, videoPublishedAt
+    - videos.list(part=snippet,statistics, id 50개까지) -> snippet.title, publishedAt, liveBroadcastContent,
+      statistics.viewCount/likeCount/commentCount (숫자가 글자로 옴)"""
+
+    def __init__(self, key: str, channel_id: str, get=None) -> None:
+        if not channel_id:
+            raise RuntimeError("유튜브 채널 ID 가 없어요. `연결.bat` 11번에서 넣어 주세요.")
+        self.key, self.channel_id = key, channel_id
+        self._get = get or _get
+
+    def channel(self) -> dict:
+        d = self._get("channels", {"part": "statistics,contentDetails,snippet", "id": self.channel_id, "key": self.key})
+        items = d.get("items") or []
+        if not items:
+            raise RuntimeError("유튜브 채널을 못 찾았어요 (채널 ID 를 확인해 주세요)")
+        it = items[0]
+        st = it.get("statistics") or {}
+        return {"title": (it.get("snippet") or {}).get("title", ""),
+                "subs": None if st.get("hiddenSubscriberCount") else int(st.get("subscriberCount", 0)),
+                "views": int(st.get("viewCount", 0)), "videos": int(st.get("videoCount", 0)),
+                "uploads": ((it.get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads", "")}
+
+    def recent_videos(self, n: int = 5) -> list[dict]:
+        up = self.channel()["uploads"]
+        if not up:
+            return []
+        d = self._get("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": max(1, min(n, 50)), "key": self.key})
+        ids = [(i.get("contentDetails") or {}).get("videoId") for i in d.get("items") or []]
+        ids = [i for i in ids if i]
+        if not ids:
+            return []
+        v = self._get("videos", {"part": "snippet,statistics", "id": ",".join(ids), "key": self.key})
+        out = []
+        for it in v.get("items") or []:
+            sn, st = it.get("snippet") or {}, it.get("statistics") or {}
+            out.append({"id": it.get("id", ""), "title": sn.get("title", ""), "published": sn.get("publishedAt", ""),
+                        "live": sn.get("liveBroadcastContent", "none"),
+                        "views": int(st.get("viewCount", 0)), "likes": int(st["likeCount"]) if "likeCount" in st else None,
+                        "comments": int(st["commentCount"]) if "commentCount" in st else None})
+        out.sort(key=lambda x: x["published"], reverse=True)
+        return out
