@@ -42,6 +42,7 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
 _MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서)")
 _PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
 _PLUGIN = re.compile(r"플러그인\S*\s*(\S+\s*)?(빌드|컴파일|올려|배포|적용|넣어|설치)")
@@ -420,6 +421,14 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _RECS.search(t) and not re.search(r"(시작|멈춰|중지|그만|켜|꺼)", t):
+        m = _WINPATH.search(t)
+        days = re.search(r"(\d+)\s*(일|주|달)", t)
+        older = int(days.group(1)) * {"일": 1, "주": 7, "달": 30}[days.group(2)] if days else 30
+        move = bool(re.search(r"(옮겨|정리|치워|백업)", t))
+        out.update(intent="recordings", args={"op": "move" if move else "size", "dest": m.group(1).rstrip(".,") if m else "",
+                                               "older_days": older})
         return out
     if _PREP.search(t):
         out.update(intent="stream_prep", args={})

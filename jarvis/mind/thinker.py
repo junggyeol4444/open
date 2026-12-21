@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings",
 ]
 
 
@@ -1244,6 +1244,40 @@ class Thinker:
         if not lines:
             return Outcome(True, "아직 메모가 없어요.")
         return Outcome(True, f"최근 메모 (모두 {len(lines)}개):\n" + "\n".join(lines[-15:]))
+
+    # --- 녹화 폴더 ------------------------------------------------------------
+    def _do_recordings(self, a, u, text) -> Outcome:
+        """'녹화 폴더 용량 얼마나 돼', 'E:\\녹화백업 으로 30일 지난 녹화 옮겨줘'. 옮기기만 (지우지 않음), 먼저 묻기."""
+        import shutil as sh_
+        from datetime import datetime as dt_
+        from pathlib import Path as P_
+
+        from jarvis.mind import organize as org
+
+        rec_dir, where = self._record_dir()
+        files = org.recordings(rec_dir)
+        if a.get("op") != "move":
+            if not files:
+                return Outcome(True, f"녹화 폴더({rec_dir}, {where})에 영상이 없어요.")
+            total = sum(f.stat().st_size for f in files) / 2**30
+            free = sh_.disk_usage(rec_dir).free / 2**30
+            old = dt_.fromtimestamp(files[0].stat().st_mtime)
+            return Outcome(True, f"녹화 {len(files)}개, 모두 {total:.1f}GB 예요 ({rec_dir}). 가장 오래된 건 {old:%Y-%m-%d}, "
+                                 f"드라이브 남은 공간 {free:.0f}GB. 'E:\\녹화백업 으로 30일 지난 녹화 옮겨줘'처럼 옮길 수 있어요.")
+        dest = a.get("dest") or getattr(self.app.cfg.connect, "record_archive_dir", "")
+        if not dest:
+            return Outcome(False, "어디로 옮길지 폴더를 말해 주세요. 예: E:\\녹화백업 으로 30일 지난 녹화 옮겨줘")
+        moves = org.plan_old_recordings(rec_dir, P_(dest), float(a.get("older_days") or 30))
+        if not moves:
+            return Outcome(True, f"{a.get('older_days') or 30}일보다 오래된 녹화가 없어요.")
+        size = sum(s.stat().st_size for s, _ in moves) / 2**30
+        if not self.gate.allow("organize_files", f"{rec_dir} 의 오래된 녹화 {len(moves)}개({size:.1f}GB)를 {dest} 로 옮길까요? 지우지는 않아요."):
+            return Outcome(False, "알겠어요, 옮기지 않았어요.")
+        n, errs, _ = org.apply(moves, P_(self.data_dir or ".") / "organize_logs")
+        msg = f"녹화 {n}개({size:.1f}GB)를 {dest} 로 옮겼어요. '정리 되돌려줘'로 되돌릴 수 있어요."
+        if errs:
+            msg += f"\n못 옮긴 것 {len(errs)}개: " + "; ".join(errs[:5])
+        return Outcome(n > 0, msg)
 
     # --- 방송 준비 점검 --------------------------------------------------------
     def _do_stream_prep(self, a, u, text) -> Outcome:

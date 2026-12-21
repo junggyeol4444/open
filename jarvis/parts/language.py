@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings",
 ]
 
 _UNDERSTAND = (
@@ -58,6 +58,7 @@ _UNDERSTAND = (
     'screen_translate(화면 글자를 한국어로 번역): args {}. '
     'memo(메모 남기기·보기·찾기): args {"op": "add"|"list"|"find", "text": 글, "query": 찾을 말}. '
     'stream_prep(방송 전 점검: OBS·마이크·저장 공간·채팅 연결·오늘 일정): args {}. '
+    'recordings(녹화 폴더 용량 보기, 오래된 녹화 다른 폴더로 옮기기): args {"op": "size"|"move", "dest": 옮길 폴더, "older_days": 며칠}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )

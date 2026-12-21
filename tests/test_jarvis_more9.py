@@ -45,3 +45,25 @@ def test_stream_prep(cfg):
     out = j.handle("방송 준비해줘")
     assert "대기 화면" in out and "⚠ 마이크 '마이크/AUX' 음소거돼 있어요" in out and "남은 공간" in out
     j.close()
+
+
+def test_recordings_size_and_move(cfg, tmp_path):
+    import os
+    import time
+
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    old, new = rec / "2026-10-01 20-00-00.mkv", rec / "오늘.mkv"
+    old.write_bytes(b"x" * 1000)
+    new.write_bytes(b"y" * 10)
+    os.utime(old, (time.time() - 40 * 86400,) * 2)
+    (rec / "하이라이트 클립").mkdir()
+    cfg.connect.record_dir = str(rec)
+    asked = []
+    j = Jarvis(cfg, register_parts=False, ask=lambda q: asked.append(q) or True)
+    assert "녹화 2개" in j.handle("녹화 폴더 용량 얼마나 돼")
+    dest = tmp_path / "백업"
+    out = j.handle(f"{dest} 으로 30일 지난 녹화 옮겨줘")
+    assert "1개" in out and (dest / old.name).exists() and new.exists() and "지우지는 않아요" in asked[0]
+    assert "1개를 원래 자리로" in j.handle("정리 되돌려줘") and old.exists()
+    j.close()

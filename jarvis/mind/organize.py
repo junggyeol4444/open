@@ -67,6 +67,27 @@ def plan(folder: Path, older_days: float = 0, now: float | None = None) -> list[
     return out
 
 
+def recordings(folder: Path) -> list[Path]:
+    from jarvis.mind.clips import VIDEO_EXT
+
+    if not folder.is_dir():
+        return []
+    return sorted((f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in VIDEO_EXT), key=lambda f: f.stat().st_mtime)
+
+
+def plan_old_recordings(folder: Path, dest: Path, older_days: float, now: float | None = None) -> list[tuple[Path, Path]]:
+    """녹화 폴더에서 older_days 일보다 오래된 영상만 dest 로 (하이라이트 클립 폴더는 건드리지 않음)."""
+    now = now or time.time()
+    out, taken = [], set()
+    for f in recordings(folder):
+        if now - f.stat().st_mtime < max(1.0, older_days) * 86400:
+            continue
+        dst = _free_name(dest / f.name, taken)
+        taken.add(dst)
+        out.append((f, dst))
+    return out
+
+
 def summary(moves: list[tuple[Path, Path]]) -> str:
     count: dict[str, int] = {}
     for _, d in moves:
