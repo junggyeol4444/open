@@ -87,6 +87,69 @@ class LiveSetting:
         return list(c.get("data") or [])
 
 
+class ChatOps:
+    """채팅 보내기·공지·설정 (공식 문서 Chat). 권한: '채팅 메시지 쓰기', '채팅 공지 쓰기', '채팅 설정 조회'·'채팅 설정 변경'.
+    - POST /open/v1/chats/send {message(100자까지)} -> messageId
+    - POST /open/v1/chats/notice {message(100자까지) 또는 messageId}
+    - GET/PUT /open/v1/chats/settings: chatAvailableCondition(NONE|REAL_NAME), chatAvailableGroup(ALL|FOLLOWER|MANAGER|SUBSCRIBER),
+      minFollowerMinute, allowSubscriberInFollowerMode, chatSlowModeSec, chatEmojiMode
+    PUT 은 지금 설정을 읽어 바꿀 값만 덮어쓴 뒤 전부 보냄 (문서에 '일부만 보내도 된다'는 말이 없어서)."""
+    MAX = 100
+    SLOW = (0, 3, 5, 10, 30, 60, 120, 300)
+    FOLLOW_MIN = (0, 5, 10, 30, 60, 1440, 10080, 43200, 86400, 129600, 172800, 216000, 259200)
+    KEYS = ("chatAvailableCondition", "chatAvailableGroup", "minFollowerMinute", "allowSubscriberInFollowerMode",
+            "chatSlowModeSec", "chatEmojiMode")
+
+    def __init__(self, auth: "ChzzkAuth", request=None) -> None:
+        self.auth = auth
+        self._request = request
+
+    def _r(self, *a, **kw):
+        return (self._request or _req)(*a, token=self.auth.token(), **kw)
+
+    def _check(self, message: str) -> str:
+        m = message.strip()
+        if not m:
+            raise ValueError("보낼 글이 비어 있어요")
+        if len(m) > self.MAX:
+            raise ValueError(f"치지직 채팅은 {self.MAX}자까지예요 (지금 {len(m)}자)")
+        return m
+
+    def send(self, message: str) -> str:
+        return str(self._r("POST", "/open/v1/chats/send", {"message": self._check(message)}).get("messageId", ""))
+
+    def notice(self, message: str) -> None:
+        self._r("POST", "/open/v1/chats/notice", {"message": self._check(message)})
+
+    def settings(self) -> dict:
+        return self._r("GET", "/open/v1/chats/settings")
+
+    def update(self, **changes) -> dict:
+        if "chatSlowModeSec" in changes and changes["chatSlowModeSec"] not in self.SLOW:
+            raise ValueError("슬로우 모드는 " + ", ".join(f"{x}초" for x in self.SLOW[1:]) + " 중에서만 돼요")
+        if "minFollowerMinute" in changes and changes["minFollowerMinute"] not in self.FOLLOW_MIN:
+            raise ValueError("팔로우 시간 조건은 0·5·10·30·60분, 1·7·30·60·90·120·150·180일 중에서만 돼요")
+        body = {k: v for k, v in self.settings().items() if k in self.KEYS}
+        body.update(changes)
+        self._r("PUT", "/open/v1/chats/settings", body)
+        return body
+
+
+def settings_text(st: dict) -> str:
+    grp = {"ALL": "누구나", "FOLLOWER": "팔로워만", "MANAGER": "매니저만", "SUBSCRIBER": "구독자만"}.get(st.get("chatAvailableGroup"), st.get("chatAvailableGroup"))
+    parts = [f"채팅 가능: {grp}"]
+    if st.get("chatAvailableGroup") == "FOLLOWER" and st.get("minFollowerMinute"):
+        m = int(st["minFollowerMinute"])
+        parts.append(f"팔로우 {m // 1440}일 이상" if m >= 1440 else f"팔로우 {m}분 이상")
+    if st.get("chatAvailableCondition") == "REAL_NAME":
+        parts.append("본인 인증한 사람만")
+    sl = int(st.get("chatSlowModeSec") or 0)
+    parts.append(f"슬로우 모드 {sl}초" if sl else "슬로우 모드 꺼짐")
+    if st.get("chatEmojiMode"):
+        parts.append("이모티콘만")
+    return ", ".join(parts)
+
+
 class ChzzkAuth:
     """토큰을 SecretStore 에 두고, 만료되면 refreshToken 으로 새로 받는다 (새 refreshToken 도 저장)."""
 

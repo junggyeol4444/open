@@ -67,6 +67,9 @@ _CHARCOUNT = re.compile(r"(글자\s*수|글자수|몇\s*(글자|자))\S*\s*(좀\
 _WORLDTIME = re.compile(r"(지금\s*몇\s*시|시간\s*(알려|뭐|어때|몇)|몇\s*시(야|예요|에요|지|냐|인지)|시간으로|시차)")
 _LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이틀|카테고리|태그)")
 _WOL = re.compile(r"(원격\s*(으로)?\s*(켜|부팅)|wol|웨이크\s*온\s*랜|(PC|피씨|컴퓨터|컴|서버)\s*(좀\s*)?(원격으로\s*)?켜\s*줘)", re.I)
+_CHAT_SEND = re.compile(r"(채팅\s*(창|방)?\s*(에|으로|에다)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|쳐|올려|써)\s*줘?)")
+_CHAT_NOTICE = re.compile(r"(채팅\s*(창\s*)?공지|공지\s*(채팅|로\s*고정))\S*\s*(?:올려|등록|걸어|고정|해)\S*\s*(?:줘)?\s*[:：]?\s*(.*)$")
+_CHAT_SET = re.compile(r"(슬로우\s*모드|저속\s*모드|팔로워\s*(만|전용)|구독자\s*(만|전용)|매니저\s*(만|전용)|이모(티콘|지)\s*(만|모드)|채팅\s*설정|본인\s*인증)")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -664,6 +667,41 @@ def rule_understand(text: str) -> dict:
         if any(k != "한국" and k != "서울" for _, k in places(t)) or any(k in t for k in MULTI):
             out.update(intent="worldtime", args={"text": t})
             return out
+    m = _CHAT_NOTICE.search(t)
+    if m:
+        out.update(intent="chzzk_chat", args={"op": "notice", "message": m.group(4).strip(" '\"“”")})
+        return out
+    if re.search(r"(치지직|방송)?\s*채팅", t):
+        m = _CHAT_SEND.search(text.strip())
+        if m and m.group(4).strip():
+            out.update(intent="chzzk_chat", args={"op": "send", "message": m.group(4).strip()})
+            return out
+    if _CHAT_SET.search(t) and re.search(r"(채팅|슬로우|저속|팔로워|구독자|매니저|이모)", t):
+        a = {"op": "settings"}
+        if re.search(r"(켜|걸어|해\s*줘|바꿔|로\s*해|설정해|만\s*하게|만\s*쓰게)", t) and not re.search(r"(보여|뭐|어때|알려)", t):
+            off = bool(re.search(r"(꺼|풀어|해제|없애)", t))
+            if re.search(r"(슬로우|저속)", t):
+                n = re.search(r"(\d+)\s*(초|분)", t)
+                sec = 0 if off else ((int(n.group(1)) * (60 if n.group(2) == "분" else 1)) if n else 5)
+                a = {"op": "set", "chatSlowModeSec": sec}
+            elif re.search(r"이모", t):
+                a = {"op": "set", "chatEmojiMode": not off}
+            elif re.search(r"본인\s*인증", t):
+                a = {"op": "set", "chatAvailableCondition": "NONE" if off else "REAL_NAME"}
+            else:
+                g = "ALL" if off else ("FOLLOWER" if "팔로워" in t else "SUBSCRIBER" if "구독자" in t else "MANAGER")
+                a = {"op": "set", "chatAvailableGroup": g}
+        elif re.search(r"(꺼|풀어|해제|없애)", t):
+            if re.search(r"(슬로우|저속)", t):
+                a = {"op": "set", "chatSlowModeSec": 0}
+            elif re.search(r"이모", t):
+                a = {"op": "set", "chatEmojiMode": False}
+            elif re.search(r"본인\s*인증", t):
+                a = {"op": "set", "chatAvailableCondition": "NONE"}
+            else:
+                a = {"op": "set", "chatAvailableGroup": "ALL"}
+        out.update(intent="chzzk_chat", args=a)
+        return out
     if _LIVESET.search(t) and not re.search(r"(일정|공지|요약|채팅)", t):
         m = re.search(r"(제목|타이틀|카테고리|태그)\S*\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|변경|설정|해\s*줘|정해)", t)
         what = re.search(r"(제목|타이틀|카테고리|태그)", t).group(1)

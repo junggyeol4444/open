@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat",
 ]
 
 
@@ -1729,6 +1729,49 @@ class Thinker:
             return Outcome(True, answer(str(a.get("text") or text)))
         except Exception as e:
             return Outcome(False, f"시간을 계산하지 못했어요: {e} (윈도우는 tzdata 부품이 필요해요. install.ps1 을 다시 실행해 주세요)")
+
+    # --- 치지직 채팅 보내기·공지·설정 ----------------------------------------------------
+    chat_ops_factory = None   # 시험용
+
+    def _do_chzzk_chat(self, a, u, text) -> Outcome:
+        """'채팅창에 "잠깐 쉴게요" 보내줘', '채팅 공지 올려줘: ...', '슬로우 모드 10초로 해줘', '채팅 설정 보여줘'.
+        시청자에게 바로 보이는 일이라 늘 먼저 묻는다 (말씀하신 글 그대로, 덧붙이지 않음)."""
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.remote.chzzk import ChatOps, ChzzkAuth, settings_text
+
+        ops = (self.chat_ops_factory or (lambda: ChatOps(ChzzkAuth(SecretStore(self.data_dir)))))()
+        op = a.get("op")
+        need = {"send": "채팅 메시지 쓰기", "notice": "채팅 공지 쓰기", "settings": "채팅 설정 조회", "set": "채팅 설정 조회·변경"}.get(op, "")
+        try:
+            if op in ("send", "notice"):
+                msg = str(a.get("message") or "").strip()
+                if not msg:
+                    return Outcome(False, "보낼 글을 말해 주세요. 예: 채팅창에 \"잠깐 쉴게요\" 보내줘")
+                if len(msg) > ChatOps.MAX:
+                    return Outcome(False, f"치지직 채팅은 {ChatOps.MAX}자까지예요 (지금 {len(msg)}자). 줄여서 다시 말해 주세요.")
+                what = "채팅창에 보낼까요" if op == "send" else "채팅 공지로 올릴까요"
+                if not self.gate.allow("chzzk_post", f"치지직 {what}? (시청자 모두에게 보여요)\n{msg}"):
+                    return Outcome(False, "알겠어요, 올리지 않았어요.")
+                if op == "send":
+                    ops.send(msg)
+                    return Outcome(True, f"치지직 채팅창에 보냈어요: {msg}")
+                ops.notice(msg)
+                return Outcome(True, f"치지직 채팅 공지로 올렸어요: {msg}")
+            cur = ops.settings()
+            if op == "settings":
+                return Outcome(True, "지금 치지직 채팅 설정: " + settings_text(cur))
+            changes = {k: v for k, v in a.items() if k in ChatOps.KEYS}
+            after = {**cur, **changes}
+            if all(cur.get(k) == v for k, v in changes.items()):
+                return Outcome(True, "이미 그렇게 돼 있어요: " + settings_text(cur))
+            if not self.gate.allow("chzzk_chat_settings", f"치지직 채팅 설정을 바꿀까요?\n지금: {settings_text(cur)}\n바꾸면: {settings_text(after)}"):
+                return Outcome(False, "알겠어요, 바꾸지 않았어요.")
+            ops.update(**changes)
+            return Outcome(True, "치지직 채팅 설정을 바꿨어요: " + settings_text(after))
+        except ValueError as e:
+            return Outcome(False, str(e))
+        except Exception as e:
+            return Outcome(False, f"치지직 채팅을 다루지 못했어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
 
     # --- 치지직 방송 설정 · 원격 켜기 --------------------------------------------------
     live_setting_factory = None   # 시험용
