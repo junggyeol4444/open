@@ -35,6 +35,7 @@ class ScreenLog:
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         self.count = 0
+        self.last_error = ""
 
     def _foreground(self):
         if self.fg is not None:
@@ -51,14 +52,20 @@ class ScreenLog:
         vision = next((p for p in reg.all() if isinstance(p, OllamaVision) and p.available()), None)
         watcher = next((p for p in reg.all() if isinstance(p, ScreenWatcher) and p.available()), None)
         if vision is None or watcher is None:
+            self.last_error = "화면 이해 모델 또는 화면 보기 부품이 없음"
             return ""
         try:
             png = reg.use(watcher).call(force=True)
             ans = reg.use(vision).call(png=png, question="이 화면을 보고, 사용자가 지금 무슨 일을 하고 있는지 한국어 한 문장으로만 말해라. "
                                                          "화면에 보이는 비밀번호·계좌·카드 번호 같은 건 절대 쓰지 마라.")
-            return str(ans).strip().splitlines()[0][:200] if ans else ""
+            text = str(ans or "").strip()
+            if not text:
+                self.last_error = "화면 이해 모델이 빈 답을 줌"
+                return ""
+            return text.splitlines()[0][:200]
         except Exception as e:
             log.info("화면 설명 실패: %s", e)
+            self.last_error = f"{type(e).__name__}: {e}"
             return ""
         finally:
             # 그래픽 메모리를 바로 돌려줌 (평소 예산 지키기)

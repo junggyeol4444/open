@@ -370,7 +370,7 @@ def test_screenlog_describes_screen_with_vision(jcfg):
             got = sl.tick()
         finally:
             act.system_idle_seconds = idle
-        print("남김:", got)
+        print("남김:", got, "| 문제:", sl.last_error)
         ep = j.memory.recent(3, kind="activity")
         print("기억:", [e.context for e in ep])
         assert got and " — " in got, "화면 설명이 없음"
