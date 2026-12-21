@@ -122,6 +122,8 @@ class ConnectConfig:
     weather_place: str = "서울"          # 날씨 기본 지역 ("오늘 날씨 어때" 처럼 지역을 안 말했을 때)
     weather_lat: float = 0.0            # 위도·경도를 직접 넣으면 지역 이름 찾기를 건너뜀 (0 이면 이름으로 찾음)
     weather_lon: float = 0.0
+    obs_url: str = "ws://127.0.0.1:4455"  # OBS 도구 > WebSocket 서버 설정의 주소 (비밀번호는 `jarvis 연결`에서, 자격 증명 관리자에 저장)
+    news_topics: list = field(default_factory=list)  # 아침 보고에 넣을 관심 뉴스 주제 (예: ["인공지능", "마인크래프트"]). 비우면 안 넣음
 
 
 @dataclass

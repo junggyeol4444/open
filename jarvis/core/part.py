@@ -35,6 +35,8 @@ class Kind(str, Enum):
     CALENDAR = "calendar"       # 일정 보기·추가 (여러 서비스)
     HOME = "home"               # 스마트홈 기기 (여러 플랫폼)
     WEATHER = "weather"         # 날씨 (Open-Meteo, 키 없이)
+    STREAM = "stream"           # 방송 프로그램 조작 (OBS)
+    NEWS = "news"               # 뉴스 찾기
 
 
 @dataclass(frozen=True)

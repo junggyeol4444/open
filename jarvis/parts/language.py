@@ -21,6 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
+    "todo", "obs", "news", "selection", "page",
 ]
 
 _UNDERSTAND = (
@@ -35,6 +36,11 @@ _UNDERSTAND = (
     'system(PC 상태·소리·음악·화면 잠금·프로그램 닫기): args {"op": "status"|"volume_up"|"volume_down"|"mute"|"media_play_pause"|"media_next"|"media_prev"|"lock"|"close_app", "amount": 숫자, "target": 프로그램 이름}. '
     'find_file(내 PC 파일 찾기): args {"op": "find", "query": 이름에 들어간 말, "exts": ["pdf"...], "days": 며칠 안}. '
     'clipboard(복사해 둔 글로 번역·요약 등): args {"task": 할 일}. '
+    'todo(할 일 목록): args {"op": "add"|"list"|"done"|"drop", "text": 할 일, "number": 번호}. '
+    'obs(방송 프로그램 OBS): args {"op": "status"|"scenes"|"scene"|"start_stream"|"stop_stream"|"start_record"|"stop_record"|"mute", "name": 장면 이름, "input": 소리 이름}. '
+    'news(뉴스): args {"topic": 주제 또는 ""}. '
+    'selection(화면에서 선택한 글로 번역·요약 등): args {"task": 할 일}. '
+    'page(지금 보고 있는 브라우저 페이지 요약·번역): args {"task": 할 일}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 

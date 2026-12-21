@@ -34,8 +34,11 @@ _LEVEL1 = {
 # 메일·일정·스마트홈: 읽기와 준비는 자동, 일정 추가·기기 켜고 끄기는 알리고, 메일 보내기·일정 지우기·
 # 도어락 같은 위험 기기(home_risky)는 늘 묻는다. 읽기는 '메일'이라는 낱말이 있어도 묻지 않는다.
 _SAFE_READ = {"mail_prepare", "calendar_prepare", "home_prepare", "mail_read", "calendar_read", "home_list",
-              "weather", "briefing", "system_status", "find_file", "clipboard", "system_prepare"}
-_LEVEL1 |= {"calendar_add", "home", "system_volume", "system_media", "system_lock", "open_file"}
+              "weather", "briefing", "system_status", "find_file", "clipboard", "system_prepare",
+              "todo", "news", "obs_prepare", "obs_status", "selection", "page"}
+_LEVEL1 |= {"calendar_add", "home", "system_volume", "system_media", "system_lock", "open_file",
+            "obs_scene", "obs_record", "obs_mute", "copy_keys"}
+# obs_stream(방송 켜기·끄기)는 시청자에게 바로 보여서 늘 묻는다
 # system_close(프로그램 닫기)는 저장 안 한 내용이 있을 수 있어서 늘 묻는다 (아래 목록에 없으면 묻기)
 
 # 말 속에 이런 낱말이 있으면 무조건 2단계

@@ -68,3 +68,8 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     from jarvis.parts.weather import Weather
 
     reg.add(Weather(cfg))       # 날씨 (키 없이, 인터넷 필요)
+    from jarvis.parts.news import DdgsNews
+    from jarvis.parts.obs import ObsControl
+
+    reg.add(DdgsNews(cfg))      # 뉴스
+    reg.add(ObsControl(cfg))    # OBS 방송 (OBS 를 켜 둔 때만 실제로 붙음)

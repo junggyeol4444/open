@@ -26,7 +26,7 @@ _HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|�
 
 
 _WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|덥|추워|춥)")
-_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|할\s*일|브리핑)|브리핑|상황\s*(보고|알려)|하루\s*정리|"
+_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑)|브리핑|상황\s*(보고|알려)|하루\s*정리|"
                     r"아침\s*보고|요약\s*보고|좋은\s*아침|굿모닝)")
 _CLIP = re.compile(r"(복사한|복사해\s*둔|클립보드|방금\s*복사|붙여넣은?\s*거)")
 _FILE = re.compile(r"(파일|문서|사진|그림|영상|동영상|음악|pdf|엑셀|워드|한글\s*파일|hwp|ppt|피피티|xlsx|docx)", re.I)
@@ -34,6 +34,12 @@ _SYS_STATUS = re.compile(r"(컴퓨터|컴|pc|PC|피씨|cpu|CPU|램|메모리|그
                          r"(상태|사용량|얼마나|몇|어때|남았|온도|점유)")
 _VOL = re.compile(r"(소리|볼륨|음량)")
 _MEDIA = re.compile(r"(노래|음악|곡|영상|재생|플레이)")
+
+_TODO = re.compile(r"(할\s*일|해야\s*할\s*(것|거|일)|투두|todo|체크\s*리스트)", re.I)
+_OBS = re.compile(r"(obs|OBS|오비에스|방송\s*(켜|꺼|시작|종료|끝|상태|중이)|녹화|장면|씬\s*(바꿔|전환|목록)|마이크\s*(꺼|켜|음소거))")
+_NEWS = re.compile(r"(뉴스|소식|헤드라인|기사)")
+_PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)?(페이지|사이트|글|기사|문서|화면\s*글)\s*(을|를)?\s*(요약|번역|정리|읽어|설명)")
+_SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 PLACE_STOP = {"오늘", "내일", "모레", "지금", "이번", "주말", "날씨", "어때", "알려", "좀", "자비스", "현재", "밖", "우리", "동네"}
 
@@ -112,6 +118,57 @@ def find_file_args(t: str) -> dict:
         q = re.sub(re.escape(w), " ", q, flags=re.I)
     q = re.sub(r"[\s.,?]+", " ", q).strip()
     return {"op": "find", "query": q, "exts": exts, "days": days}
+
+
+def todo_args(t: str) -> dict:
+    m = re.search(r"(\d+)\s*번", t)
+    if m and re.search(r"(끝냈|끝났|했어|완료|다\s*했|체크)", t):
+        return {"op": "done", "number": int(m.group(1))}
+    if m and re.search(r"(지워|빼|삭제|취소)", t):
+        return {"op": "drop", "number": int(m.group(1))}
+    if re.search(r"(추가|넣어|적어|등록|기억해|만들어)", t):
+        if re.search(r"[:：]", t):
+            after = re.split(r"[:：]", t, maxsplit=1)[1].strip(" .,")
+            if after:
+                return {"op": "add", "text": after}
+        what = re.sub(r"(할\s*일|해야\s*할\s*(것|거|일)|투두|todo|목록|리스트)\s*(에|으로|로|에다)?\s*", " ", t, flags=re.I)
+        what = re.sub(r"\s*(을|를)?\s*(추가|넣어|적어|등록|기억해|만들어)\S*\s*$", "", what)
+        what = re.sub(r"^\s*[:：]\s*|\s*[:：]\s*$", "", what.strip())
+        return {"op": "add", "text": what.strip(" .,:") }
+    return {"op": "list", "all": bool(re.search(r"(끝낸|한\s*일|지난)", t))}
+
+
+def obs_args(t: str) -> dict | None:
+    if re.search(r"(방송|스트림|송출)", t):
+        if re.search(r"(켜|시작|틀어)", t):
+            return {"op": "start_stream"}
+        if re.search(r"(꺼|끄|종료|끝|멈춰)", t):
+            return {"op": "stop_stream"}
+        if re.search(r"(상태|중이|하고\s*있)", t):
+            return {"op": "status"}
+    if "녹화" in t:
+        if re.search(r"(시작|켜|해줘|해)", t) and not re.search(r"(꺼|끄|종료|끝|멈춰|중지)", t):
+            return {"op": "start_record"}
+        if re.search(r"(꺼|끄|종료|끝|멈춰|중지)", t):
+            return {"op": "stop_record"}
+    if re.search(r"(장면|씬)", t):
+        if re.search(r"(목록|뭐\s*있|보여)", t):
+            return {"op": "scenes"}
+        m = re.search(r"([^\s]+(?:\s[^\s]+)?)\s*(?:장면|씬)\s*(?:으로|로)?\s*(?:바꿔|전환|넘겨|변경)", t) or \
+            re.search(r"(?:장면|씬)\s*(?:을|를)?\s*(.+?)\s*(?:으로|로)\s*(?:바꿔|전환|넘겨|변경)", t)
+        if m:
+            return {"op": "scene", "name": m.group(1).strip(" .,")}
+    m = re.search(r"(마이크|데스크톱\s*오디오|게임\s*소리)\s*(꺼|켜|음소거)", t)
+    if m:
+        return {"op": "mute", "input": m.group(1)}
+    if re.search(r"(obs|OBS|오비에스)", t) and re.search(r"(상태|어때)", t):
+        return {"op": "status"}
+    return None
+
+
+def news_args(t: str) -> dict:
+    topic = re.sub(r"(오늘|요즘|최근|최신|주요|뉴스|소식|헤드라인|기사|알려\S*|보여\S*|정리\S*|요약\S*|좀|줘|뭐\s*있어\S*|관련|에\s*대한|의)", " ", t)
+    return {"topic": re.sub(r"\s+", " ", topic).strip(" .,?")}
 
 
 def mail_args(t: str) -> dict:
@@ -219,14 +276,30 @@ def rule_understand(text: str) -> dict:
         what = _MIN.sub("", t).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
+    if _SELECT.search(t):
+        out.update(intent="selection", args={"task": t})
+        return out
+    if _PAGE.search(t) and not _URL.search(t):
+        out.update(intent="page", args={"task": t})
+        return out
     if _CLIP.search(t):
         out.update(intent="clipboard", args={"task": t})
+        return out
+    if _TODO.search(t) and not re.search(r"(일정|캘린더)", t):
+        out.update(intent="todo", args=todo_args(t))
+        return out
+    ob = obs_args(t) if _OBS.search(t) else None
+    if ob is not None:
+        out.update(intent="obs", args=ob)
         return out
     if _BRIEF.search(t) and not _MAIL.search(t):
         out.update(intent="briefing")
         return out
     if _MAIL.search(t):
         out.update(intent="mail", args=mail_args(t))
+        return out
+    if _NEWS.search(t) and not _MAIL.search(t) and re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t):
+        out.update(intent="news", args=news_args(t))
         return out
     if _WEATHER.search(t) and not _CAL.search(t) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
         out.update(intent="weather", args=weather_args(t))
@@ -275,7 +348,11 @@ def rule_understand(text: str) -> dict:
         return out
     m = _URL.search(t)
     if m:
-        out.update(intent="read_web", args={"url": m.group(0)})
+        task = _URL.sub("", t).strip(" .,")
+        if re.search(r"(요약|번역|정리|설명)", task):
+            out.update(intent="read_web", args={"url": m.group(0), "task": task})
+        else:
+            out.update(intent="read_web", args={"url": m.group(0)})
         return out
     if "화면" in t:
         out.update(intent="read_screen")

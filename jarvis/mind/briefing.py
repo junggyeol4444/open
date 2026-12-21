@@ -36,6 +36,14 @@ def gather(j, now: datetime | None = None) -> dict:
             log.info("보고: 메일 못 봄 %s", e)
     end = now.replace(hour=23, minute=59, second=59)
     out["reminders"] = j.memory.upcoming_reminders(end.timestamp(), now.timestamp())
+    out["todos"] = j.memory.todos()[:5]
+    out["news"] = []
+    for topic in (getattr(j.cfg.connect, "news_topics", None) or [])[:3]:
+        try:
+            got = j.thinker.news_lines(topic, 2)
+        except Exception:
+            got = []
+        out["news"] += [(topic, n) for n in got]
     out["schedules"] = [s for s in j.memory.schedules() if s[4] <= end.timestamp()]
     since = (now - timedelta(days=1)).timestamp()
     for ep in j.memory.recent(60):
@@ -73,6 +81,10 @@ def compose(g: dict) -> str:
         lines.append("- 오늘 알림: " + ", ".join(f"{datetime.fromtimestamp(d):%H:%M} {t}" for d, t in g["reminders"][:5]))
     if g["schedules"]:
         lines.append("- 오늘 할 예약: " + ", ".join(f"{datetime.fromtimestamp(s[4]):%H:%M} {s[2]}" for s in g["schedules"][:5]))
+    if g.get("todos"):
+        lines.append("- 남은 할 일: " + ", ".join(t[1] for t in g["todos"]) )
+    if g.get("news"):
+        lines.append("- 관심 뉴스: " + " / ".join(f"[{tp}] {n['title']}" for tp, n in g["news"][:4]))
     if g["unfinished"]:
         uniq = list(dict.fromkeys(g["unfinished"]))[:3]
         lines.append("- 어제부터 제대로 못 끝낸 일: " + ", ".join(f"'{t[:40]}'" for t in uniq))

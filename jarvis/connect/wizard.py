@@ -180,6 +180,29 @@ class Wizard:
         print(f"\n휴대폰 텔레그램에서 만든 봇에게 이렇게 보내세요:  /start {code}")
         print("자비스(채팅 창이나 알림 영역)가 켜져 있으면 연결되고, 그 뒤로 그 대화방에서만 자비스와 대화할 수 있어요.")
 
+    # --- OBS ------------------------------------------------------------------
+    def add_obs(self) -> None:
+        print("\nOBS 에서 도구 > WebSocket 서버 설정 > 'WebSocket 서버 사용'을 켜고, '연결 정보 보기'의 서버 비밀번호를 넣으세요.")
+        print("(기본 주소 ws://127.0.0.1:4455. 다른 PC 의 OBS 면 설정 jarvis.toml 의 [connect] obs_url 을 바꾸세요.)")
+        pw = getpass.getpass("OBS WebSocket 비밀번호 (인증을 껐으면 그냥 Enter) - 화면에 안 보여요: ").strip()
+        if pw:
+            self.store.set("obs:password", pw)
+        else:
+            self.store.delete("obs:password")
+        self._test_obs(print)
+
+    def _test_obs(self, say) -> str:
+        from jarvis.parts.obs import ObsControl
+
+        self.acc.set_extra("obs", {"added": True})
+        try:
+            r = ObsControl(self.cfg, secrets=self.store).call(op="scenes")
+            line = f"[O] OBS: 장면 {len(r['scenes'])}개, 지금 '{r['scene']}'"
+        except Exception as e:
+            line = f"[X] OBS: {e}"
+        say(line)
+        return line
+
     # --- 목록 -----------------------------------------------------------------
     def show(self) -> None:
         d = self.acc.load()
@@ -227,6 +250,8 @@ class Wizard:
                 out.append(f"[O] 텔레그램 봇 @{me.get('username')}" + (" (대화방 연결됨)" if tg else " (아직 /start 코드를 안 보냄)"))
             except Exception as e:
                 out.append(f"[X] 텔레그램: {e}")
+        if (self.acc.get_extra("obs") or {}).get("added"):
+            out.append(self._test_obs(lambda _x: None))
         for line in out or ["연결한 것이 없어요."]:
             print(line)
         return out
@@ -245,7 +270,7 @@ class Wizard:
     def run(self) -> None:
         menu = {"1": ("메일 추가", self.add_mail), "2": ("일정 추가", self.add_calendar), "3": ("스마트홈 추가", self.add_home),
                 "4": ("텔레그램 연결 (밖에서 휴대폰으로)", self.add_telegram), "5": ("목록 보기", self.show), "6": ("연결 지우기", self.remove),
-                "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all)}
+                "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all), "8": ("OBS 방송 프로그램 연결", self.add_obs)}
         while True:
             print("\n=== 자비스 연결 ===")
             for k, (t, _) in menu.items():

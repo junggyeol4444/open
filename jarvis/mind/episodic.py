@@ -72,6 +72,14 @@ CREATE TABLE IF NOT EXISTS schedules (
     next_due REAL NOT NULL,
     active INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS todos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    t REAL NOT NULL,
+    text TEXT NOT NULL,
+    due REAL,
+    state INTEGER NOT NULL DEFAULT 0,
+    done_t REAL
+);
 CREATE TABLE IF NOT EXISTS reminders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     due REAL NOT NULL,
@@ -330,6 +338,22 @@ class EpisodicMemory:
         now = time.time() if now is None else now
         return self.db.execute("SELECT due, text FROM reminders WHERE done=0 AND due>? AND due<=? ORDER BY due",
                                (now, until)).fetchall()
+
+    # --- 할 일 목록 (지우지 않음: 끝냄 1, 뺌 2 로 표시만) -------------------------
+    def add_todo(self, text: str, due: float | None = None) -> int:
+        cur = self.db.execute("INSERT INTO todos(t,text,due) VALUES(?,?,?)", (time.time(), text, due))
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def todos(self, state: int = 0) -> list[tuple[int, str, float | None, float]]:
+        """(id, 글, 기한, 만든 때). 기한 있는 것 먼저, 그다음 만든 순서."""
+        return self.db.execute("SELECT id, text, due, t FROM todos WHERE state=? ORDER BY due IS NULL, due, id",
+                               (state,)).fetchall()
+
+    def set_todo(self, todo_id: int, state: int) -> bool:
+        cur = self.db.execute("UPDATE todos SET state=?, done_t=? WHERE id=? AND state=0", (state, time.time(), todo_id))
+        self.db.commit()
+        return cur.rowcount > 0
 
     # --- 반복 예약 (매일·매주·몇 분마다) ---------------------------------------
     def add_schedule(self, kind: str, text: str, every: str, next_due: float) -> int:

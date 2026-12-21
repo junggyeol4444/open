@@ -37,6 +37,7 @@ BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
+    "todo", "obs", "news", "selection", "page",
 ]
 
 
@@ -84,9 +85,11 @@ class Thinker:
         self.last_mails: list[dict] = []   # 마지막으로 보여 준 메일 목록 ("2번 메일 읽어줘")
         self.last_events: list[dict] = []  # 마지막으로 보여 준 일정 목록
         self.last_files: list = []         # 마지막으로 찾아 준 파일 목록 ("2번 파일 읽어줘")
+        self.last_todos: list = []         # 마지막으로 보여 준 할 일 목록 ("2번 할 일 끝냈어")
         self.carry: str = ""               # 여러 일 한 번에: 앞 단계 결과 (다음 단계 재료)
         self.file_roots = None             # 파일 찾기 폴더 (None 이면 바탕 화면·다운로드·문서 등)
         self.clipboard_reader = None       # 시험용으로 바꿔 끼움
+        self.foreground_reader = None      # 시험용으로 바꿔 끼움
         self.app = None                    # app 이 정해 줌 (상황 보고)
 
     # --- 이해 ------------------------------------------------------------
@@ -198,7 +201,7 @@ class Thinker:
         action, predicted = self.choose(u, context)
         detail = self._detail(action, u)
         gate_action = "run_macro" if action.startswith("run_skill:macro_") else action  # 매크로는 마우스·키보드를 씀
-        if action in ("mail", "calendar", "home", "system"):
+        if action in ("mail", "calendar", "home", "system", "obs"):
             gate_action = action + "_prepare"  # 보내기·지우기·켜고 끄기는 실행할 때 따로 묻는다
         if not self.gate.allow(gate_action, detail):
             out = Outcome(False, "알겠어요, 그 일은 하지 않을게요." if not self.gate.stopped else "마우스를 움직이셔서 멈췄어요. 이어서 하려면 '/계속'이라고 해 주세요.")
@@ -426,7 +429,40 @@ class Thinker:
     def _do_read_web(self, a, u, text) -> Outcome:
         part = self._part(Kind.READ)
         page = part.call(url=a["url"])
+        task = a.get("task", "")
+        lang = self._part(Kind.LANGUAGE) if task else None
+        if lang is not None:
+            kw = {"stream": self.stream_cb} if self.stream_cb is not None else {}
+            ctx = f"[웹 페이지 {page['title']} ({a['url']})]\n{page['text'][:12000]}"
+            ans = str(lang.call(mode="chat", text=task + " (페이지에 없는 내용은 쓰지 마)", context=ctx, **kw))
+            return Outcome(True, f"{ans}\n\n출처: {a['url']}", page)
         return Outcome(True, f"{page['title']}\n{page['text'][:1500]}", page)
+
+    BROWSERS = ("chrome.exe", "msedge.exe", "firefox.exe", "whale.exe", "brave.exe", "opera.exe")
+
+    def _do_page(self, a, u, text) -> Outcome:
+        """지금 보고 계신 브라우저 페이지: 주소창 주소를 복사(Ctrl+L, Ctrl+C, Esc)해서 그 페이지를 읽고 요약·번역."""
+        import time as t_
+
+        from jarvis.core.foreground import foreground
+
+        fg = foreground() if self.foreground_reader is None else self.foreground_reader()
+        if not fg or (fg.get("process") or "").lower() not in self.BROWSERS:
+            return Outcome(False, "지금 앞에 있는 창이 브라우저가 아니에요. 페이지 주소를 같이 말씀해 주시거나 브라우저를 앞에 띄워 주세요.")
+        ctl = self._part(Kind.ACT)
+        if ctl is None:
+            return Outcome(False, "키보드를 쓸 수 없어서 페이지 주소를 못 가져와요. 주소를 같이 말씀해 주세요.")
+        if not self.gate.allow("copy_keys", "브라우저 주소를 복사하려고 Ctrl+L, Ctrl+C, Esc 를 누를게요 (복사해 둔 글이 바뀌어요)"):
+            return Outcome(False, "알겠어요.")
+        for k in ("ctrl+l", "ctrl+c", "esc"):
+            ctl.call(op="hotkey", key=k)
+            t_.sleep(0.15)
+        from jarvis.core.clipboard import read_text
+
+        url = (self.clipboard_reader or read_text)().strip()
+        if not url.startswith(("http://", "https://")):
+            return Outcome(False, "페이지 주소를 못 가져왔어요. 주소를 같이 말씀해 주세요.")
+        return self._do_read_web({"url": url, "task": a.get("task") or text}, u, text)
 
     def _do_read_screen(self, a, u, text) -> Outcome:
         from jarvis.parts.screen import OllamaVision, ScreenWatcher, UiaReader
@@ -948,6 +984,138 @@ class Thinker:
             lines.append(f"{i}. {os.path.basename(f.path)} ({f.size / 1024:,.0f}KB, {dt_.fromtimestamp(f.mtime):%m-%d %H:%M})\n   {os.path.dirname(f.path)}")
         lines.append("'1번 파일 읽어줘' 또는 '1번 파일 열어줘'라고 하시면 돼요.")
         return Outcome(True, "\n".join(lines))
+
+    # --- 할 일 목록 ---------------------------------------------------------
+    def _todo_text(self, rows, title: str) -> str:
+        from datetime import datetime as dt_
+
+        from jarvis.mind.when import ko_day
+
+        self.last_todos = rows
+        if not rows:
+            return f"{title}이 없어요."
+        lines = [f"{title} {len(rows)}개"]
+        for i, (tid, txt, due, t0) in enumerate(rows, 1):
+            lines.append(f"{i}. {txt}" + (f" (기한 {ko_day(dt_.fromtimestamp(due))})" if due else ""))
+        return "\n".join(lines)
+
+    def _do_todo(self, a, u, text) -> Outcome:
+        from datetime import datetime as dt_
+
+        from jarvis.mind.understand import todo_args
+        from jarvis.mind.when import day_range, parse_when
+
+        if not a.get("op"):
+            a = todo_args(text)
+        op = a["op"]
+        if op == "add":
+            what = str(a.get("text", "")).strip()
+            if not what:
+                return Outcome(False, "무엇을 할 일에 넣을지 말씀해 주세요. 예: '할 일 추가해줘: 장보기'")
+            due = None
+            w = parse_when(what, dt_.now())
+            if w is not None and w.day is not None and re.search(r"(까지|전에|오늘|내일|모레|요일|\d+\s*일)", what):
+                due = (w.range_end if w.range_end else day_range(w)[1]).timestamp() - 1
+            self.memory.add_todo(what, due)
+            return Outcome(True, f"할 일에 넣었어요: {what}" + (f" (기한 {dt_.fromtimestamp(due):%m-%d})" if due else ""))
+        if op in ("done", "drop"):
+            rows = getattr(self, "last_todos", None) or self.memory.todos()
+            n = int(a.get("number", 0) or 0)
+            if not (1 <= n <= len(rows)):
+                return Outcome(False, "몇 번 할 일인지 모르겠어요. 먼저 '할 일 보여줘'라고 해 주세요.")
+            tid, txt = rows[n - 1][0], rows[n - 1][1]
+            if not self.memory.set_todo(tid, 1 if op == "done" else 2):
+                return Outcome(False, f"'{txt}'는 이미 끝냈거나 뺀 일이에요.")
+            self.last_todos = self.memory.todos()
+            return Outcome(True, (f"수고하셨어요. '{txt}' 끝낸 걸로 표시했어요." if op == "done" else f"'{txt}'를 할 일에서 뺐어요 (기록은 남겨 둬요)."))
+        if a.get("all"):
+            return Outcome(True, self._todo_text(self.memory.todos(1)[-20:], "끝낸 일"))
+        return Outcome(True, self._todo_text(self.memory.todos(), "남은 할 일"))
+
+    # --- OBS 방송 ----------------------------------------------------------
+    def _do_obs(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import obs_args
+
+        obs = self._part(Kind.STREAM)
+        if obs is None:
+            return Outcome(False, "OBS 를 조작할 수 없어요. websocket-client 를 설치하고, OBS 도구 > WebSocket 서버 설정에서 서버를 켜 주세요.")
+        if not a.get("op"):
+            a = obs_args(text) or {"op": "status"}
+        op = a["op"]
+        gate = {"scene": ("obs_scene", f"OBS 장면을 '{a.get('name', '')}'(으)로 바꿀게요"),
+                "start_record": ("obs_record", "OBS 녹화 시작"), "stop_record": ("obs_record", "OBS 녹화 끝내기"),
+                "mute": ("obs_mute", f"OBS '{a.get('input', '')}' 소리 켜기/끄기"),
+                "start_stream": ("obs_stream", "OBS 방송을 시작할까요? 시청자에게 바로 보여요."),
+                "stop_stream": ("obs_stream", "OBS 방송을 끝낼까요?")}.get(op)
+        if gate and not self.gate.allow(*gate):
+            return Outcome(False, "알겠어요, OBS 는 그대로 둘게요.")
+        try:
+            r = obs.call(op=op, name=a.get("name", ""), input=a.get("input", ""))
+        except Exception as e:
+            return Outcome(False, f"OBS 에 연결하지 못했어요 (OBS 가 켜져 있고 WebSocket 서버가 켜져 있는지 확인): {e}")
+        if r.get("error"):
+            return Outcome(False, r["error"])
+        if op == "status":
+            s = [f"방송: {'켜짐 ' + r['stream_time'] if r['streaming'] else '꺼짐'}",
+                 f"녹화: {'중 ' + r['record_time'] if r['recording'] else '안 함'}",
+                 f"지금 장면: {r['scene'] or '모름'}"]
+            return Outcome(True, "\n".join(s))
+        if op == "scenes":
+            return Outcome(True, f"장면 {len(r['scenes'])}개 (지금: {r['scene']}): " + ", ".join(r["scenes"]))
+        if op == "scene":
+            return Outcome(True, f"장면을 '{r['scene']}'(으)로 바꿨어요.")
+        if op == "mute":
+            return Outcome(True, f"'{r['input']}' 소리를 {'껐어요' if r['muted'] else '켰어요'}.")
+        done = {"start_stream": "방송을 시작했어요.", "stop_stream": "방송을 끝냈어요.", "start_record": "녹화를 시작했어요.",
+                "stop_record": "녹화를 끝냈어요." + (f" 파일: {r['outputPath']}" if r.get("outputPath") else "")}
+        return Outcome(True, done.get(op, "했어요."))
+
+    # --- 뉴스 ---------------------------------------------------------------
+    def news_lines(self, topic: str, k: int = 5) -> list[dict]:
+        part = self._part(Kind.NEWS)
+        if part is None:
+            return []
+        try:
+            return part.call(query=(topic + " 뉴스").strip() if topic else "", k=k)
+        except Exception as e:
+            log.info("뉴스 못 찾음: %s", e)
+            return []
+
+    def _do_news(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import news_args
+
+        if "topic" not in a:
+            a = news_args(text)
+        topic = str(a.get("topic", "")).strip()
+        items = self.news_lines(topic, 6)
+        if not items:
+            return Outcome(False, f"{topic + ' ' if topic else ''}뉴스를 찾지 못했어요 (인터넷 연결 확인).")
+        lines = [f"{topic + ' ' if topic else ''}뉴스 {len(items)}개 (출처 링크 포함):"]
+        for i, n in enumerate(items, 1):
+            lines.append(f"{i}. {n['title']}" + (f" - {n['source']}" if n.get("source") else "") + f"\n   {n['url']}")
+        lang = self._part(Kind.LANGUAGE)
+        if lang is not None and re.search(r"(요약|정리)", text):
+            try:
+                ctx = "\n".join(f"- {n['title']}: {n['body']}" for n in items)
+                summ = str(lang.call(mode="chat", text="아래 뉴스 제목과 첫 문장만 보고 세 줄로 요약해. 없는 내용은 쓰지 마.", context=ctx))
+                lines = [f"요약:\n{summ}", ""] + lines
+            except Exception:
+                pass
+        return Outcome(True, "\n".join(lines))
+
+    # --- 화면에서 선택한 글 ---------------------------------------------------
+    def _do_selection(self, a, u, text) -> Outcome:
+        """선택해 둔 글을 Ctrl+C 로 복사해서 그 글로 일한다. 원래 복사해 둔 글은 끝나고 되돌리지 않는다 (알려 줌)."""
+        import time as t_
+
+        ctl = self._part(Kind.ACT)
+        if ctl is None:
+            return Outcome(False, "키보드를 쓸 수 없어서 선택한 글을 가져올 수 없어요. Ctrl+C 로 복사하신 뒤 '복사한 거 …'라고 해 주세요.")
+        if not self.gate.allow("copy_keys", "선택한 글을 가져오려고 Ctrl+C 를 누를게요 (복사해 둔 글이 바뀌어요)"):
+            return Outcome(False, "알겠어요.")
+        ctl.call(op="hotkey", key="ctrl+c")
+        t_.sleep(0.3)
+        return self._do_clipboard({"task": a.get("task") or text}, u, text)
 
     # --- 복사해 둔 글 -----------------------------------------------------
     def _do_clipboard(self, a, u, text) -> Outcome:
