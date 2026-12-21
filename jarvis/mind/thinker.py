@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate",
 ]
 
 
@@ -1200,6 +1200,83 @@ class Thinker:
         else:
             lines.append("다시 인코딩하지 않고 잘라서, 시작이 몇 초 앞당겨질 수 있어요.")
         return Outcome(bool(r["made"]), "\n".join(lines))
+
+    # --- 마크 플러그인 빌드·올리기 ------------------------------------------------
+    plugin_run = None   # 시험용 (subprocess.run 대신)
+
+    def _do_plugin(self, a, u, text) -> Outcome:
+        """'플러그인 빌드해줘', '플러그인 빌드해서 서버에 올려줘', 'D:\\dev\\TowerCore 플러그인 빌드'. 실행·복사 전에 묻는다."""
+        from pathlib import Path as P_
+
+        from jarvis.mind import plugin as pl
+
+        c = self.app.cfg.connect
+        folder = a.get("folder") or c.plugin_project
+        if not folder:
+            return Outcome(False, "어느 프로젝트 폴더인지 몰라요. 예: 'D:\\dev\\TowerCore 플러그인 빌드해줘' (한 번 말하면 기억해요)")
+        proj = P_(folder)
+        if not proj.is_dir():
+            return Outcome(False, f"폴더가 없어요: {proj}")
+        if a.get("folder"):
+            c.plugin_project = str(proj)
+            self.memory.remember_fact(f"마크 플러그인 프로젝트 폴더: {proj}")
+        lines = []
+        op = a.get("op", "build")
+        if op in ("build", "both"):
+            cmd = pl.build_command(proj)
+            if cmd is None:
+                return Outcome(False, f"{proj} 에서 빌드 방법(gradlew, build.gradle, pom.xml)을 못 찾았거나 gradle/mvn 이 설치돼 있지 않아요.")
+            if not self.gate.allow("run_command", f"{proj} 에서 `{' '.join(P_(cmd[0]).name if i == 0 else x for i, x in enumerate(cmd))}` 로 빌드할까요?"):
+                return Outcome(False, "알겠어요, 빌드하지 않았어요.")
+            ok, log_ = pl.build(proj, cmd, run=self.plugin_run)
+            if not ok:
+                return Outcome(False, "빌드가 실패했어요:\n" + log_)
+            lines.append("빌드 성공.")
+        jar = pl.find_jar(proj)
+        if jar is None:
+            return Outcome(False, " ".join(lines) + " 만들어진 jar 를 build/libs 나 target 에서 못 찾았어요.")
+        lines.append(f"jar: {jar.name}")
+        if op in ("deploy", "both"):
+            if not c.mc_plugins_dir:
+                return Outcome(False, "\n".join(lines) + "\n서버 plugins 폴더를 몰라요. jarvis.toml 의 [connect] mc_plugins_dir 에 넣어 주세요.")
+            dest = P_(c.mc_plugins_dir)
+            if not self.gate.allow("deploy_plugin", f"{jar.name} 을(를) {dest} 에 넣을까요? 같은 플러그인의 예전 jar 는 지우지 않고 백업 폴더로 옮겨요."):
+                return Outcome(False, "\n".join(lines) + "\n서버에는 올리지 않았어요.")
+            try:
+                target, moved = pl.deploy(jar, dest, P_(self.data_dir or ".") / "plugin_backups")
+            except OSError as e:
+                return Outcome(False, "\n".join(lines) + f"\n올리지 못했어요: {e}")
+            lines.append(f"{target} 에 넣었어요." + (f" 예전 것 {len(moved)}개는 백업 폴더로 옮겼어요 ({moved[0].parent})." if moved else ""))
+            lines.append("서버를 다시 켜야 적용돼요 (/reload 는 플러그인이 꼬일 수 있어서 하지 않았어요).")
+        return Outcome(True, "\n".join(lines))
+
+    # --- 화면 글자 번역 -------------------------------------------------------
+    def _do_screen_translate(self, a, u, text) -> Outcome:
+        """'화면 번역해줘': 화면 글자를 읽어(글자 인식, 없으면 윈도우 화면 구조) 한국어로."""
+        from jarvis.parts.ocr import PaddleOcrReader
+        from jarvis.parts.screen import OllamaVision, ScreenWatcher, UiaReader
+
+        lang = self._part(Kind.LANGUAGE)
+        words: list[str] = []
+        watcher, ocr = self.reg.find(ScreenWatcher), self.reg.find(PaddleOcrReader)
+        if watcher is not None and watcher.available() and ocr is not None and ocr.available():
+            rgb, offset = self.reg.use(watcher).grab_full()
+            words = [e.name for e in self.reg.use(ocr).call(image=rgb, offset=offset) if e.name.strip()]
+        if not words:
+            uia = self.reg.find(UiaReader)
+            if uia is not None and uia.available():
+                words = [e.name for e in self.reg.use(uia).call()["elements"] if e.name.strip()]
+        if words:
+            if lang is None:
+                return Outcome(False, "화면 글자는 읽었지만 번역할 언어 부품(Ollama)이 꺼져 있어요.")
+            body = "\n".join(dict.fromkeys(words))[:4000]
+            return Outcome(True, str(lang.call(mode="chat", private=True, context="[화면 글자]\n" + body,
+                                                text="화면 글자를 자연스러운 한국어로 번역해. 이미 한국어인 줄은 빼고, 원문에 없는 내용은 쓰지 마.")))
+        vision = self.reg.find(OllamaVision)
+        if watcher is not None and watcher.available() and vision is not None and vision.available():
+            png = self.reg.use(watcher).call(force=True)
+            return Outcome(True, str(self.reg.use(vision).call(png=png, question="화면에 보이는 외국어 글자를 한국어로 번역해 줘. 없는 글은 지어내지 마.")))
+        return Outcome(False, "화면 글자를 읽을 부품(화면 보기·글자 인식)이 이 PC에 없어요.")
 
     # --- 다운로드 폴더 정리 ------------------------------------------------------
     downloads_folder = None   # 시험용

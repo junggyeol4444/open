@@ -42,6 +42,9 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_PLUGIN = re.compile(r"플러그인\S*\s*(\S+\s*)?(빌드|컴파일|올려|배포|적용|넣어|설치)")
+_SCREEN_TR = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트|영어|일본어|중국어|말)?\S*\s*(번역|해석)")
+_WINPATH = re.compile(r"([A-Za-z]:\\[^\s\"'“”]+|(?<!\S)/(?:[^\s\"'“”/]+/)+[^\s\"'“”/]+)")   # 윈도우 경로 (시험용 / 경로도)
 _ORGANIZE = re.compile(r"(다운로드|내려받은|받은\s*파일)\S*\s*(폴더\S*)?\s*(정리|치워|분류)|정리\s*되돌려|정리한\s*거\s*되돌")
 _EVENING = re.compile(r"(하루\s*(정리|마무리|요약|결산)|오늘\s*하루\s*어땠)")
 _FOCUS = re.compile(r"(뽀모도로|집중\s*(모드|시간|타이머|시작|그만|끝|몇|남)|\d+\s*분\s*(동안\s*)?집중)")
@@ -412,6 +415,16 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _PLUGIN.search(t):
+        build = bool(re.search(r"(빌드|컴파일)", t))
+        dep = bool(re.search(r"(올려|배포|적용|넣어|설치)", t))
+        m = _WINPATH.search(t)
+        out.update(intent="plugin", args={"op": "both" if build and dep else ("deploy" if dep else "build"),
+                                           "folder": m.group(1).rstrip(".,") if m else ""})
+        return out
+    if _SCREEN_TR.search(t):
+        out.update(intent="screen_translate", args={})
         return out
     if _ORGANIZE.search(t):
         days = re.search(r"(\d+)\s*(일|주|달)", t)

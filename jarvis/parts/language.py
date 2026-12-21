@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate",
 ]
 
 _UNDERSTAND = (
@@ -54,6 +54,8 @@ _UNDERSTAND = (
     'calc(계산·단위 바꾸기, 환율 제외): args {}. '
     'evening(하루 마무리: 끝낸 일·남은 일·내일 일정): args {}. '
     'organize(다운로드 폴더 종류별 정리, 옮기기만): args {"op": "downloads"|"undo", "older_days": 며칠 지난 것만}. '
+    'plugin(마크 플러그인 빌드·서버 plugins 폴더에 올리기): args {"op": "build"|"deploy"|"both", "folder": 프로젝트 폴더}. '
+    'screen_translate(화면 글자를 한국어로 번역): args {}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
