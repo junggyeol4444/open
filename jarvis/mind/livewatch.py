@@ -311,6 +311,9 @@ class LiveWatch:
         self.game = GameMode(app.cfg.data_dir, app.guard, app.cfg.budget)
         self.stream = StreamAuto(app, notify)
         self.pc = PcWarn(app.cfg)
+        from jarvis.mind.routine import TriggerWatch
+
+        self.triggers = TriggerWatch(app.cfg.data_dir, self._run_routine)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -323,6 +326,10 @@ class LiveWatch:
                     self.app.registry.enforce()   # 줄어든 한도를 넘는 부품 끄기
         except Exception as e:
             log.info("게임 모드 확인 실패: %s", e)
+        try:   # 프로그램이 켜지면 루틴
+            self.triggers.tick()
+        except Exception as e:
+            log.info("자동 루틴 확인 실패: %s", e)
         try:   # 웹페이지 바뀜 감시: 때가 된 것 하나만
             from jarvis.mind.pagewatch import check_due
 
@@ -341,6 +348,17 @@ class LiveWatch:
                 self.stream.tick()
             except Exception as e:
                 log.info("방송 확인 실패: %s", e)
+
+    def _run_routine(self, name: str) -> None:
+        """프로그램이 켜져서 루틴 실행: 따로 된 스레드에서 (묻는 단계가 있으면 기다려야 하니까)."""
+        def go():
+            try:
+                self.notify(f"자동 루틴 '{name}' 을 시작해요.")
+                self.notify(self.app.handle(f"{name} 루틴 실행해줘"))
+            except Exception as e:
+                self.notify(f"자동 루틴 '{name}' 이 안 됐어요: {e}")
+
+        threading.Thread(target=go, daemon=True, name="routine").start()
 
     def _fetch_page(self, url: str) -> tuple[str, str]:
         from jarvis.core.part import Kind

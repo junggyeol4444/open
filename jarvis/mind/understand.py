@@ -89,7 +89,15 @@ def weather_args(t: str) -> dict:
 
 
 def system_args(t: str) -> dict | None:
-    """PC 상태 보기와 간단한 조작 (소리, 음악, 화면 잠금, 프로그램 닫기)."""
+    """PC 상태 보기와 간단한 조작 (소리, 음악, 화면 잠금, 프로그램 닫기, 컴퓨터 끄기 예약, 인터넷 상태)."""
+    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*(끄기|종료|꺼|재시작|다시\s*시작|리부팅)", t):
+        if re.search(r"(취소|그만|안\s*꺼|하지\s*마)", t):
+            return {"op": "shutdown_cancel"}
+        m = re.search(r"(\d+)\s*(시간|분)\s*(뒤|후|있다)", t)
+        mins = int(m.group(1)) * (60 if m.group(2) == "시간" else 1) if m else 1
+        return {"op": "restart" if re.search(r"(재시작|다시\s*시작|리부팅)", t) else "shutdown", "minutes": mins}
+    if re.search(r"(인터넷|와이파이|wifi|네트워크|핑|랙\s*걸|렉\s*걸)\S*\s*(괜찮|상태|느려|느린|끊|어때|확인|재|좋)", t, re.I):
+        return {"op": "net"}
     if _SYS_STATUS.search(t):
         return {"op": "status"}
     if _VOL.search(t):
@@ -225,6 +233,12 @@ def chzzk_args(t: str) -> dict:
 
 
 def routine_args(t: str) -> dict | None:
+    m = re.match(r"^\s*(.+?)\s*(?:이|가)?\s*(?:켜지면|켜면|실행되면|열리면|시작되면)\s*(.+?)\s*루틴", t)
+    if m:
+        stop = bool(re.search(r"(그만|빼|취소|하지\s*마)", t))
+        return {"op": "untrigger" if stop else "trigger", "program": m.group(1).strip(), "name": m.group(2).strip()}
+    if re.search(r"자동\s*루틴\S*\s*(목록|뭐|보여)", t):
+        return {"op": "triggers"}
     m = re.match(r"^\s*(.+?)\s*루틴\S*\s*(?:을|를)?\s*(?:만들어|등록|저장|추가)\S*\s*[:：]\s*(.+)$", t, re.S)
     if m:
         return {"op": "create", "name": m.group(1).strip(), "body": m.group(2).strip()}

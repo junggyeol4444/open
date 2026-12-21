@@ -921,6 +921,35 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "net":
+            from jarvis.core import netcheck
+
+            return Outcome(True, netcheck.text(netcheck.check(connect=self.net_connect)))
+        if op in ("shutdown", "restart"):
+            import subprocess
+            import sys as sys_
+
+            mins = max(1, int(a.get("minutes", 1) or 1))
+            what = "다시 시작을" if op == "restart" else "끄기를"
+            if not self.gate.allow("system_shutdown", f"{mins}분 뒤 컴퓨터 {what} 예약할까요? 저장 안 한 작업은 잃을 수 있어요."):
+                return Outcome(False, "알겠어요, 예약하지 않았어요.")
+            if sys_.platform != "win32" and self.shutdown_run is None:
+                return Outcome(False, "윈도우에서만 할 수 있어요.")
+            r = (self.shutdown_run or subprocess.run)(["shutdown", "/r" if op == "restart" else "/s", "/t", str(mins * 60)],
+                                                       capture_output=True, text=True)
+            if getattr(r, "returncode", 1) != 0:
+                return Outcome(False, f"예약하지 못했어요: {(getattr(r, 'stderr', '') or '').strip()[:120]}")
+            from datetime import datetime as dt_
+            from datetime import timedelta as td_
+
+            return Outcome(True, f"{(dt_.now() + td_(minutes=mins)):%H:%M} 에 컴퓨터 {what} 예약했어요. '컴퓨터 끄기 취소'로 멈출 수 있어요.")
+        if op == "shutdown_cancel":
+            import subprocess
+
+            r = (self.shutdown_run or subprocess.run)(["shutdown", "/a"], capture_output=True, text=True)
+            if getattr(r, "returncode", 1) != 0:
+                return Outcome(False, "취소할 끄기 예약이 없거나 취소하지 못했어요.")
+            return Outcome(True, "컴퓨터 끄기 예약을 취소했어요.")
         if op == "play_search":
             import urllib.parse
             import webbrowser
@@ -1218,6 +1247,8 @@ class Thinker:
         return Outcome(bool(r["made"]), "\n".join(lines))
 
     open_url = None   # 시험용 (webbrowser.open 대신)
+    net_connect = None   # 시험용
+    shutdown_run = None  # 시험용
 
     # --- 메모 ----------------------------------------------------------------
     def _do_memo(self, a, u, text) -> Outcome:
@@ -1410,6 +1441,21 @@ class Thinker:
             if unclear:
                 msg += "\n이 단계는 제가 할 일로 바로 알아듣지 못해서, 실행할 때 언어 모델에게 다시 물어봐요: " + ", ".join(unclear)
             return Outcome(True, msg + f"\n'{name} 루틴 실행해줘'로 한 번에 할게요. 보내기·지우기 같은 단계는 그때마다 물어봐요.")
+        if op in ("trigger", "untrigger"):
+            exe = rt.program_exe(a.get("program", ""))
+            if not exe:
+                return Outcome(False, f"'{a.get('program')}' 가 어느 프로그램인지 몰라요. 'obs64.exe 켜지면 ...'처럼 실행 파일 이름으로 말해 주세요.")
+            if op == "untrigger":
+                ok = rt.remove_trigger(self.data_dir, exe)
+                return Outcome(ok, f"{exe} 가 켜져도 이제 루틴을 안 해요." if ok else f"{exe} 에 걸어 둔 루틴이 없어요.")
+            if name not in d["routines"]:
+                return Outcome(False, f"'{name}' 루틴이 아직 없어요. 먼저 '{name} 루틴 만들어줘: ...'로 만들어 주세요.")
+            rt.add_trigger(self.data_dir, exe, name)
+            return Outcome(True, f"{exe} 가 켜지면 '{name}' 루틴을 실행할게요 (자비스가 켜져 있을 때, 15초 안에). "
+                                 "루틴 안에서 묻는 단계는 그때 채팅 창에서 물어봐요.")
+        if op == "triggers":
+            tr = d.get("triggers", [])
+            return Outcome(True, "자동 루틴:\n" + "\n".join(f"- {x['process']} 켜지면 → {x['routine']}" for x in tr) if tr else "자동 루틴이 없어요.")
         if op == "list":
             if not d["routines"]:
                 return Outcome(True, "만든 루틴이 없어요.")
