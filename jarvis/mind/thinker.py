@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep",
 ]
 
 
@@ -917,6 +917,18 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "play_search":
+            import urllib.parse
+            import webbrowser
+
+            q = str(a.get("query") or "").strip()
+            site = getattr(self.app.cfg.connect, "music_site", "youtube")
+            url = (f"https://music.youtube.com/search?q={urllib.parse.quote(q)}" if site == "youtube_music"
+                   else f"https://www.youtube.com/results?search_query={urllib.parse.quote(q)}")
+            if not self.gate.allow("open_url", f"유튜브에서 '{q}' 검색 결과를 열게요"):
+                return Outcome(False, "알겠어요, 열지 않았어요.")
+            (self.open_url or webbrowser.open)(url)
+            return Outcome(True, f"유튜브에서 '{q}' 검색 결과를 열었어요. 원하는 걸 골라 주세요 (자동으로 틀지는 않아요).")
         try:
             if op in ("volume_up", "volume_down"):
                 pct = max(2, min(100, int(a.get("amount", 10) or 10)))
@@ -1200,6 +1212,82 @@ class Thinker:
         else:
             lines.append("다시 인코딩하지 않고 잘라서, 시작이 몇 초 앞당겨질 수 있어요.")
         return Outcome(bool(r["made"]), "\n".join(lines))
+
+    open_url = None   # 시험용 (webbrowser.open 대신)
+
+    # --- 메모 ----------------------------------------------------------------
+    def _do_memo(self, a, u, text) -> Outcome:
+        """'메모해줘: ...', '메모 보여줘', '메모에서 장비 찾아줘'. notes/년-월.md 에 시각과 함께 한 줄씩 (지우지 않음)."""
+        from datetime import datetime as dt_
+        from pathlib import Path as P_
+
+        d = P_(self.data_dir or ".") / "notes"
+        op = a.get("op", "add")
+        if op == "add":
+            body = str(a.get("text") or "").strip()
+            if not body:
+                return Outcome(False, "무엇을 메모할지 말해 주세요. 예: 메모해줘: 내일 장비 점검")
+            d.mkdir(parents=True, exist_ok=True)
+            now = dt_.now()
+            with open(d / f"{now:%Y-%m}.md", "a", encoding="utf-8") as fh:
+                fh.write(f"- {now:%Y-%m-%d %H:%M} {body}\n")
+            return Outcome(True, f"메모했어요: {body}")
+        lines = []
+        for f in sorted(d.glob("*.md")) if d.exists() else []:
+            lines += [x for x in f.read_text(encoding="utf-8").splitlines() if x.startswith("- ")]
+        if op == "find":
+            words = [w for w in str(a.get("query") or "").split() if w]
+            hit = [x for x in lines if all(w.lower() in x.lower() for w in words)]
+            if not hit:
+                return Outcome(True, f"'{' '.join(words)}' 가 들어간 메모가 없어요.")
+            return Outcome(True, f"찾은 메모 {len(hit)}개:\n" + "\n".join(hit[-15:]))
+        if not lines:
+            return Outcome(True, "아직 메모가 없어요.")
+        return Outcome(True, f"최근 메모 (모두 {len(lines)}개):\n" + "\n".join(lines[-15:]))
+
+    # --- 방송 준비 점검 --------------------------------------------------------
+    def _do_stream_prep(self, a, u, text) -> Outcome:
+        """'방송 준비해줘': 바꾸지는 않고 확인만 해서 문제를 알려 줌."""
+        import shutil as sh_
+        from datetime import datetime as dt_
+        from datetime import timedelta as td_
+
+        from jarvis.connect.secrets import SecretStore
+
+        ok, warn = [], []
+        obs = self._part(Kind.STREAM)
+        if obs is None:
+            warn.append("OBS 연결 부품이 없어요 (`연결.bat` 8번)")
+        else:
+            try:
+                st = obs.call(op="status")
+                ok.append(f"OBS 켜져 있음, 지금 장면 '{st.get('scene', '')}'" + (" (이미 방송 중)" if st.get("streaming") else ""))
+                for name, muted in obs.call(op="mics").get("mics", []):
+                    (warn if muted else ok).append(f"마이크 '{name}' " + ("음소거돼 있어요" if muted else "켜져 있음"))
+            except Exception as e:
+                warn.append(f"OBS 에 붙지 못했어요 (OBS 가 꺼져 있거나 WebSocket 서버가 꺼짐): {e}")
+        try:
+            rec_dir, _ = self._record_dir()
+            free = sh_.disk_usage(rec_dir if rec_dir.exists() else rec_dir.anchor or "/").free / 2**30
+            (ok if free >= 30 else warn).append(f"녹화 드라이브 남은 공간 {free:.0f}GB" + ("" if free >= 30 else " (30GB 아래, 긴 녹화가 끊길 수 있어요)"))
+        except Exception as e:
+            warn.append(f"녹화 드라이브 공간을 못 봤어요: {e}")
+        store = SecretStore(self.data_dir)
+        ch = getattr(self.app, "chzzk", None)
+        if ch is not None:
+            (ok if ch.connected else warn).append("치지직 채팅 " + ("받는 중" if ch.connected else f"연결 안 됨 ({ch.last_error or '연결 중'})"))
+        elif store.get_json("chzzk:token"):
+            warn.append("치지직은 연결해 두셨는데 채팅 받기가 꺼져 있어요 (방송을 시작하면 자동으로 켜요)")
+        if self.app.cfg.connect.youtube_channel_id and not store.get("youtube:key"):
+            warn.append("유튜브 채널 ID 는 있는데 API 키가 없어요 (`연결.bat` 11번)")
+        lw = getattr(self.app, "livewatch", None)
+        if lw is not None and lw.game.on:
+            ok.append(f"게임 모드 켜져 있음 (자비스 그래픽 메모리 {self.app.guard.vram_limit / 1024:.1f}GB 까지)")
+        up = self.memory.upcoming_reminders((dt_.now() + td_(hours=6)).timestamp())
+        if up:
+            ok.append("6시간 안 알림: " + ", ".join(f"{dt_.fromtimestamp(d):%H:%M} {t}" for d, t in up[:3]))
+        head = "방송 준비 점검이에요. " + (f"확인할 것 {len(warn)}개." if warn else "문제 없어 보여요.")
+        return Outcome(True, "\n".join([head] + [f"⚠ {w}" for w in warn] + [f"✓ {o}" for o in ok]))
 
     # --- 마크 플러그인 빌드·올리기 ------------------------------------------------
     plugin_run = None   # 시험용 (subprocess.run 대신)

@@ -143,6 +143,10 @@ class ObsControl(Part):
                 rc = c.request("GetRecordStatus")
                 return {"streaming": bool(st.get("outputActive")), "stream_time": st.get("outputTimecode", ""),
                         "recording": bool(rc.get("outputActive")), "record_time": rc.get("outputTimecode", "")}
+            if op == "mics":   # 마이크처럼 보이는 입력과 음소거 여부 (방송 준비 확인용)
+                names = [i.get("inputName", "") for i in c.request("GetInputList").get("inputs", [])]
+                mics = [n for n in names if any(k in n.lower() for k in ("mic", "마이크", "aux"))]
+                return {"mics": [(n, bool(c.request("GetInputMute", {"inputName": n}).get("inputMuted"))) for n in mics]}
             if op == "record_dir":
                 return {"dir": c.request("GetRecordDirectory").get("recordDirectory", "")}
             if op == "scenes":

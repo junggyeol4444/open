@@ -42,6 +42,8 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서)")
+_PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
 _PLUGIN = re.compile(r"플러그인\S*\s*(\S+\s*)?(빌드|컴파일|올려|배포|적용|넣어|설치)")
 _SCREEN_TR = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트|영어|일본어|중국어|말)?\S*\s*(번역|해석)")
 _WINPATH = re.compile(r"([A-Za-z]:\\[^\s\"'“”]+|(?<!\S)/(?:[^\s\"'“”/]+/)+[^\s\"'“”/]+)")   # 윈도우 경로 (시험용 / 경로도)
@@ -90,6 +92,9 @@ def system_args(t: str) -> dict | None:
         if re.search(r"(줄여|내려|작게|낮춰)", t):
             return {"op": "volume_down", "amount": n}
     if _MEDIA.search(t):
+        m = re.search(r"^(.+?)\s*(?:의\s*)?(노래|음악|곡|플레이리스트|브금|bgm)\s*(좀\s*)?(틀어|재생|들려|켜)", t, re.I)
+        if m and not re.search(r"^(다시|다음|이전|아무|그|이|저)$", m.group(1).strip()) and not re.search(r"(멈춰|정지)", t):
+            return {"op": "play_search", "query": (m.group(1).strip() + " " + m.group(2)).strip()}
         if re.search(r"(다음\s*(곡|노래|거))", t):
             return {"op": "media_next"}
         if re.search(r"(이전\s*(곡|노래|거)|앞\s*(곡|노래))", t):
@@ -415,6 +420,20 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _PREP.search(t):
+        out.update(intent="stream_prep", args={})
+        return out
+    if _MEMO.search(t):
+        m = re.search(r"메모\s*[:：]\s*(.+)$|메모\s*(?:해|남겨|적어|추가)\S*\s*[:：]?\s*(.+)$|^(.+?)\s*(?:라고\s*)?메모\s*(?:해|남겨|적어)", t)
+        if re.search(r"(보여|목록|뭐\s*있)", t):
+            out.update(intent="memo", args={"op": "list"})
+        elif re.search(r"(찾아|검색)", t):
+            q = re.sub(r"(메모에서|메모\s*(찾아|검색)\S*|찾아\S*|좀)", " ", t).strip()
+            out.update(intent="memo", args={"op": "find", "query": re.sub(r"\s+", " ", q)})
+        else:
+            body = next((g for g in (m.groups() if m else ()) if g), "")
+            out.update(intent="memo", args={"op": "add", "text": body.strip(" .")})
         return out
     if _PLUGIN.search(t):
         build = bool(re.search(r"(빌드|컴파일)", t))
