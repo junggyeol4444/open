@@ -85,6 +85,14 @@ def status_text(gpu=gpu_status) -> str:
     return "\n".join(lines)
 
 
+def monitor_off() -> None:
+    """모니터 끄기: 마이크로소프트 WM_SYSCOMMAND 문서 - SC_MONITORPOWER(0xF170), lParam 2 = 화면 끄기.
+    마우스·키보드를 움직이면 다시 켜짐."""
+    import ctypes
+
+    ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)   # HWND_BROADCAST, WM_SYSCOMMAND
+
+
 def top_processes(by: str = "both", n: int = 5, sample: float = 0.5, procs=None) -> str:
     """램·CPU 많이 쓰는 프로그램. 같은 이름(크롬 탭 여러 개 등)은 합쳐서 셈. CPU 는 sample 초 동안 잰 값."""
     import psutil

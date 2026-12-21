@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly",
 ]
 
 _UNDERSTAND = (
@@ -33,7 +33,7 @@ _UNDERSTAND = (
     'home(집 기기 켜고 끄기): args {"op": "list"|"act", "device": 기기 이름, "action": "on"|"off"|"brightness"|"temperature", "value": 숫자}. '
     'weather(날씨): args {"place": 지역 이름 또는 "", "day": 0 오늘|1 내일|2 모레}. '
     'briefing(오늘 상황 한 번에 보고). '
-    'system(PC 상태·소리·음악·화면 잠금·프로그램 닫기): args {"op": "status"|"volume_up"|"volume_down"|"mute"|"media_play_pause"|"media_next"|"media_prev"|"lock"|"close_app"|"top"(램·CPU 많이 쓰는 프로그램, "by": "ram"|"cpu"|"both"), "amount": 숫자, "target": 프로그램 이름}. '
+    'system(PC 상태·소리·음악·화면 잠금·프로그램 닫기): args {"op": "status"|"volume_up"|"volume_down"|"mute"|"media_play_pause"|"media_next"|"media_prev"|"lock"|"close_app"|"monitor_off"|"top"(램·CPU 많이 쓰는 프로그램, "by": "ram"|"cpu"|"both"), "amount": 숫자, "target": 프로그램 이름}. '
     'find_file(내 PC 파일 찾기): args {"op": "find", "query": 이름에 들어간 말, "exts": ["pdf"...], "days": 며칠 안}. '
     'clipboard(복사해 둔 글로 번역·요약 등): args {"task": 할 일}. '
     'todo(할 일 목록): args {"op": "add"|"list"|"done"|"drop", "text": 할 일, "number": 번호}. '
@@ -75,6 +75,8 @@ _UNDERSTAND = (
     'downloads(다운로드 끝나면 알림): args {"op": "start"|"stop"}. '
     'window_layout(창 배치 저장·되돌리기): args {"op": "save"|"restore"|"list", "name": 배치 이름}. '
     'files(파일 압축·풀기·큰 파일·같은 파일·사진 줄이기): args {"op": "zip"|"unzip"|"big"|"dupes"|"resize", "path": 경로, "percent": 숫자, "width": 숫자}. '
+    'screen_record(화면 녹화): args {"op": "start"|"stop", "seconds": 숫자}. '
+    'weekly(이번 주 정리): args {}. '
     'thumbnail(사진을 유튜브 썸네일 비율·크기로): args {"path": 사진, "shorts": true면 9:16}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'

@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly",
 ]
 
 
@@ -922,6 +922,18 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "monitor_off":
+            import sys as sys_
+
+            if sys_.platform != "win32" and self.monitor_off is None:
+                return Outcome(False, "윈도우에서만 할 수 있어요.")
+            if not self.gate.allow("system_monitor", "모니터를 끌게요 (마우스를 움직이면 다시 켜져요)"):
+                return Outcome(False, "알겠어요, 끄지 않았어요.")
+            try:
+                (self.monitor_off or sysm.monitor_off)()
+            except Exception as e:
+                return Outcome(False, f"모니터를 끄지 못했어요: {e}")
+            return Outcome(True, "모니터를 껐어요. 마우스를 움직이면 다시 켜져요.")
         if op == "top":
             try:
                 return Outcome(True, sysm.top_processes(str(a.get("by") or "both")))
@@ -1523,6 +1535,34 @@ class Thinker:
         except (OSError, ValueError, RuntimeError, __import__("zipfile").BadZipFile) as e:
             return Outcome(False, f"하지 못했어요: {e}")
         return Outcome(False, "무엇을 할지 모르겠어요.")
+
+    # --- 화면 녹화 · 한 주 정리 -------------------------------------------------
+    monitor_off = None
+    screen_recorder = None
+
+    def _do_screen_record(self, a, u, text) -> Outcome:
+        import sys as sys_
+
+        from jarvis.mind.screenrec import ScreenRecorder
+
+        rec = self.screen_recorder
+        if rec is None:
+            if sys_.platform != "win32":
+                return Outcome(False, "화면 녹화는 윈도우에서만 할 수 있어요.")
+            rec = self.screen_recorder = ScreenRecorder()
+        if a.get("op") == "stop":
+            return Outcome(True, rec.stop())
+        secs = int(a.get("seconds") or 30)
+        if not self.gate.allow("screen_record", f"화면을 {secs}초 녹화할게요 (내 PC 에만 저장)"):
+            return Outcome(False, "알겠어요, 녹화하지 않았어요.")
+        folder = _Path(self.data_dir or ".") / "screen_recordings"
+        notify = getattr(self.app, "_notify", None) or (lambda m: log.info("%s", m))
+        return Outcome(True, rec.start(folder, secs, notify))
+
+    def _do_weekly(self, a, u, text) -> Outcome:
+        from jarvis.mind.weekly import weekly
+
+        return Outcome(True, weekly(self.app))
 
     # --- 화면 글자 복사 ---------------------------------------------------------
     def _do_screen_copy(self, a, u, text) -> Outcome:

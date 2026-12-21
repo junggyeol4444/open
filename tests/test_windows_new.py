@@ -466,3 +466,25 @@ def test_top_processes_real():
     out = top_processes("both")
     print(out)
     assert "램 많이 쓰는 프로그램:" in out and "CPU 많이 쓰는 프로그램:" in out
+
+
+@win
+def test_screen_record_real_gdigrab(tmp_path):
+    """imageio-ffmpeg 의 윈도우 ffmpeg 로 실제 화면을 2초 녹화 (gdigrab 이 들어 있는지, 어느 인코더가 되는지)."""
+    import time
+
+    pytest.importorskip("imageio_ffmpeg")
+    from jarvis.mind.screenrec import ScreenRecorder
+
+    said = []
+    rec = ScreenRecorder()
+    out = rec.start(tmp_path, 2, said.append)
+    print(out)
+    assert "시작했어요" in out, out
+    for _ in range(100):
+        if said:
+            break
+        time.sleep(0.2)
+    print(said, rec.proc and rec.proc.args)
+    files = list(tmp_path.glob("*.mp4"))
+    assert files and files[0].stat().st_size > 0, said

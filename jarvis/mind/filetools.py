@@ -70,8 +70,10 @@ def unzip(src: Path) -> tuple[Path, int, list[str]]:
     src = Path(src)
     if not src.is_file():
         raise FileNotFoundError(f"파일이 없어요: {src}")
+    if src.suffix.lower() == ".7z":
+        return unzip_7z(src)
     if not zipfile.is_zipfile(src):
-        raise ValueError("zip 파일이 아니에요 (7z·rar 는 아직 못 풀어요)")
+        raise ValueError("zip·7z 파일이 아니에요 (rar 는 아직 못 풀어요)")
     dest = _free(src.with_suffix(""))
     dest.mkdir(parents=True)
     root = dest.resolve()
@@ -92,6 +94,32 @@ def unzip(src: Path) -> tuple[Path, int, list[str]]:
                     fo.write(chunk)
             n += 1
     return dest, n, skipped
+
+
+def _inside(dest: Path, name: str) -> bool:
+    name = name.replace("\\", "/")
+    target = (dest / name).resolve()
+    return not (name.startswith("/") or ":" in name.split("/")[0]) and str(target).startswith(str(dest.resolve()) + os.sep)
+
+
+def unzip_7z(src: Path) -> tuple[Path, int, list[str]]:
+    """7z 풀기 (py7zr, LGPL-2.1-or-later). 비밀번호 걸린 7z 는 못 풂 (채팅으로 비밀번호를 받지 않음)."""
+    try:
+        import py7zr
+    except ImportError:
+        raise RuntimeError("7z 부품(py7zr)이 없어요. install.ps1 을 다시 실행해 주세요.") from None
+    with py7zr.SevenZipFile(src, "r") as z:
+        if z.needs_password():
+            raise ValueError("비밀번호가 걸린 7z 라서 못 풀어요. 7-Zip 으로 직접 풀어 주세요")
+        dest = _free(src.with_suffix(""))
+        dest.mkdir(parents=True)
+        infos = z.list()
+        ok = [i.filename for i in infos if _inside(dest, i.filename)]
+        skipped = [i.filename for i in infos if not _inside(dest, i.filename)]
+        files = [i.filename for i in infos if i.filename in ok and not i.is_directory]
+        if ok:
+            z.extract(path=dest, targets=ok)
+    return dest, len(files), skipped
 
 
 # --- 큰 파일 -------------------------------------------------------------------

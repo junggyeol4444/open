@@ -47,11 +47,13 @@ _THUMB = re.compile(r"썸네일\S*\s*(크기|규격|비율|사이즈|용|으로|
 _STEAM = re.compile(r"(스팀|steam)", re.I)
 _DLWATCH = re.compile(r"다운(로드)?\S*\s*(다\s*)?(끝나면|완료되면|다\s*되면|다\s*받아지면|끝날\s*때)")
 _WINLAYOUT = re.compile(r"창\s*(배치|위치|자리|정렬)")
-_UNZIP = re.compile(r"(압축\s*(을\s*)?(풀|해제)|(zip|집)\s*(파일)?\S*\s*(풀|해제))", re.I)
+_UNZIP = re.compile(r"(압축\s*(을\s*)?(풀|해제)|(zip|집|7z)\s*(파일)?\S*\s*(좀\s*)?(풀|해제))", re.I)
 _ZIP = re.compile(r"(압축\s*(해|좀|시켜|하고)|(zip|집\s*파일)\S*\s*(으로|로)\s*(묶|만들|압축))", re.I)
 _BIGF = re.compile(r"(큰|용량\s*큰|무거운|용량\s*많이\s*차지하는)\s*파일\S*\s*(좀\s*)?(찾|뭐|알려|보여|있)")
 _DUPF = re.compile(r"(같은|중복(된|되는)?|똑같은|겹치는)\s*파일\S*\s*(좀\s*)?(찾|뭐|알려|보여|있)")
 _RESIZE = re.compile(r"(크기|사이즈|용량)?\s*(줄여|작게|축소|리사이즈)")
+_SCREC = re.compile(r"(화면|모니터|데스크톱|바탕\s*화면)\S*\s*(\d+\s*(초|분)\s*(동안|만)?\s*)?녹화")
+_WEEKLY = re.compile(r"(이번\s*주|일주일|한\s*주|주간)\S*\s*(을\s*|를\s*)?(정리|요약|돌아보|보고|회고|결산)")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -156,6 +158,8 @@ def system_args(t: str) -> dict | None:
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
         return {"op": "top", "by": "cpu" if re.search(r"(cpu|씨피유)", t, re.I) else "ram" if re.search(r"(램|메모리)", t) else "both"}
+    if re.search(r"(모니터|화면)\s*(만\s*)?(좀\s*)?(꺼|끄|off)", t, re.I) and not re.search(r"(녹화|잠금|잠가|표시|번역)", t):
+        return {"op": "monitor_off"}
     if re.search(r"(인터넷|와이파이|wifi|네트워크|핑|랙\s*걸|렉\s*걸)\S*\s*(괜찮|상태|느려|느린|끊|어때|확인|재|좋)", t, re.I):
         return {"op": "net"}
     if _SYS_STATUS.search(t):
@@ -593,6 +597,18 @@ def rule_understand(text: str) -> dict:
         return out
     if _DLWATCH.search(t):
         out.update(intent="downloads", args={"op": "start"})
+        return out
+    if _SCREC.search(t):
+        if re.search(r"녹화\S*\s*(좀\s*)?(그만|멈춰|중지|꺼|끝|종료|정지)", t):
+            out.update(intent="screen_record", args={"op": "stop"})
+            return out
+        if re.search(r"녹화\s*(좀\s*)?(해|시작|떠|부탁|하자|켜)", t):
+            m = re.search(r"(\d+)\s*(초|분)", t)
+            secs = (int(m.group(1)) * (60 if m.group(2) == "분" else 1)) if m else 30
+            out.update(intent="screen_record", args={"op": "start", "seconds": secs})
+            return out
+    if _WEEKLY.search(t) and not re.search(r"(일정|약속|스케줄)", t):
+        out.update(intent="weekly", args={})
         return out
     if _UNZIP.search(t) and find_path(t, True):
         out.update(intent="files", args={"op": "unzip", "path": find_path(t, True).group(1)})
