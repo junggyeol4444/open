@@ -34,6 +34,14 @@ def encode(p: bytes, a: bytes, max_len: int) -> tuple[list[int], list[int]]:
     return ids, mask
 
 
+def length_buckets(items: list, batch_size: int, max_len: int, rng) -> list:
+    """비슷한 길이끼리 묶어서 채우기(PAD)를 줄이고(그래픽카드에서 빨라짐), 묶음 순서는 매번 섞는다."""
+    order = sorted(items, key=lambda it: min(len(it[1]) + len(it[2]) + 3, max_len) + rng.random())
+    groups = [order[i:i + batch_size] for i in range(0, len(order), batch_size)]
+    rng.shuffle(groups)
+    return [it for g in groups for it in g]
+
+
 def batches(items: list, batch_size: int, max_len: int, device):
     for i in range(0, len(items), batch_size):
         chunk = [encode(p, a, max_len) for _, p, a in items[i:i + batch_size]]
@@ -106,29 +114,25 @@ class SelfTrainer:
         dev = self.device()
         self.model.to(dev)
         before = self.evaluate(test, dev)
-        opt = torch.optim.AdamW(self.model.parameters(), lr=self.scfg.lr, weight_decay=0.01)
-        end = time.monotonic() + 60 * (max_minutes if max_minutes is not None else self.scfg.sleep_minutes)
-        steps, tokens = 0, 0
-        stopped = False
-        use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
-        while time.monotonic() < end:
-            for inp, tgt, msk in batches(train, self.scfg.batch_size, self.model.cfg["max_len"], dev):
-                self.model.train()
-                with torch.autocast(device_type=dev.type, dtype=torch.bfloat16, enabled=use_bf16):
-                    _, loss = self.model(inp, tgt, msk)
-                opt.zero_grad(set_to_none=True)
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
-                opt.step()
-                steps += 1
-                tokens += int(msk.sum())
-                if should_stop is not None and steps % 10 == 0 and should_stop():
-                    stopped = True
+        minutes = max_minutes if max_minutes is not None else self.scfg.sleep_minutes
+        bs = self.scfg.gpu_batch_size if dev.type == "cuda" else self.scfg.batch_size
+        try:
+            steps, tokens, stopped, best = self._train_loop(train, test, dev, minutes, bs, before, should_stop)
+        except torch.cuda.OutOfMemoryError:
+            # 그래픽 메모리가 모자라면 한 번에 보는 수를 반씩 줄여서 다시 (게임 등 다른 프로그램이 쓰는 중일 수 있음)
+            torch.cuda.empty_cache()
+            while bs > 4:
+                bs //= 2
+                try:
+                    steps, tokens, stopped, best = self._train_loop(train, test, dev, minutes, bs, before, should_stop)
                     break
-                if time.monotonic() >= end or (self.scfg.max_steps and steps >= self.scfg.max_steps):
-                    break
-            if stopped or (self.scfg.max_steps and steps >= self.scfg.max_steps):
-                break
+                except torch.cuda.OutOfMemoryError:
+                    torch.cuda.empty_cache()
+            else:
+                self.model.to("cpu")
+                return {"skipped": "그래픽 메모리가 모자라서 이번엔 못 배웠어요"}
+        if best is not None and not stopped and best[0] < self.evaluate(test, dev, max_items=200):
+            self.model.load_state_dict(best[1])  # 마지막보다 중간이 나았으면 그 상태로 (외워 버리기 막기)
         after = self.evaluate(test, dev, max_items=64 if stopped else 400)
         rec = {"t": time.time(), "params": self.model.n_params(), "steps": steps, "tokens": tokens,
                "val_before": before, "val_after": after, "examples": len(items), "stopped_early": stopped}
@@ -142,6 +146,49 @@ class SelfTrainer:
             torch.cuda.empty_cache()
         self.save()
         return rec
+
+    def _train_loop(self, train, test, dev, minutes, bs, before, should_stop):
+        import random
+
+        rng = random.Random(len(self.stats["history"]))
+        opt = torch.optim.AdamW(self.model.parameters(), lr=self.scfg.lr, weight_decay=0.01)
+        t0 = time.monotonic()
+        end = t0 + 60 * minutes
+        steps, tokens = 0, 0
+        stopped = False
+        use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
+        best = (self.evaluate(test, dev, max_items=200), copy.deepcopy(self.model.state_dict()))
+        warm = max(1, self.scfg.warmup_steps)
+        while time.monotonic() < end:
+            for inp, tgt, msk in batches(length_buckets(train, bs, self.model.cfg["max_len"], rng), bs, self.model.cfg["max_len"], dev):
+                self.model.train()
+                # 학습률: 처음엔 천천히 올리고, 정해진 시간의 끝으로 갈수록 코사인으로 내림
+                frac = min(1.0, (time.monotonic() - t0) / max(1.0, end - t0))
+                if self.scfg.max_steps:
+                    frac = max(frac, steps / self.scfg.max_steps)
+                lr = self.scfg.lr * min(1.0, (steps + 1) / warm) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * frac)))
+                for g in opt.param_groups:
+                    g["lr"] = lr
+                with torch.autocast(device_type=dev.type, dtype=torch.bfloat16, enabled=use_bf16):
+                    _, loss = self.model(inp, tgt, msk)
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
+                opt.step()
+                steps += 1
+                tokens += int(msk.sum())
+                if self.scfg.eval_every_steps and steps % self.scfg.eval_every_steps == 0:
+                    v = self.evaluate(test, dev, max_items=200)
+                    if v < best[0]:
+                        best = (v, copy.deepcopy(self.model.state_dict()))
+                if should_stop is not None and steps % 10 == 0 and should_stop():
+                    stopped = True
+                    break
+                if time.monotonic() >= end or (self.scfg.max_steps and steps >= self.scfg.max_steps):
+                    break
+            if stopped or (self.scfg.max_steps and steps >= self.scfg.max_steps):
+                break
+        return steps, tokens, stopped, best
 
     def should_grow(self) -> bool:
         h = [r["val_after"] for r in self.stats["history"] if "val_after" in r]

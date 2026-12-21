@@ -116,6 +116,8 @@ def test_voice_turn_from_audio(models, voice):
     assert asked == [t.heard]
     assert speak.said == ["네", "오늘은 맑아요."]
 
+    assert t.follow == []  # 대답 뒤 조용하면 이어 듣기 끝
+
     # 소리가 끝나면 멈춘다 (무한 대기 없음)
     t2 = vs.once(source=src)
     assert t2.woke == "end" and not t2.heard
@@ -141,3 +143,39 @@ def test_wake_word_close_sounds():
         assert heard_wake(ok, w), ok
     for no in ["자기 20.", "자비심이 많다", "차비 줘", "오늘 날씨 어때?", "제압이 씬", "비스킷"]:
         assert not heard_wake(no, w), no
+
+
+def test_follow_up_without_wake_word(monkeypatch, tmp_path):
+    """대답 뒤 6초 안에 이어서 말하면 "자비스" 없이 듣고, "그만"이면 끝낸다. (소리 대신 들은 글로 흉내)"""
+    from jarvis.voice import VoiceSession
+
+    cfg = Config(home=tmp_path / "h")
+    heard = iter(["오늘 날씨 어때", "내일은?", "고마워"])
+
+    class Hear:
+        def call(self, audio=None):
+            return next(heard, "")
+
+    class Wake:
+        def wait(self, also=None, source=None):
+            return "wake"
+
+    speak = _Speak()
+
+    class Reg:
+        def get(self, kind):
+            from jarvis.core.part import Kind
+            return {Kind.HEAR: Hear(), Kind.SPEAK: speak, Kind.WAKE: Wake()}[kind]
+
+    class J:
+        pass
+
+    j = J()
+    j.cfg, j.registry = cfg, Reg()
+    answers = []
+    vs = VoiceSession(j, handle=lambda t: answers.append(t) or f"답:{t}", speak=speak)
+    monkeypatch.setattr(vs, "record", lambda source=None, wait_s=6.0: np.ones(16000, dtype=np.float32))
+    t = vs.once()
+    assert answers == ["오늘 날씨 어때", "내일은?"]
+    assert t.follow == [("내일은?", "답:내일은?"), ("고마워", "")]
+    assert speak.said[-1].startswith("네, 필요하면")

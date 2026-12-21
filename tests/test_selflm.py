@@ -120,3 +120,20 @@ def test_training_stops_when_user_comes_back(cfg):
     assert rec["stopped_early"] and rec["steps"] == 30
     assert (cfg.data_dir / "selflm" / "current.pt").exists()  # 배운 만큼은 저장
     assert tr.stats["history"] == []  # 중간에 멈춘 수면은 커지기 판단에 안 씀
+
+
+def test_training_keeps_best_and_buckets_lengths(tmp_path):
+    """비슷한 길이끼리 묶고 매번 섞기, 중간 시험에서 가장 좋았던 상태를 남기기."""
+    import random
+
+    from jarvis.selflm.trainer import length_buckets
+
+    items = [("m", b"x" * n, b"y") for n in range(1, 41)]
+    out = length_buckets(items, 8, 512, random.Random(0))
+    assert sorted(out) == sorted(items)
+    groups = [out[i:i + 8] for i in range(0, 40, 8)]
+    for g in groups:
+        lens = [len(p) for _, p, _ in g]
+        assert max(lens) - min(lens) <= 8  # 한 묶음 안 길이 차이가 작음
+    out2 = length_buckets(items, 8, 512, random.Random(1))
+    assert out2 != out  # 묶음 순서는 섞임

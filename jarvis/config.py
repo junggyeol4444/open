@@ -65,6 +65,8 @@ class PartsConfig:
     barge_in: bool = True                  # 말하는 중 사용자가 말하면 끊기
     barge_in_level: float = 0.06           # 끊는 소리 크기 기준 (스피커 소리에 잘못 끊기면 올리기)
     hotkey: str = "<ctrl>+<alt>+j"         # 호출어 대신 부르는 단축키
+    follow_up_seconds: float = 6.0         # 대답한 뒤 이 시간 동안은 "자비스" 없이 이어서 말해도 들음 (0 이면 끔)
+    follow_up_turns: int = 5               # 이어 듣기 최대 횟수
     browser_headless: bool = False         # False: 자비스 브라우저 창이 보임
     ui_port: int = 0                       # 채팅 창 서버 포트 (0 이면 빈 포트 자동)
     ask_if_active_seconds: float = 30.0    # 이 시간 안에 마우스·키보드를 쓰셨으면 화면 조작 전에 물어봄
@@ -101,6 +103,9 @@ class SelfLMConfig:
     stop_if_active_seconds: float = 5.0
     study_minutes: float = 20.0        # 잘 때 학습 전에 선생(Qwen3)에게 배울 거리를 만들게 하는 시간
     study_per_day: int = 400           # 하루에 만드는 배울 거리 한도 (선생을 너무 오래 돌리지 않게)
+    gpu_batch_size: int = 64           # 그래픽카드로 배울 때 한 번에 보는 예제 수 (메모리가 모자라면 반씩 줄여서 다시)
+    warmup_steps: int = 50             # 학습률을 0에서 천천히 올리는 걸음 수, 그 뒤 코사인으로 내림
+    eval_every_steps: int = 300        # 이만큼 배울 때마다 시험 손실을 재서 가장 좋았던 상태를 남김 (외워 버리기 막기)
 
 
 @dataclass
