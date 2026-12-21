@@ -390,7 +390,7 @@ def test_foreground_and_screenlog_on_notepad(wcfg):
 
 @win
 def test_overlay_window_on_windows():
-    """화면 구석 표시: 창이 뜨고, 항상 위·초점 안 뺏음·마우스 지나감 스타일이 붙는지."""
+    """화면 구석 표시: 따로 된 프로세스로 창이 뜨고, 항상 위·초점 안 뺏음·마우스 지나감 스타일이 붙는지."""
     import ctypes
     import time
 
@@ -401,18 +401,20 @@ def test_overlay_window_on_windows():
     assert ov.start(), ov.last_error
     m.alert("💰 시험 후원 1,000원")
     hwnd = 0
-    for _ in range(30):
+    for _ in range(50):
         time.sleep(0.2)
         hwnd = ctypes.windll.user32.FindWindowW(None, "jarvis-overlay")
-        if hwnd:
+        if hwnd and ctypes.windll.user32.IsWindowVisible(hwnd):
             break
     assert not ov.last_error, ov.last_error
     assert hwnd, "구석 창을 못 찾음"
+    assert ctypes.windll.user32.IsWindowVisible(hwnd)
     ex = ctypes.windll.user32.GetWindowLongW(hwnd, -20)
     assert ex & 0x00000008, "항상 위 아님"          # WS_EX_TOPMOST
     assert ex & 0x08000000, "초점 안 뺏기 아님"      # WS_EX_NOACTIVATE
     assert ex & 0x00000020, "마우스 지나가기 아님"   # WS_EX_TRANSPARENT
     ov.show(False)
-    time.sleep(0.5)
+    time.sleep(1.5)
     assert not ctypes.windll.user32.IsWindowVisible(hwnd)
     ov.stop()
+    assert ov.proc.poll() is not None, "구석 표시 프로세스가 안 꺼짐"

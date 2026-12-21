@@ -154,7 +154,10 @@ def find_units(text: str) -> tuple[float, str, str] | None:
             return None
         v, u1 = float(m.group(1)), m.group(2)
         rest = t[m.end():]
-    m2 = re.search(rf"({_UNIT_RE})(?![a-zA-Z])", rest, re.I)
+    # 바꿀 단위는 '몇 킬로미터', '화씨로', 'km 로' 처럼 물어보는 꼴일 때만 ('메일'의 '일' 같은 것 빼기)
+    m2 = (re.search(rf"몇\s*({_UNIT_RE})(?![a-zA-Z])", rest, re.I)
+          or re.search(rf"(?<![가-힣a-zA-Z])({_UNIT_RE})\s*(?:으로|로)(?![가-힣])", rest, re.I)
+          or re.search(rf"(?<![가-힣a-zA-Z])({_UNIT_RE})\s*(?:으로|로)\s*(?:몇|얼마|바꾸|바꿔|환산|변환|하면|치면)", rest, re.I))
     if not m2:
         return None
     u2 = m2.group(1)

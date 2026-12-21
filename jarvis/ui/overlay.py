@@ -4,7 +4,7 @@
 - 알림: 타이머·알람, 후원·슈퍼챗, 먼저 꺼낸 말, 물어볼 것 (몇 초 보이고 사라짐)
 - 다음 타이머·알람까지 남은 시간
 
-창은 tkinter(파이썬 기본 포함)로 띄운다. 항상 위, 테두리 없음, 반투명.
+창은 tkinter(파이썬 기본 포함)로, 자비스와 따로 된 작은 프로세스에서 띄운다. 항상 위, 테두리 없음, 반투명.
 윈도우에서는 WS_EX_NOACTIVATE(눌러도 초점을 안 뺏음)와 WS_EX_TOOLWINDOW(작업 표시줄에 안 보임)를 켜고,
 click_through 가 켜져 있으면 WS_EX_TRANSPARENT|WS_EX_LAYERED 로 마우스가 뒤 창으로 지나가게 한다
 (게임·방송 중에 방해하지 않게).
@@ -110,98 +110,159 @@ def _win_styles(hwnd: int, click_through: bool) -> None:
 
 
 class Overlay:
-    """구석 창. start() 하면 자기 스레드에서 tkinter 를 돌린다."""
+    """구석 창. tkinter 는 따로 된 작은 프로세스(python -m jarvis.ui.overlay)에서 돌린다.
+
+    처음엔 자비스 안의 스레드에서 tkinter 를 돌렸는데, 윈도우 CI 에서
+    "Tcl_AsyncDelete: async handler deleted by the wrong thread" 로 파이썬이 통째로 죽었다
+    (다른 스레드의 쓰레기 수거가 tkinter 객체를 지움). 그래서 프로세스를 나눴다.
+    자비스는 보여 줄 줄만 표준 입력으로 JSON 한 줄씩 보낸다.
+    """
 
     def __init__(self, model: OverlayModel, corner: str = "bottom-right", click_through: bool = True,
-                 alpha: float = 0.85) -> None:
+                 alpha: float = 0.85, popen=None) -> None:
         self.model = model
         self.corner = corner
         self.click_through = click_through
         self.alpha = alpha
-        self._cmd: queue.Queue = queue.Queue()
-        self._thread: threading.Thread | None = None
+        self._popen = popen
+        self.proc = None
         self.visible = False
         self.last_error = ""
+        self._stop = threading.Event()
+        self._feeder: threading.Thread | None = None
+        self._sent = None
+
+    def _send(self, msg: dict) -> bool:
+        import json
+
+        if self.proc is None or self.proc.poll() is not None:
+            return False
+        try:
+            self.proc.stdin.write((json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.proc.stdin.flush()
+            return True
+        except (OSError, ValueError) as e:
+            self.last_error = f"구석 표시에 못 보냄: {e}"
+            return False
 
     def start(self) -> bool:
-        try:
-            import tkinter  # noqa: F401
-        except ImportError as e:
-            self.last_error = f"tkinter 가 없어요: {e}"
-            return False
-        if self._thread is None or not self._thread.is_alive():
-            self._thread = threading.Thread(target=self._run, daemon=True, name="overlay")
-            self._thread.start()
+        if self.proc is None or self.proc.poll() is not None:
+            import os
+            import subprocess
+
+            exe = sys.executable
+            if os.name == "nt":
+                w = exe.replace("python.exe", "pythonw.exe")
+                exe = w if os.path.exists(w) else exe
+            cmd = [exe, "-m", "jarvis.ui.overlay", self.corner, "1" if self.click_through else "0", str(self.alpha)]
+            try:
+                self.proc = (self._popen or subprocess.Popen)(cmd, stdin=subprocess.PIPE,
+                                                             creationflags=0x08000000 if os.name == "nt" else 0)
+            except OSError as e:
+                self.last_error = f"구석 표시를 못 띄웠어요: {e}"
+                return False
+            self._sent = None
+            self._stop.clear()
+            self._feeder = threading.Thread(target=self._feed, daemon=True, name="overlay-feed")
+            self._feeder.start()
         self.visible = True
         return True
 
+    def _feed(self) -> None:
+        while not self._stop.wait(0.3):
+            lines = self.model.lines() if self.visible else None
+            if lines != self._sent:
+                if not self._send({"lines": lines} if lines is not None else {"hide": True}):
+                    if self.proc is not None and self.proc.poll() is not None:
+                        self.last_error = self.last_error or "구석 표시 프로그램이 꺼졌어요"
+                        return
+                self._sent = lines
+
     def show(self, on: bool) -> None:
         self.visible = on
-        self._cmd.put("show" if on else "hide")
 
     def stop(self) -> None:
-        self._cmd.put("quit")
+        self._stop.set()
+        self._send({"quit": True})
+        if self.proc is not None:
+            try:
+                self.proc.wait(timeout=3)
+            except Exception:
+                self.proc.kill()
 
-    def _place(self, root, w: int, h: int) -> None:
+
+def run_window(corner: str = "bottom-right", click_through: bool = True, alpha: float = 0.85, stream=None) -> None:
+    """구석 창 프로세스 본체: tkinter 는 이 프로세스의 주 스레드에서만 다룬다."""
+    import json
+
+    import tkinter as tk
+
+    stream = stream or sys.stdin.buffer
+    q: queue.Queue = queue.Queue()
+
+    def reader():
+        for raw in stream:
+            try:
+                q.put(json.loads(raw.decode("utf-8")))
+            except ValueError:
+                continue
+        q.put({"quit": True})   # 자비스가 꺼지면 같이 꺼짐
+
+    threading.Thread(target=reader, daemon=True).start()
+    root = tk.Tk()
+    root.title("jarvis-overlay")
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    root.attributes("-alpha", alpha)
+    root.configure(bg="#0b1220")
+    label = tk.Label(root, text="", justify="left", anchor="w", fg="#7dd3fc", bg="#0b1220",
+                     font=("Malgun Gothic", 10), padx=10, pady=6)
+    label.pack(fill="both", expand=True)
+    root.withdraw()
+    root.update_idletasks()
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
+            _win_styles(hwnd, click_through)
+        except Exception:
+            pass
+    shown = [False]
+
+    def place(n: int) -> None:
+        w, h, m = 340, 18 + 20 * n, 16
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        m = 16
-        x = sw - w - m if "right" in self.corner else m
-        y = sh - h - 60 if "bottom" in self.corner else m   # 아래쪽은 작업 표시줄 위
+        x = sw - w - m if "right" in corner else m
+        y = sh - h - 60 if "bottom" in corner else m   # 아래쪽은 작업 표시줄 위
         root.geometry(f"{w}x{h}+{x}+{y}")
 
-    def _run(self) -> None:
+    def tick():
         try:
-            import tkinter as tk
-        except ImportError as e:
-            self.last_error = str(e)
-            return
-        try:
-            root = tk.Tk()
-            root.title("jarvis-overlay")
-            root.overrideredirect(True)
-            root.attributes("-topmost", True)
-            root.attributes("-alpha", self.alpha)
-            root.configure(bg="#0b1220")
-            label = tk.Label(root, text="", justify="left", anchor="w", fg="#7dd3fc", bg="#0b1220",
-                             font=("Malgun Gothic", 10), padx=10, pady=6)
-            label.pack(fill="both", expand=True)
-            root.update_idletasks()
-            if sys.platform == "win32":
-                try:
-                    import ctypes
-
-                    hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
-                    _win_styles(hwnd, self.click_through)
-                except Exception as e:
-                    self.last_error = f"창 모양 바꾸기 실패: {e}"
-        except Exception as e:
-            self.last_error = f"구석 표시를 못 띄웠어요: {e}"
-            self.visible = False
-            return
-
-        shown = [True]
-
-        def tick():
-            try:
-                while True:
-                    c = self._cmd.get_nowait()
-                    if c == "quit":
-                        root.destroy()
-                        return
-                    if c == "hide" and shown[0]:
+            while True:
+                msg = q.get_nowait()
+                if msg.get("quit"):
+                    root.destroy()
+                    return
+                if msg.get("hide"):
+                    if shown[0]:
                         root.withdraw()
                         shown[0] = False
-                    elif c == "show" and not shown[0]:
+                elif "lines" in msg:
+                    label.configure(text="\n".join(msg["lines"]))
+                    place(len(msg["lines"]))
+                    if not shown[0]:
                         root.deiconify()
                         root.attributes("-topmost", True)
                         shown[0] = True
-            except queue.Empty:
-                pass
-            if shown[0]:
-                lines = self.model.lines()
-                label.configure(text="\n".join(lines))
-                self._place(root, 340, 18 + 20 * len(lines))
-            root.after(300, tick)
+        except queue.Empty:
+            pass
+        root.after(200, tick)
 
-        root.after(0, tick)
-        root.mainloop()
+    root.after(0, tick)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    run_window(a[0] if a else "bottom-right", (a[1] if len(a) > 1 else "1") == "1", float(a[2]) if len(a) > 2 else 0.85)

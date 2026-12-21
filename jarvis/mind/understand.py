@@ -405,7 +405,7 @@ def rule_understand(text: str) -> dict:
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
         return out
-    if not re.search(r"(타이머|알람|알려|뒤에|후에|깨워|예약|일정)", t):
+    if not re.search(r"(타이머|알람|알려|뒤에|후에|깨워|예약|일정|메일|보내|답장|늦는|약속|회의)", t):
         from jarvis.mind.calc import calculate, convert
 
         if calculate(t) is not None:

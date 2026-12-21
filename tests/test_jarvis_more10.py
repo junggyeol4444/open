@@ -97,3 +97,12 @@ def test_fx_not_confused_with_donations():
     assert r("오늘 후원 얼마야")["intent"] == "stream_chat"
     assert r("후원 1000원 얼마")["intent"] != "fx"
     assert r("엔진 얼마야")["intent"] != "fx"
+
+
+def test_mail_sentence_not_taken_as_units():
+    """CI 실제 메일 시험에서 '메일'의 '일'을 단위로 읽어 '10분 = 0.006944일'로 답했던 것."""
+    from jarvis.mind.calc import convert
+    from jarvis.mind.understand import rule_understand as r
+
+    t = "jarvisfriend@jarvis.test 으로 오늘 회의에 10분 늦는다고 메일 보내줘"
+    assert convert(t) is None and r(t)["intent"] == "mail"

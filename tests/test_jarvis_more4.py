@@ -206,3 +206,39 @@ def test_voice_states_reach_overlay():
     vs.once(hotkey_event=e)
     states = [t for k, t in ev if k == "voice_state"]
     assert states == ["idle", "speaking", "listening", "thinking", "speaking", "idle"], states
+
+
+def test_overlay_feeds_child_process():
+    """구석 표시: 줄이 바뀔 때만 JSON 한 줄씩 보내고, 숨기기·끄기도 보냄 (창 프로세스는 가짜)."""
+    import io
+    import json
+
+    from jarvis.ui.overlay import Overlay, OverlayModel
+
+    class P:
+        def __init__(self, cmd, **kw):
+            self.cmd, self.stdin, self.rc = cmd, io.BytesIO(), None
+
+        def poll(self):
+            return self.rc
+
+        def wait(self, timeout=None):
+            self.rc = 0
+
+        def kill(self):
+            self.rc = -9
+
+    made = []
+    m = OverlayModel()
+    ov = Overlay(m, popen=lambda cmd, **kw: made.append(P(cmd)) or made[-1])
+    assert ov.start()
+    assert made[0].cmd[1:3] == ["-m", "jarvis.ui.overlay"]
+    time.sleep(0.8)
+    m.set_state("listening")
+    time.sleep(0.8)
+    ov.show(False)
+    time.sleep(0.8)
+    ov.stop()
+    msgs = [json.loads(x) for x in made[0].stdin.getvalue().decode("utf-8").splitlines()]
+    assert msgs[0] == {"lines": ["자비스 · 기다리는 중"]} and msgs[1] == {"lines": ["자비스 · 듣는 중"]}
+    assert {"hide": True} in msgs and msgs[-1] == {"quit": True} and len(msgs) == 4
