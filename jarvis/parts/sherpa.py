@@ -184,12 +184,21 @@ class SherpaKoreanWake(Part):
         """녹음 한 덩어리에 호출어가 있는지 (시험용)."""
         return heard_wake(transcribe(self.rec, audio), self.config.parts.wake_words)
 
-    def wait(self, also=None, frame_samples: int = 512, source=None) -> str:
-        """호출어가 들리거나 also(단축키 Event)가 켜질 때까지 기다린다. source: 마이크 대신 쓸 소리 (시험용)."""
+    def wait(self, also=None, frame_samples: int = 512, source=None, preroll_s: float = 0.6) -> str:
+        """호출어가 들리거나 also(단축키 Event)가 켜질 때까지 기다린다. source: 마이크 대신 쓸 소리 (시험용).
+
+        말소리 감지(VAD)는 말이 시작되고 조금 지나야 '말함'으로 바뀐다. 그 사이 소리를 버리면 "자비스"의 "자"가 잘려
+        다른 말로 알아듣는다 (녹음 파일 시험에서 확인). 그래서 최근 preroll_s 초를 모아 두었다가 같이 넣는다."""
+        from collections import deque
+
         if not self.running:
             self.start()
         words = self.config.parts.wake_words
+        keep = max(1, int(preroll_s * SR / frame_samples))
+        recent: deque = deque(maxlen=keep)
         stream = None
+        quiet = 0
+        self.last_heard = ""
         with (source or MicSource(frame_samples)) as mic:
             while True:
                 if also is not None and also.is_set():
@@ -198,20 +207,29 @@ class SherpaKoreanWake(Part):
                 frame = mic.read()
                 if frame is None:
                     return "end"
+                recent.append(frame)
                 self.vad.accept_waveform(frame)
                 speaking = self.vad.is_speech_detected()
                 while not self.vad.empty():
                     self.vad.pop()
                 if speaking and stream is None:
                     stream = self.rec.create_stream()
-                if stream is not None:
-                    stream.accept_waveform(SR, frame)
-                    while self.rec.is_ready(stream):
-                        self.rec.decode_stream(stream)
-                    if heard_wake(self.rec.get_result(stream), words):
-                        return "wake"
-                    if not speaking and self.rec.is_endpoint(stream):
-                        stream = None
+                    for f in list(recent)[:-1]:
+                        stream.accept_waveform(SR, f)
+                if stream is None:
+                    continue
+                stream.accept_waveform(SR, frame)
+                while self.rec.is_ready(stream):
+                    self.rec.decode_stream(stream)
+                heard = self.rec.get_result(stream)
+                if heard:
+                    self.last_heard = heard
+                if heard_wake(heard, words):
+                    return "wake"
+                quiet = 0 if speaking else quiet + 1
+                if quiet * frame_samples / SR > 0.8 or self.rec.is_endpoint(stream):
+                    log.debug("호출어 아님: %s", heard)
+                    stream = None  # 한 마디 끝: 다음 말은 새로 듣기
 
 
 class SherpaKoreanHear(Part):

@@ -102,9 +102,15 @@ def test_voice_turn_from_audio(models, voice):
         asked.append(text)
         return "오늘은 맑아요."
 
+    # 참고로, 각 파일을 통째로 알아들은 글
+    from jarvis.parts.sherpa import make_recognizer, transcribe
+    rec = make_recognizer(cfg.data_dir)
+    for n in ("wake", "cmd"):
+        print(voice, n, "통째로 알아들음:", transcribe(rec, _load(f"{voice}_{n}.wav")))
+
     vs = VoiceSession(j, handle=handle, speak=speak)
     t = vs.once(source=src)
-    print("깨움:", t.woke, "들음:", t.heard, "말함:", t.spoken)
+    print("깨움:", t.woke, "호출어 듣기에서 마지막 들은 말:", getattr(wake, "last_heard", ""), "들음:", t.heard, "말함:", t.spoken)
     assert t.woke == "wake"
     assert "날씨" in t.heard
     assert asked == [t.heard]
