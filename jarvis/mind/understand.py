@@ -43,6 +43,8 @@ _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*�
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
 _NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
+_QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
+_SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
 _PWATCH = re.compile(r"(바뀌면|달라지면|업데이트\s*되면|새\s*글\s*올라오면|변경되면)\s*(알려|말해)|(페이지|사이트)\S*\s*(지켜|감시)\S*")
 _CONVERT = re.compile(r"(mp3|wav|m4a|jpg|jpeg|png|webp)\s*(파일)?\s*(으로|로)\s*(바꿔|변환|만들어|뽑아)", re.I)
@@ -483,6 +485,15 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _QR.search(t):
+        url = _URL.search(t)
+        q = re.search(r"[\"'“‘](.+?)[\"'”’]", t)
+        out.update(intent="qr", args={"data": url.group(0) if url else (q.group(1) if q else ""),
+                                       "clipboard": bool(re.search(r"(클립보드|복사한)", t))})
+        return out
+    if _SCREEN_COPY.search(t):
+        out.update(intent="screen_copy", args={})
         return out
     if _CONVERT.search(t) and _WINPATH.search(t):
         out.update(intent="convert", args={"path": _WINPATH.search(t).group(1).rstrip(".,"),

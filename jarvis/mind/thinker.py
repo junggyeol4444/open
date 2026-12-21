@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy",
 ]
 
 
@@ -1331,6 +1331,55 @@ class Thinker:
         w = pw.add(self.data_dir, url, r.get("text", ""), float(a.get("hours") or 3), r.get("title", ""))
         return Outcome(True, f"'{w['title'] or url}' 를 {w['hours']:g}시간마다 한 번 확인해서 바뀌면 알려 드릴게요. "
                              "자비스가 켜져 있을 때만 확인해요. '페이지 감시 목록'으로 볼 수 있어요.")
+
+    # --- QR 코드 ---------------------------------------------------------------
+    clipboard_writer = None   # 시험용
+
+    def _do_qr(self, a, u, text) -> Outcome:
+        """'https://... QR 코드 만들어줘', '클립보드 주소 QR 코드로 만들어줘'. qr/ 폴더에 png."""
+        from datetime import datetime as dt_
+        from pathlib import Path as P_
+
+        from jarvis.core.clipboard import read_text
+
+        data = a.get("data") or ""
+        if not data and a.get("clipboard"):
+            data = (self.clipboard_reader or read_text)().strip()
+        if not data:
+            return Outcome(False, "무엇을 QR 코드로 만들지 말해 주세요. 예: https://chzzk.naver.com/... QR 코드 만들어줘")
+        if len(data) > 1000:
+            return Outcome(False, "너무 길어서 QR 코드로 만들기 어려워요 (1000자까지).")
+        try:
+            import qrcode
+        except ImportError:
+            return Outcome(False, "QR 코드 부품(qrcode)이 없어요. install.ps1 을 다시 실행해 주세요.")
+        d = P_(self.data_dir or ".") / "qr"
+        d.mkdir(parents=True, exist_ok=True)
+        out = d / f"QR {dt_.now():%Y-%m-%d %H-%M-%S}.png"
+        qrcode.make(data).save(out)
+        return Outcome(True, f"QR 코드를 만들었어요: {out}\n담긴 내용: {data[:120]}")
+
+    # --- 화면 글자 복사 ---------------------------------------------------------
+    def _do_screen_copy(self, a, u, text) -> Outcome:
+        from jarvis.core.clipboard import write_text
+        from jarvis.parts.ocr import PaddleOcrReader
+        from jarvis.parts.screen import ScreenWatcher, UiaReader
+
+        words: list[str] = []
+        watcher, ocr = self.reg.find(ScreenWatcher), self.reg.find(PaddleOcrReader)
+        if watcher is not None and watcher.available() and ocr is not None and ocr.available():
+            rgb, offset = self.reg.use(watcher).grab_full()
+            words = [e.name for e in self.reg.use(ocr).call(image=rgb, offset=offset) if e.name.strip()]
+        if not words:
+            uia = self.reg.find(UiaReader)
+            if uia is not None and uia.available():
+                words = [e.name for e in self.reg.use(uia).call()["elements"] if e.name.strip()]
+        if not words:
+            return Outcome(False, "화면 글자를 못 읽었어요 (글자 인식 부품이 없거나 글자가 안 보여요).")
+        body = "\n".join(dict.fromkeys(words))
+        if not (self.clipboard_writer or write_text)(body):
+            return Outcome(False, "클립보드에 넣지 못했어요.")
+        return Outcome(True, f"화면 글자 {len(body.splitlines())}줄을 클립보드에 넣었어요. Ctrl+V 로 붙여 넣으면 돼요.\n" + "\n".join(body.splitlines()[:5]))
 
     # --- 파일 변환 --------------------------------------------------------------
     def _do_convert(self, a, u, text) -> Outcome:
