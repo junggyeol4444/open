@@ -40,6 +40,10 @@ class ProactiveConfig:
     sleep_hour: int = -1              # -1: 정해진 시각 없이 안 쓸 때 아무 때나 (정결 님 결정 2026-12-20). 0~23 이면 그 시각에만
     idle_minutes_before_sleep: float = 60.0  # PC 를 이만큼 안 쓰시면 잠(정리+학습) 시작
     min_hours_between_sleeps: float = 3.0     # 잔 뒤 PC 를 다시 쓰시기 전에는 이 시간이 지나야 또 잠
+    think_minutes: float = 30.0       # 스스로 생각하기(상황 모아서 먼저 말할 것 찾기) 주기
+    think_per_day: int = 6            # 스스로 생각해서 먼저 말하는 횟수 하루 한도
+    think_threshold: float = 0.6      # 이 점수 이상인 생각만 말함
+    quiet_fullscreen: bool = True     # 전체 화면(게임·영상)일 때는 스스로 생각한 말은 미룸 (알림·일정은 그대로)
 
 
 @dataclass

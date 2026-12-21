@@ -115,6 +115,47 @@ def norm(text: str) -> str:
     return "".join(text.split())
 
 
+class MicSource:
+    """마이크 (16kHz, 한 채널). with 로 열고 read() 로 한 조각씩."""
+
+    def __init__(self, frame_samples: int = 512) -> None:
+        self.n = frame_samples
+
+    def __enter__(self):
+        import sounddevice as sd
+
+        self.st = sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=self.n)
+        self.st.__enter__()
+        return self
+
+    def __exit__(self, *a):
+        return self.st.__exit__(*a)
+
+    def read(self) -> np.ndarray | None:
+        data, _ = self.st.read(self.n)
+        return data[:, 0].copy()
+
+
+class ArraySource:
+    """녹음 파일·배열을 마이크처럼 (시험용). 다 읽으면 None."""
+
+    def __init__(self, audio: np.ndarray, frame_samples: int = 512) -> None:
+        self.a, self.n, self.i = np.asarray(audio, dtype=np.float32), frame_samples, 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self) -> np.ndarray | None:
+        if self.i >= len(self.a):
+            return None
+        f = self.a[self.i:self.i + self.n]
+        self.i += self.n
+        return np.pad(f, (0, self.n - len(f))) if len(f) < self.n else f
+
+
 def heard_wake(text: str, words: list[str]) -> bool:
     t = norm(text)
     return any(norm(w) and norm(w) in t for w in words)
@@ -143,21 +184,20 @@ class SherpaKoreanWake(Part):
         """녹음 한 덩어리에 호출어가 있는지 (시험용)."""
         return heard_wake(transcribe(self.rec, audio), self.config.parts.wake_words)
 
-    def wait(self, also=None, frame_samples: int = 512) -> str:
-        """호출어가 들리거나 also(단축키 Event)가 켜질 때까지 기다린다."""
-        import sounddevice as sd
-
+    def wait(self, also=None, frame_samples: int = 512, source=None) -> str:
+        """호출어가 들리거나 also(단축키 Event)가 켜질 때까지 기다린다. source: 마이크 대신 쓸 소리 (시험용)."""
         if not self.running:
             self.start()
         words = self.config.parts.wake_words
         stream = None
-        with sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=frame_samples) as mic:
+        with (source or MicSource(frame_samples)) as mic:
             while True:
                 if also is not None and also.is_set():
                     also.clear()
                     return "hotkey"
-                data, _ = mic.read(frame_samples)
-                frame = data[:, 0].copy()
+                frame = mic.read()
+                if frame is None:
+                    return "end"
                 self.vad.accept_waveform(frame)
                 speaking = self.vad.is_speech_detected()
                 while not self.vad.empty():
@@ -196,31 +236,30 @@ class SherpaKoreanHear(Part):
         return transcribe(self.rec, audio)
 
 
-def record_with_vad(data_dir: Path, max_s: float = 15.0, wait_s: float = 6.0, frame_samples: int = 512) -> np.ndarray:
-    """Silero VAD 로 말 시작과 끝을 찾아 녹음한다. 16kHz float32."""
-    import sounddevice as sd
-
+def record_with_vad(data_dir: Path, max_s: float = 15.0, wait_s: float = 6.0, frame_samples: int = 512, source=None) -> np.ndarray:
+    """Silero VAD 로 말 시작과 끝을 찾아 녹음한다. 16kHz float32.
+    시간은 읽은 소리 길이로 잰다 (녹음 파일로 시험해도 같게)."""
     vad = make_vad(data_dir)
     frames: list[np.ndarray] = []
     started = False
     quiet_since = None
-    t0 = time.monotonic()
-    with sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=frame_samples) as mic:
+    with (source or MicSource(frame_samples)) as mic:
         while True:
-            data, _ = mic.read(frame_samples)
-            frame = data[:, 0].copy()
+            frame = mic.read()
+            if frame is None:
+                break
             frames.append(frame)
             vad.accept_waveform(frame)
             speaking = vad.is_speech_detected()
             while not vad.empty():
                 vad.pop()
-            now = time.monotonic()
+            now = len(frames) * frame_samples / SR
             if speaking:
                 started, quiet_since = True, None
             elif started:
-                quiet_since = quiet_since or now
+                quiet_since = quiet_since if quiet_since is not None else now
                 if now - quiet_since > 0.8:
                     break
-            if now - t0 > max_s or (not started and now - t0 > wait_s):
+            if now > max_s or (not started and now > wait_s):
                 break
     return np.concatenate(frames) if frames else np.zeros(0, dtype=np.float32)

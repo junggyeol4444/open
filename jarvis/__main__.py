@@ -112,21 +112,14 @@ def voice_loop(j: Jarvis) -> None:
         print("호출어 부품도 단축키도 쓸 수 없어요. 글 모드로 바꿀게요.")
         return text_loop(j)
     print(" 또는 ".join(how) + " 로 부르면 들을게요. 끝내려면 Ctrl+C.")
+    from jarvis.voice import VoiceSession
+
+    vs = VoiceSession(j, on_event=lambda kind, text: print(f"나> {text}"))
     try:
         while True:
-            if wake is not None:
-                wake.wait(also=ptt.event)
-            else:
-                ptt.event.wait()
-                ptt.event.clear()
-            speak.call(text="네")
-            text = hear.call(audio=record())
-            if not text:
-                continue
-            print(f"나> {text}")
-            reply = j.handle(text)
-            print(f"자비스> {reply}")
-            speak.call(text=reply[:300])
+            t = vs.once(hotkey_event=ptt.event)
+            if t.reply:
+                print(f"자비스> {t.reply}")
             for m in j.tick():
                 print(f"자비스> {m.text}")
                 speak.call(text=m.text)

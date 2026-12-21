@@ -347,3 +347,42 @@ def test_secrets_in_windows_credential_manager(tmp_path):
         s.delete(name)
         s.delete(name + ":long")
     assert s.get(name) is None
+
+
+@win
+def test_foreground_and_screenlog_on_notepad(wcfg):
+    """화면 뜻 이해 1단계: 앞에 뜬 창(프로그램·제목)을 실제로 읽고, 바뀌면 '화면 활동' 기억으로 남기는지."""
+    pytest.importorskip("pywinauto")
+    import time as _t
+
+    from pywinauto import Application
+
+    from jarvis.app import Jarvis
+    from jarvis.core.foreground import foreground
+    from jarvis.mind.screenlog import ScreenLog
+
+    j = Jarvis(wcfg, register_parts=False)
+    app = Application(backend="uia").start("notepad.exe")
+    try:
+        _t.sleep(2)
+        app.top_window().set_focus()
+        _t.sleep(1)
+        fg = foreground()
+        print("앞 창:", fg)
+        assert fg["process"].lower() == "notepad.exe"
+        assert fg["title"]
+        sl = ScreenLog(j, describe_minutes=999)
+        sl.last_describe = _t.time()
+        import jarvis.core.activity as act
+        act_idle = act.system_idle_seconds
+        act.system_idle_seconds = lambda: 1.0  # CI 에는 사람이 없어서 쉬는 중으로 보임
+        try:
+            got = sl.tick()
+        finally:
+            act.system_idle_seconds = act_idle
+        print("남김:", got)
+        assert got and got.lower().startswith("notepad.exe")
+        assert any("notepad" in e.context.lower() for e in j.memory.recent(5, kind="activity"))
+    finally:
+        app.kill()
+        j.close()

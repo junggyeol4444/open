@@ -49,6 +49,12 @@ jobs:
         run: python -m pytest -v -s -rs tests/test_selflm.py
       - name: 새 부품 테스트 (검색 서버 없이 검색, 본문 뽑기, 브라우저 조작, 한국어 음성·호출어·말소리 감지)
         run: python -m pytest -v -s -rs tests/test_windows_new.py
+      - name: 시험용 한국어 음성 만들기 (Edge 온라인 목소리)
+        run: |
+          pip install edge-tts miniaudio
+          python tests/audio/make_audio.py
+      - name: 음성 대화 한 번 전체 (호출어 -> "네" -> 말 끝 찾기 -> 알아듣기 -> 대답 -> 말하기)
+        run: python -m pytest -v -s -rs tests/test_voice_pipeline.py
 
   real-servers:
     # 가짜가 아닌 진짜 서버에 붙여 보기: 메일(Dovecot·Postfix), 일정(Radicale), 스마트홈(Home Assistant).

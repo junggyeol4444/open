@@ -301,3 +301,77 @@ def test_mail_draft_with_qwen_asks_before_sending(jcfg):
     assert len(body.strip()) > 5
     assert "정결 님" not in body and "정결님" not in body  # 쓰는 사람 자신을 받는 사람처럼 부르지 않음
     j.close()
+
+
+def test_initiative_thinks_with_real_qwen(jcfg):
+    """스스로 생각하고 먼저 말하기: 진짜 Qwen3 가 상황(일정·기억)을 보고 근거 번호가 붙은 생각을 내는지.
+    무엇을 말할지는 모델이 정하므로, 나온 말을 그대로 출력해서 사람이 본다."""
+    from datetime import datetime, timedelta
+
+    from jarvis.app import Jarvis
+    from jarvis.core.part import Kind, Needs, Part
+
+    class Cal(Part):
+        kind = Kind.CALENDAR
+        name = "test-calendar"
+        needs = Needs(1, 0)
+
+        def _call(self, op="events", **kw):
+            s = datetime.now().replace(second=0, microsecond=0) + timedelta(hours=2)
+            return {"items": [{"account": "t", "id": "e1", "title": "치과 예약", "start": s.isoformat(),
+                               "end": (s + timedelta(hours=1)).isoformat(), "all_day": False, "location": "강남"}],
+                    "errors": []}
+
+    j = Jarvis(jcfg)
+    try:
+        j.registry.add(Cal(None))
+        j.memory.remember_fact("[정결 님] 저녁 8시에 치지직 방송을 켠다")
+        ini = j.proactive.initiative
+        lines = ini.situation()
+        print("상황:\n" + "\n".join(f"{i}. {l}" for i, l in enumerate(lines, 1)))
+        ideas = ini.think(lines)
+        for i in ideas:
+            print("생각:", i)
+        said = ini.tick(threshold=0.0, per_day=6)
+        print("먼저 한 말:", said)
+        assert ideas, "생각이 하나도 안 나옴"
+        assert all(i.evidence for i in ideas)
+    finally:
+        j.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32" or "1.7b" not in os.environ.get("JARVIS_LANGUAGE_MODEL", ""),
+                    reason="윈도우 + 1.7B 작업에서만 (qwen3-vl:2b 를 받음)")
+def test_screenlog_describes_screen_with_vision(jcfg):
+    """화면 뜻 이해 2단계: 화면 사진을 Qwen3-VL 이 보고 '지금 무엇을 하는 중인지' 한 문장으로 말하고, 그게 기억에 남는지."""
+    pytest.importorskip("pywinauto")
+    from pywinauto import Application, keyboard
+
+    from jarvis.app import Jarvis
+    from jarvis.mind.screenlog import ScreenLog
+
+    j = Jarvis(jcfg)
+    app = Application(backend="uia").start("notepad.exe")
+    try:
+        time.sleep(2)
+        win = app.top_window()
+        win.set_focus()
+        win.maximize()
+        keyboard.send_keys("Shopping list: milk, eggs, bread", with_spaces=True, pause=0.02)
+        time.sleep(1)
+        sl = ScreenLog(j, describe_minutes=0)
+        import jarvis.core.activity as act
+        idle = act.system_idle_seconds
+        act.system_idle_seconds = lambda: 1.0
+        try:
+            got = sl.tick()
+        finally:
+            act.system_idle_seconds = idle
+        print("남김:", got)
+        ep = j.memory.recent(3, kind="activity")
+        print("기억:", [e.context for e in ep])
+        assert got and " — " in got, "화면 설명이 없음"
+        assert got.split(" — ", 1)[1].strip()
+    finally:
+        app.kill()
+        j.close()

@@ -7,3 +7,4 @@ dist/
 .pytest_cache/
 third_party/
 jarvis.toml
+tests/audio/*.wav

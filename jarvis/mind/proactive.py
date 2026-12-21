@@ -28,6 +28,10 @@ class Proactive:
         self._asked_topic: dict[str, float] = {}
         self._last_sleep = 0.0
         self._used_since_sleep = True
+        self._last_think = 0.0
+        from jarvis.mind.initiative import Initiative
+
+        self.initiative = Initiative(jarvis, jarvis.cfg.data_dir / "initiative.json")
 
     def pc_idle_minutes(self, now: float) -> float:
         """PC 를 안 쓴 시간(분). 윈도우면 PC 전체 입력 기준, 아니면 자비스에게 말한 시각 기준."""
@@ -101,6 +105,26 @@ class Proactive:
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
 
         out += self.connected_news()
+
+        # 스스로 생각하기: 정결 님이 PC 앞에 계실 때(30분 안에 쓰심)만, 주기마다
+        if cfg.think_minutes > 0 and now - self._last_think >= cfg.think_minutes * 60 and self.pc_idle_minutes(now) < 30:
+            self._last_think = now
+
+            def busy() -> bool:
+                if not cfg.quiet_fullscreen:
+                    return False
+                from jarvis.core.foreground import foreground
+
+                fg = foreground()
+                return bool(fg and fg["fullscreen"])
+
+            try:
+                for text in self.initiative.tick(now, cfg.think_threshold, cfg.think_per_day, busy):
+                    out.append(Message(text, 1.0, "initiative"))
+            except Exception as e:
+                import logging
+
+                logging.getLogger(__name__).info("스스로 생각하기 실패: %s", e)
 
         idle_min = (now - self.j.thinker.last_input_time) / 60
         mc = self.j.cfg.mind

@@ -140,6 +140,12 @@ class Jarvis:
             except Exception as e:
                 log.info("돌아보기 실패: %s", e)
             try:
+                from jarvis.mind.screenlog import mine_habits
+
+                rep.habits_seen = mine_habits(self.memory)  # 화면 활동에서 요일·시간대별 습관(추정)
+            except Exception as e:
+                log.info("습관 찾기 실패: %s", e)
+            try:
                 from jarvis.mind.watch import save_macros
 
                 rep.macros = save_macros(self.cfg.data_dir, self.skills)
@@ -178,13 +184,22 @@ class Jarvis:
 
         if getattr(self, "watcher", None) is None:
             self.watcher = UserWatcher(self.cfg.data_dir, self.cfg.parts.watch_exclude)
+        if getattr(self, "screenlog", None) is None:
+            from jarvis.mind.screenlog import ScreenLog
+
+            self.screenlog = ScreenLog(self)
         if self.watcher.on:
             return True
-        return self.watcher.start()
+        ok = self.watcher.start()
+        if ok:
+            self.screenlog.start()  # 화면 뜻 이해(무슨 일을 하는지)도 같이
+        return ok
 
     def stop_watching(self) -> None:
         if getattr(self, "watcher", None) is not None:
             self.watcher.stop()
+        if getattr(self, "screenlog", None) is not None:
+            self.screenlog.stop()
 
     def study_selflm(self, minutes: float | None = None, per_day: int | None = None) -> dict:
         """잘 때 학습 전에: 선생(Qwen3)에게 배울 거리를 만들게 한다 (지식 증류). 정결 님이 돌아오면 멈춤."""

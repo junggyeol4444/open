@@ -388,44 +388,29 @@ class ChatApp:
         return "?"
 
     def _voice_loop(self) -> None:
-        from jarvis.core.part import Kind
-        from jarvis.parts.audio import PushToTalk, record_until_silence
-        from jarvis.parts.sherpa import has_sherpa, models_ready, record_with_vad
+        from jarvis.parts.audio import PushToTalk
+        from jarvis.voice import VoiceSession
 
+        vs = VoiceSession(self.j, handle=lambda t: self.handle(t, source="voice"),
+                          on_event=lambda kind, text: self.events.push(kind, text, voice=True))
         try:
-            hear, speak = self.j.registry.get(Kind.HEAR), self.j.registry.get(Kind.SPEAK)
+            vs.parts()
         except Exception as e:
             self.voice_on = False
             self.events.push("notify", f"음성 부품이 없어서 켤 수 없어요: {e}")
             return
-        try:
-            wake = self.j.registry.get(Kind.WAKE)
-        except Exception:
-            wake = None
         ptt = PushToTalk(self.j.cfg.parts.hotkey)
         ptt.start()
         self.events.push("notify", "음성 대화 중이에요. \"자비스\"라고 부르거나 " + self.j.cfg.parts.hotkey + " 를 누르세요.")
         while self.voice_on and not self._stop.is_set():
             try:
-                if wake is not None:
-                    wake.wait(also=ptt.event)
-                else:
-                    ptt.event.wait(1.0)
-                    if not ptt.event.is_set():
-                        continue
-                    ptt.event.clear()
-                if not self.voice_on:
-                    break
-                speak.call(text="네")
-                audio = record_with_vad(self.j.cfg.data_dir) if has_sherpa() and models_ready(self.j.cfg.data_dir) else record_until_silence()
-                text = hear.call(audio=audio)
-                if not text:
-                    continue
-                self.events.push("user", text, voice=True)
-                reply = self.handle(text, source="voice")
-                speak.call(text=reply[:300])
+                vs.once(hotkey_event=ptt.event)
             except Exception as e:
                 self.events.push("notify", f"음성 처리 문제: {e}")
+                if "PortAudio" in str(e) or "device" in str(e).lower():
+                    self.events.push("notify", "마이크를 못 찾았어요. 윈도우 설정 > 소리에서 입력 장치를 확인해 주세요. 음성을 끌게요.")
+                    self.voice_on = False
+                    break
                 time.sleep(1)
         ptt.stop()
 
