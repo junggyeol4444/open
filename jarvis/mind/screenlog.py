@@ -140,3 +140,23 @@ def mine_habits(memory, days: int = 14, min_days: int = 4, now: float | None = N
             if memory.remember_fact(fact):
                 added.append(fact)
     return added
+
+
+def day_summary(memory, now: float | None = None, gap_cap: float = 1800.0) -> str:
+    """'오늘 내가 뭐 했어': 오늘 남긴 화면 활동으로 프로그램별 대략적인 시간 (다음 기록까지, 최대 30분으로 셈)."""
+    now = now or time.time()
+    day0 = datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    eps = sorted((e for e in memory.recent(3000, kind="activity") if e.t >= day0), key=lambda e: e.t)
+    if not eps:
+        return "오늘 남긴 화면 활동이 없어요 ('보고 배우기'가 켜져 있어야 남아요)."
+    spent: dict[str, float] = defaultdict(float)
+    for a, b in zip(eps, eps[1:] + [None]):
+        end = b.t if b is not None else now
+        spent[(a.meta or {}).get("process") or "?"] += min(gap_cap, max(0.0, end - a.t))
+    top = sorted(spent.items(), key=lambda x: -x[1])[:6]
+    lines = [f"오늘 화면 활동 ({datetime.fromtimestamp(eps[0].t):%H:%M}부터, 대략):"]
+    lines += [f"- {p}: {int(s // 3600)}시간 {int(s % 3600 // 60)}분" if s >= 3600 else f"- {p}: {int(s // 60)}분" for p, s in top]
+    descs = [d for d in ((e.meta or {}).get("desc") for e in eps) if d]
+    if descs:
+        lines.append("화면으로 본 것: " + " / ".join(dict.fromkeys(descs[-3:])))
+    return "\n".join(lines)

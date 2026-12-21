@@ -43,6 +43,8 @@ _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*�
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
 _NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
+_BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?백업|백업\s*(해|떠|만들)")
+_ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일)\s*(내가\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)")
 _VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말)")
 _RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
 _MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서)")
@@ -215,6 +217,21 @@ def chzzk_args(t: str) -> dict:
     if re.search(r"(연결|상태|붙어)", t):
         return {"op": "status"}
     return {"op": "recent"}
+
+
+def routine_args(t: str) -> dict | None:
+    m = re.match(r"^\s*(.+?)\s*루틴\S*\s*(?:을|를)?\s*(?:만들어|등록|저장|추가)\S*\s*[:：]\s*(.+)$", t, re.S)
+    if m:
+        return {"op": "create", "name": m.group(1).strip(), "body": m.group(2).strip()}
+    if re.search(r"루틴\S*\s*(목록|뭐\s*있|보여)", t):
+        return {"op": "list"}
+    m = re.match(r"^\s*(.+?)\s*루틴\S*\s*(?:을|를)?\s*(지워|삭제|빼|없애)", t)
+    if m:
+        return {"op": "remove", "name": m.group(1).strip()}
+    m = re.match(r"^\s*(.+?)\s*루틴\S*\s*(?:을|를)?\s*(실행|시작|돌려|해\s*줘|켜)?", t)
+    if m and m.group(1).strip():
+        return {"op": "run", "name": m.group(1).strip()}
+    return None
 
 
 def voice_args(t: str) -> dict:
@@ -405,6 +422,11 @@ def rule_understand(text: str) -> dict:
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
         return out
+    if "루틴" in t:
+        r = routine_args(t)
+        if r:
+            out.update(intent="routine", args=r)
+            return out
     if not re.search(r"(타이머|알람|알려|뒤에|후에|깨워|예약|일정|메일|보내|답장|늦는|약속|회의)", t):
         from jarvis.mind.calc import calculate, convert
 
@@ -446,6 +468,13 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _ACTIVITY.search(t):
+        out.update(intent="activity", args={})
+        return out
+    if _BACKUP.search(t) and not re.search(r"녹화", t):
+        m = _WINPATH.search(t)
+        out.update(intent="backup", args={"folder": m.group(1).rstrip(".,") if m else ""})
         return out
     if _NOTICE.search(t):
         out.update(intent="notice", args={"detail": t})

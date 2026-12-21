@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity",
 ]
 
 _UNDERSTAND = (
@@ -62,6 +62,9 @@ _UNDERSTAND = (
     'voice(자비스 목소리·말 빠르기): args {"op": "list"|"set"|"speed"|"test", "engine": "windows"|"edge", "who": "남자"|"여자", "delta": 0.2}. '
     'fx(환율: 100달러는 몇 원): args {}. '
     'notice(방송·휴방 공지 초안, 올리지는 않음): args {"detail": 들어갈 내용}. '
+    'routine(여러 일을 이름 하나로: 만들기·실행·목록·빼기): args {"op": "create"|"run"|"list"|"remove", "name": 이름, "body": 할 일들}. '
+    'backup(프로젝트 폴더를 zip 으로 백업): args {"folder": 폴더}. '
+    'activity(오늘 화면 활동 요약: 무엇을 얼마나 했는지): args {}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )

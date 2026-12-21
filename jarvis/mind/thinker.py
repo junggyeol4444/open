@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity",
 ]
 
 
@@ -170,7 +170,11 @@ class Thinker:
         if len(steps) < 2:
             return self.handle_one(text)
         self.memory.add("user", text, meta={"intent": "plan", "steps": steps})
-        outs = [f"할 일 {len(steps)}개를 차례로 할게요."]
+        return self.run_steps(steps, f"할 일 {len(steps)}개를 차례로 할게요.")
+
+    def run_steps(self, steps: list[str], head: str) -> str:
+        """차례로 하나씩 (조각마다 안전 장치를 따로 거침). 앞 조각이 실패하면 멈춤."""
+        outs = [head]
         prev = ""
         for i, step in enumerate(steps, 1):
             self.carry = prev
@@ -1244,6 +1248,65 @@ class Thinker:
         if not lines:
             return Outcome(True, "아직 메모가 없어요.")
         return Outcome(True, f"최근 메모 (모두 {len(lines)}개):\n" + "\n".join(lines[-15:]))
+
+    # --- 루틴 -----------------------------------------------------------------
+    def _do_routine(self, a, u, text) -> Outcome:
+        from jarvis.mind import routine as rt
+
+        d = rt.load(self.data_dir)
+        op, name = a.get("op"), rt.norm(a.get("name", ""))
+        if op == "create":
+            steps = rt.split_body(a.get("body", ""))
+            if not steps:
+                return Outcome(False, "루틴에 넣을 일을 못 찾았어요. 예: 방송 시작 루틴 만들어줘: OBS 장면 대기 화면으로 바꾸고, 방송 준비 점검해줘")
+            unclear = [s for s in steps if rule_understand(s)["intent"] in ("chat", "feedback")]
+            d["routines"][name] = steps
+            rt.save(self.data_dir, d)
+            msg = f"'{name}' 루틴을 만들었어요 ({len(steps)}단계):\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
+            if unclear:
+                msg += "\n이 단계는 제가 할 일로 바로 알아듣지 못해서, 실행할 때 언어 모델에게 다시 물어봐요: " + ", ".join(unclear)
+            return Outcome(True, msg + f"\n'{name} 루틴 실행해줘'로 한 번에 할게요. 보내기·지우기 같은 단계는 그때마다 물어봐요.")
+        if op == "list":
+            if not d["routines"]:
+                return Outcome(True, "만든 루틴이 없어요.")
+            return Outcome(True, "루틴:\n" + "\n".join(f"- {n}: {' → '.join(s)}" for n, s in d["routines"].items()))
+        if op == "remove":
+            if name not in d["routines"]:
+                return Outcome(False, f"'{name}' 루틴이 없어요.")
+            d.setdefault("removed", []).append({"name": name, "steps": d["routines"].pop(name)})
+            rt.save(self.data_dir, d)
+            return Outcome(True, f"'{name}' 루틴을 뺐어요 (기록은 남겨 둬요).")
+        steps = d["routines"].get(name)
+        if steps is None:
+            near = [n for n in d["routines"] if name in n or n in name]
+            if len(near) == 1:
+                name, steps = near[0], d["routines"][near[0]]
+            else:
+                return Outcome(False, f"'{name}' 루틴이 없어요." + (f" 있는 루틴: {', '.join(d['routines'])}" if d["routines"] else ""))
+        return Outcome(True, self.run_steps(list(steps), f"'{name}' 루틴 {len(steps)}단계를 차례로 할게요."))
+
+    # --- 프로젝트 백업 ---------------------------------------------------------
+    def _do_backup(self, a, u, text) -> Outcome:
+        from pathlib import Path as P_
+
+        from jarvis.mind.backup import backup
+
+        c = self.app.cfg.connect
+        folder = a.get("folder") or (c.plugin_project if re.search(r"플러그인", text) else "")
+        if not folder:
+            return Outcome(False, "어느 폴더를 백업할지 말해 주세요. 예: D:\\dev\\TowerCore 백업해줘")
+        dest = P_(getattr(c, "backup_dir", "") or P_(self.data_dir or ".") / "project_backups")
+        try:
+            out, n, size = backup(P_(folder), dest)
+        except OSError as e:
+            return Outcome(False, f"백업하지 못했어요: {e}")
+        return Outcome(True, f"{folder} 를 백업했어요: {out} (파일 {n}개, 원래 {size / 2**20:.1f}MB). 빌드 폴더는 뺐고, 원본과 예전 백업은 그대로예요.")
+
+    # --- 오늘 활동 -------------------------------------------------------------
+    def _do_activity(self, a, u, text) -> Outcome:
+        from jarvis.mind.screenlog import day_summary
+
+        return Outcome(True, day_summary(self.memory))
 
     # --- 방송 공지 초안 ---------------------------------------------------------
     def _do_notice(self, a, u, text) -> Outcome:
