@@ -34,6 +34,7 @@ class Kind(str, Enum):
     MAIL = "mail"               # 메일 읽기·보내기 (여러 계정)
     CALENDAR = "calendar"       # 일정 보기·추가 (여러 서비스)
     HOME = "home"               # 스마트홈 기기 (여러 플랫폼)
+    WEATHER = "weather"         # 날씨 (Open-Meteo, 키 없이)
 
 
 @dataclass(frozen=True)

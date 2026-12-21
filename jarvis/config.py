@@ -44,6 +44,7 @@ class ProactiveConfig:
     think_per_day: int = 6            # 스스로 생각해서 먼저 말하는 횟수 하루 한도
     think_threshold: float = 0.6      # 이 점수 이상인 생각만 말함
     quiet_fullscreen: bool = True     # 전체 화면(게임·영상)일 때는 스스로 생각한 말은 미룸 (알림·일정은 그대로)
+    morning_brief: bool = True        # 아침(5~11시)에 PC 를 처음 쓰실 때 날씨·일정·메일을 먼저 한 번에 알려 줌
 
 
 @dataclass
@@ -113,6 +114,9 @@ class ConnectConfig:
     phone_port: int = 8765
     phone_bind: str = "0.0.0.0"         # Tailscale 주소만 열려면 그 주소(100.x.x.x)를 넣기
     telegram: bool = True               # 텔레그램 봇을 연결해 두었으면 밖에서도 대화
+    weather_place: str = "서울"          # 날씨 기본 지역 ("오늘 날씨 어때" 처럼 지역을 안 말했을 때)
+    weather_lat: float = 0.0            # 위도·경도를 직접 넣으면 지역 이름 찾기를 건너뜀 (0 이면 이름으로 찾음)
+    weather_lon: float = 0.0
 
 
 @dataclass

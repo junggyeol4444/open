@@ -25,6 +25,95 @@ _HOME_OFF = re.compile(r"(꺼|끄|닫아|잠가|잠궈|멈춰)")
 _HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|해)\S*\s*$")
 
 
+_WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|덥|추워|춥)")
+_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|할\s*일|브리핑)|브리핑|상황\s*(보고|알려)|하루\s*정리|"
+                    r"아침\s*보고|요약\s*보고|좋은\s*아침|굿모닝)")
+_CLIP = re.compile(r"(복사한|복사해\s*둔|클립보드|방금\s*복사|붙여넣은?\s*거)")
+_FILE = re.compile(r"(파일|문서|사진|그림|영상|동영상|음악|pdf|엑셀|워드|한글\s*파일|hwp|ppt|피피티|xlsx|docx)", re.I)
+_SYS_STATUS = re.compile(r"(컴퓨터|컴|pc|PC|피씨|cpu|CPU|램|메모리|그래픽\s*카드|gpu|GPU|디스크|저장\s*공간|배터리)\s*"
+                         r"(상태|사용량|얼마나|몇|어때|남았|온도|점유)")
+_VOL = re.compile(r"(소리|볼륨|음량)")
+_MEDIA = re.compile(r"(노래|음악|곡|영상|재생|플레이)")
+
+PLACE_STOP = {"오늘", "내일", "모레", "지금", "이번", "주말", "날씨", "어때", "알려", "좀", "자비스", "현재", "밖", "우리", "동네"}
+
+
+def weather_args(t: str) -> dict:
+    day = 2 if "모레" in t else (1 if re.search(r"(내일|낼)", t) else 0)
+    place = ""
+    m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:의\s*)?(?:오늘|내일|모레|지금)?\s*(?:날씨|기온)", t)
+    if m and m.group(1) not in PLACE_STOP:
+        place = m.group(1)
+    else:
+        m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|은|는)\s*(?:오늘|내일|모레|지금)?\s*(?:비|눈|날씨|기온)", t)
+        if m and m.group(1) not in PLACE_STOP:
+            place = m.group(1)
+    return {"place": place, "day": day}
+
+
+def system_args(t: str) -> dict | None:
+    """PC 상태 보기와 간단한 조작 (소리, 음악, 화면 잠금, 프로그램 닫기)."""
+    if _SYS_STATUS.search(t):
+        return {"op": "status"}
+    if _VOL.search(t):
+        m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로|칸)?", t)
+        n = int(m.group(1)) if m else 10
+        if re.search(r"(꺼|끄|음소거|뮤트|조용)", t):
+            return {"op": "mute"}
+        if re.search(r"(키워|올려|크게|높여)", t):
+            return {"op": "volume_up", "amount": n}
+        if re.search(r"(줄여|내려|작게|낮춰)", t):
+            return {"op": "volume_down", "amount": n}
+    if _MEDIA.search(t):
+        if re.search(r"(다음\s*(곡|노래|거))", t):
+            return {"op": "media_next"}
+        if re.search(r"(이전\s*(곡|노래|거)|앞\s*(곡|노래))", t):
+            return {"op": "media_prev"}
+        if re.search(r"(멈춰|정지|일시\s*정지|틀어|재생|다시\s*틀|멈춤)", t):
+            return {"op": "media_play_pause"}
+    if re.search(r"(화면|컴퓨터|pc|PC)\s*(잠가|잠궈|잠금)", t):
+        return {"op": "lock"}
+    m = re.search(r"^(.+?)\s*(?:꺼|닫아|종료해|끝내)\s*(?:줘|주세요)?\s*$", t)
+    if m and not re.search(r"(불|조명|전등|에어컨|tv|티비|보일러|히터|선풍기|플러그)", t, re.I):
+        target = re.sub(r"\s*(프로그램|창|앱)\s*(을|를)?$", "", m.group(1).strip(" 을를")).strip()
+        if target:
+            return {"op": "close_app", "target": target}
+    return None
+
+
+_EXT_WORDS = {
+    "pdf": ["pdf"], "엑셀": ["xlsx", "xls", "csv"], "xlsx": ["xlsx"], "워드": ["docx", "doc"], "docx": ["docx"],
+    "한글": ["hwp", "hwpx"], "hwp": ["hwp", "hwpx"], "ppt": ["pptx", "ppt"], "피피티": ["pptx", "ppt"],
+    "사진": ["jpg", "jpeg", "png", "heic", "webp"], "그림": ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
+    "영상": ["mp4", "mkv", "mov", "avi", "webm"], "동영상": ["mp4", "mkv", "mov", "avi", "webm"],
+    "음악": ["mp3", "wav", "flac", "m4a", "ogg"],
+}
+
+
+def find_file_args(t: str) -> dict:
+    low = t.lower()
+    exts: list[str] = []
+    for w, es in _EXT_WORDS.items():
+        if w in low:
+            exts += [e for e in es if e not in exts]
+    days = None
+    if "오늘" in t:
+        days = 1
+    elif "어제" in t:
+        days = 2
+    elif re.search(r"(이번\s*주|최근|요즘)", t):
+        days = 7
+    elif "이번 달" in t or "이번달" in t:
+        days = 31
+    q = t
+    for w in list(_EXT_WORDS) + ["파일", "문서", "오늘", "어제", "이번 주", "이번주", "최근", "요즘", "이번 달", "이번달",
+                                 "받은", "만든", "저장한", "다운로드한", "다운받은", "내", "컴퓨터", "PC", "pc", "에서", "중에",
+                                 "찾아줘", "찾아", "어디", "있어", "있는", "좀", "줘", "의"]:
+        q = re.sub(re.escape(w), " ", q, flags=re.I)
+    q = re.sub(r"[\s.,?]+", " ", q).strip()
+    return {"op": "find", "query": q, "exts": exts, "days": days}
+
+
 def mail_args(t: str) -> dict:
     if re.search(r"(답장|회신)", t):
         m = re.search(r"(\d+)\s*번", t)
@@ -130,8 +219,24 @@ def rule_understand(text: str) -> dict:
         what = _MIN.sub("", t).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
+    if _CLIP.search(t):
+        out.update(intent="clipboard", args={"task": t})
+        return out
+    if _BRIEF.search(t) and not _MAIL.search(t):
+        out.update(intent="briefing")
+        return out
     if _MAIL.search(t):
         out.update(intent="mail", args=mail_args(t))
+        return out
+    if _WEATHER.search(t) and not _CAL.search(t) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
+        out.update(intent="weather", args=weather_args(t))
+        return out
+    m = re.search(r"(\d+)\s*번\s*(파일|문서)?\s*(열어|읽어|요약|보여)", t)
+    if m and re.search(r"(파일|문서)", t):
+        out.update(intent="find_file", args={"op": "open" if "열어" in t else "read", "number": int(m.group(1)), "task": t})
+        return out
+    if _FILE.search(t) and re.search(r"(찾아|어디|있어\?|찾기)", t):
+        out.update(intent="find_file", args=find_file_args(t))
         return out
     if _CAL.search(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=calendar_args(t))
@@ -139,6 +244,10 @@ def rule_understand(text: str) -> dict:
     h = home_args(t)
     if h is not None:
         out.update(intent="home", args=h)
+        return out
+    sy = system_args(t)
+    if sy is not None:
+        out.update(intent="system", args=sy)
         return out
     m = _OPEN.search(t)
     if m and not _URL.search(t):

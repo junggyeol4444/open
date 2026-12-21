@@ -325,6 +325,12 @@ class EpisodicMemory:
             self.db.commit()
         return [(i, t) for i, t in rows]
 
+    def upcoming_reminders(self, until: float, now: float | None = None) -> list[tuple[float, str]]:
+        """아직 안 알린 알림 중 until 전까지 (상황 보고용, 알림 상태는 안 바꿈)."""
+        now = time.time() if now is None else now
+        return self.db.execute("SELECT due, text FROM reminders WHERE done=0 AND due>? AND due<=? ORDER BY due",
+                               (now, until)).fetchall()
+
     # --- 반복 예약 (매일·매주·몇 분마다) ---------------------------------------
     def add_schedule(self, kind: str, text: str, every: str, next_due: float) -> int:
         """kind: remind(알려 주기) | task(그 일을 자비스가 함). every: schedule.py 형식."""

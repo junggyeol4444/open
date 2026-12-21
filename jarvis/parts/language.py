@@ -20,7 +20,7 @@ INTENTS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
-    "mail", "calendar", "home",
+    "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
 ]
 
 _UNDERSTAND = (
@@ -30,6 +30,11 @@ _UNDERSTAND = (
     'mail(메일 확인·찾기·읽기·보내기·답장): args {"op": "recent"|"search"|"read"|"send"|"reply", "query", "number", "to"}. '
     'calendar(일정 보기·추가·취소): args {"op": "list"|"add"|"delete"}. '
     'home(집 기기 켜고 끄기): args {"op": "list"|"act", "device": 기기 이름, "action": "on"|"off"|"brightness"|"temperature", "value": 숫자}. '
+    'weather(날씨): args {"place": 지역 이름 또는 "", "day": 0 오늘|1 내일|2 모레}. '
+    'briefing(오늘 상황 한 번에 보고). '
+    'system(PC 상태·소리·음악·화면 잠금·프로그램 닫기): args {"op": "status"|"volume_up"|"volume_down"|"mute"|"media_play_pause"|"media_next"|"media_prev"|"lock"|"close_app", "amount": 숫자, "target": 프로그램 이름}. '
+    'find_file(내 PC 파일 찾기): args {"op": "find", "query": 이름에 들어간 말, "exts": ["pdf"...], "days": 며칠 안}. '
+    'clipboard(복사해 둔 글로 번역·요약 등): args {"task": 할 일}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 

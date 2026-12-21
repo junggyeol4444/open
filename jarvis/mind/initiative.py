@@ -100,6 +100,15 @@ class Initiative:
                     lines.append(f"일정: {e['start'][5:16].replace('T', ' ')} {e['title']}" + (f" @{e['location']}" if e.get("location") else ""))
             except Exception as e:
                 log.info("상황: 일정 못 읽음 %s", e)
+        self.weather_line = 0
+        self.weather = None
+        if reg.has(Kind.WEATHER):
+            try:
+                w = reg.get(Kind.WEATHER).call(op="summary", place="", day=0, now=now)
+                lines.append("날씨: " + w["text"].replace(" (날씨 자료: Open-Meteo)", ""))
+                self.weather_line, self.weather = len(lines), w
+            except Exception as e:
+                log.info("상황: 날씨 못 봄 %s", e)
         if reg.has(Kind.MAIL):
             try:
                 r = reg.get(Kind.MAIL).call(op="recent", limit=6, unread_only=True)
@@ -168,6 +177,13 @@ class Initiative:
             left = (f"{h}시간 " if h else "") + (f"{m}분" if m else "")
             where = f" {loc}" if loc else ""
             out.append(Idea(f"{left.strip()} 뒤 {st:%H:%M}에{where} '{title}' 일정이 있어요.", "곧 시작하는 일정", [n], 0.8))
+        # 오늘 비·눈 소식이 있고, 오늘 밖에 나가는 일정(장소 있음)이 있으면 우산 말하기
+        w = getattr(self, "weather", None)
+        if w and w.get("wet") and any(loc and 0 <= (st - now).total_seconds() / 3600 <= 14 and not all_day
+                                      for _, st, _, loc, all_day in getattr(self, "events", [])):
+            when = f"{w['rain_from']}시쯤부터 " if w.get("rain_from") is not None else ""
+            out.append(Idea(f"오늘 {when}비·눈 소식이 있어요. 나가실 때 우산 챙기세요.", "날씨와 외출 일정",
+                            [self.weather_line] + [n for n, *_ in self.events][:1], 0.75))
         return out
 
     # --- 3) 걸러 내기 ----------------------------------------------------------------

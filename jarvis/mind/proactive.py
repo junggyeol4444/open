@@ -29,6 +29,7 @@ class Proactive:
         self._last_sleep = 0.0
         self._used_since_sleep = True
         self._last_think = 0.0
+        self._brief_day = ""
         from jarvis.mind.initiative import Initiative
 
         self.initiative = Initiative(jarvis, jarvis.cfg.data_dir / "initiative.json")
@@ -105,6 +106,19 @@ class Proactive:
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
 
         out += self.connected_news()
+
+        # 아침 상황 보고: 오늘 처음 PC 를 쓰시는 아침(5~11시)에 한 번
+        dt = datetime.fromtimestamp(now)
+        if cfg.morning_brief and 5 <= dt.hour < 11 and self.pc_idle_minutes(now) < 5 and self._brief_day != dt.date().isoformat():
+            self._brief_day = dt.date().isoformat()
+            try:
+                from jarvis.mind.briefing import brief
+
+                out.append(Message(brief(self.j, dt), 1.0, "briefing"))
+            except Exception as e:
+                import logging
+
+                logging.getLogger(__name__).info("아침 보고 실패: %s", e)
 
         # 스스로 생각하기: 정결 님이 PC 앞에 계실 때(30분 안에 쓰심)만, 주기마다
         if cfg.think_minutes > 0 and now - self._last_think >= cfg.think_minutes * 60 and self.pc_idle_minutes(now) < 30:

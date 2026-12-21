@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -35,7 +36,7 @@ _SCREEN_WORDS = _re.compile(r"(이거|이게|이건|요거|저거|여기|지금\
 BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
-    "mail", "calendar", "home",
+    "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
 ]
 
 
@@ -82,6 +83,11 @@ class Thinker:
         self.last_backup: str = ""
         self.last_mails: list[dict] = []   # 마지막으로 보여 준 메일 목록 ("2번 메일 읽어줘")
         self.last_events: list[dict] = []  # 마지막으로 보여 준 일정 목록
+        self.last_files: list = []         # 마지막으로 찾아 준 파일 목록 ("2번 파일 읽어줘")
+        self.carry: str = ""               # 여러 일 한 번에: 앞 단계 결과 (다음 단계 재료)
+        self.file_roots = None             # 파일 찾기 폴더 (None 이면 바탕 화면·다운로드·문서 등)
+        self.clipboard_reader = None       # 시험용으로 바꿔 끼움
+        self.app = None                    # app 이 정해 줌 (상황 보고)
 
     # --- 이해 ------------------------------------------------------------
     def _part(self, kind: Kind):
@@ -140,7 +146,43 @@ class Thinker:
             return u
 
     # --- 메인 ------------------------------------------------------------
+    def plan_steps(self, text: str) -> list[str]:
+        from jarvis.mind.plan import looks_multi, split_rules, split_with_lang
+
+        if not looks_multi(text):
+            return []
+        steps = split_rules(text)
+        if steps:
+            return steps
+        if rule_understand(text)["intent"] not in ("chat",):
+            return []  # 규칙으로 할 일 하나로 분명히 잡히면 나누지 않는다
+        lang = self._part(Kind.LANGUAGE)
+        return split_with_lang(text, lang) if lang is not None else []
+
     def handle(self, text: str) -> str:
+        steps = self.plan_steps(text)
+        if len(steps) < 2:
+            return self.handle_one(text)
+        self.memory.add("user", text, meta={"intent": "plan", "steps": steps})
+        outs = [f"할 일 {len(steps)}개를 차례로 할게요."]
+        prev = ""
+        for i, step in enumerate(steps, 1):
+            self.carry = prev
+            try:
+                r = self.handle_one(step)
+            finally:
+                self.carry = ""
+            ep = self.memory.get(self.last_action_episode) if self.last_action_episode else None
+            ok = bool(ep and (ep.actual or 0) >= 0.5)
+            outs.append(f"{i}. {step}\n{r}")
+            if not ok:
+                if i < len(steps):
+                    outs.append(f"{i}번이 제대로 안 돼서 나머지({', '.join(steps[i:])})는 하지 않았어요.")
+                break
+            prev = r
+        return "\n\n".join(outs)
+
+    def handle_one(self, text: str) -> str:
         self.last_input_time = time.time()
         self.wm.push("user", text, 0.7)
         u = self.understand(text)
@@ -156,7 +198,7 @@ class Thinker:
         action, predicted = self.choose(u, context)
         detail = self._detail(action, u)
         gate_action = "run_macro" if action.startswith("run_skill:macro_") else action  # 매크로는 마우스·키보드를 씀
-        if action in ("mail", "calendar", "home"):
+        if action in ("mail", "calendar", "home", "system"):
             gate_action = action + "_prepare"  # 보내기·지우기·켜고 끄기는 실행할 때 따로 묻는다
         if not self.gate.allow(gate_action, detail):
             out = Outcome(False, "알겠어요, 그 일은 하지 않을게요." if not self.gate.stopped else "마우스를 움직이셔서 멈췄어요. 이어서 하려면 '/계속'이라고 해 주세요.")
@@ -518,6 +560,8 @@ class Thinker:
             who = eu_.parseaddr(orig["from"])[0] if orig else ""
             who = who or (eu_.parseaddr(orig["from"])[1] if orig else to) or "받는 분"
             ctx = (f"[답장할 메일]\n보낸 사람: {orig['from']}\n제목: {orig['subject']}\n{orig['text'][:3000]}" if orig else "")
+            if self.carry:
+                ctx += f"\n[앞에서 한 일의 결과: 메일에 넣을 재료]\n{self.carry[:3000]}"
             ask = (f"너는 메일을 쓰는 사람 본인 '{me}'이다. '{who}'에게 보낼 메일을 1인칭으로 써라. "
                    f"본문에서 '{me} 님'처럼 쓰는 사람 자신을 부르지 마라. 받는 사람을 부를 때는 '{who}님'. "
                    f"정중하고 짧게, 마지막 줄은 '{me} 드림'. "
@@ -538,6 +582,9 @@ class Thinker:
             t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(보내\S*|써\s*줘|작성\S*)", " ", t)
             t = re_.sub(r"(답장|회신)\s*(해\s*줘|해줘|해|해서|보내\S*)?\s*(줘)?\s*[.,:]?", " ", t)
             body = re_.sub(r"\s+", " ", t).strip(" .,:")
+            if self.carry and re_.search(r"(그거|그걸|이거|이걸|결과|위\s*내용|그\s*내용|일정|목록)", text):
+                body = re_.sub(r"^(그거|그걸|이거|이걸)\s*", "", body).strip()
+                body = (body + "\n\n" if body else "") + self.carry[:3000]
         if orig is not None:
             import email.utils as eu
 
@@ -795,6 +842,127 @@ class Thinker:
             self.skills.save(name, meta.description, backup, triggers=meta.triggers)
             old, error = code, r.error
         return None
+
+    # --- 날씨·상황 보고 ----------------------------------------------------
+    def _do_weather(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import weather_args
+
+        w = self._part(Kind.WEATHER)
+        if w is None:
+            return Outcome(False, "날씨 부품을 쓸 수 없어요.")
+        if "day" not in a:
+            a = {**weather_args(text), **a}
+        try:
+            r = w.call(op="summary", place=a.get("place", ""), day=int(a.get("day", 0) or 0))
+        except LookupError as e:
+            return Outcome(False, str(e))
+        except Exception as e:
+            return Outcome(False, f"날씨를 못 가져왔어요 (인터넷 연결 확인): {e}")
+        return Outcome(True, r["text"])
+
+    def _do_briefing(self, a, u, text) -> Outcome:
+        from jarvis.mind.briefing import brief
+
+        return Outcome(True, brief(self.app))
+
+    # --- PC 상태·조작 -----------------------------------------------------
+    def _do_system(self, a, u, text) -> Outcome:
+        from jarvis.core import system as sysm
+        from jarvis.mind.understand import system_args
+
+        if not a.get("op"):
+            a = system_args(text) or {"op": "status"}
+        op = a["op"]
+        if op == "status":
+            try:
+                return Outcome(True, sysm.status_text())
+            except Exception as e:
+                return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        try:
+            if op in ("volume_up", "volume_down"):
+                pct = max(2, min(100, int(a.get("amount", 10) or 10)))
+                if not self.gate.allow("system_volume", f"소리 {'키우기' if op == 'volume_up' else '줄이기'} {pct}%"):
+                    return Outcome(False, "알겠어요, 소리는 그대로 둘게요.")
+                sysm.press_vk(sysm.VK[op], times=max(1, pct // 2))  # 한 번에 2%
+                return Outcome(True, f"소리를 {pct}% {'키웠어요' if op == 'volume_up' else '줄였어요'}.")
+            if op == "mute":
+                if not self.gate.allow("system_volume", "소리 끄기/켜기"):
+                    return Outcome(False, "알겠어요.")
+                sysm.press_vk(sysm.VK["mute"])
+                return Outcome(True, "소리 끄기를 눌렀어요 (다시 말하면 켜져요).")
+            if op in ("media_play_pause", "media_next", "media_prev"):
+                if not self.gate.allow("system_media", op):
+                    return Outcome(False, "알겠어요.")
+                sysm.press_vk(sysm.VK[op])
+                return Outcome(True, {"media_play_pause": "재생/일시 정지를 눌렀어요.", "media_next": "다음 곡으로 넘겼어요.",
+                                      "media_prev": "이전 곡으로 돌렸어요."}[op])
+            if op == "lock":
+                if not self.gate.allow("system_lock", "화면 잠그기"):
+                    return Outcome(False, "알겠어요, 잠그지 않을게요.")
+                sysm.lock_screen()
+                return Outcome(True, "화면을 잠갔어요.")
+            if op == "close_app":
+                target = str(a.get("target", "")).strip()
+                names = sysm.find_processes(target) if target else []
+                if not names:
+                    return Outcome(False, f"'{target}' 프로그램이 실행 중이지 않아요.")
+                if not self.gate.allow("system_close", f"{', '.join(names)} 을(를) 닫을까요? (저장 안 한 내용은 프로그램이 물어봐요)"):
+                    return Outcome(False, "알겠어요, 닫지 않을게요.")
+                for n in names:
+                    sysm.close_app(n)
+                return Outcome(True, f"{', '.join(names)} 에 닫기를 요청했어요.")
+        except OSError as e:
+            return Outcome(False, str(e))
+        return Outcome(False, "PC 로 무엇을 할지 모르겠어요.")
+
+    # --- 내 PC 파일 찾기 ---------------------------------------------------
+    def _do_find_file(self, a, u, text) -> Outcome:
+        import os
+        from datetime import datetime as dt_
+
+        from jarvis.mind.findfile import find
+        from jarvis.mind.understand import find_file_args
+
+        if not a.get("op"):
+            a = find_file_args(text)
+        if a["op"] in ("read", "open"):
+            n = int(a.get("number", 0) or 0)
+            if not (1 <= n <= len(self.last_files)):
+                return Outcome(False, "몇 번 파일인지 모르겠어요. 먼저 '…파일 찾아줘'라고 해 주세요.")
+            f = self.last_files[n - 1]
+            if a["op"] == "open":
+                if not self.gate.allow("open_file", f"파일 열기: {f.path}"):
+                    return Outcome(False, "알겠어요.")
+                if not hasattr(os, "startfile"):
+                    return Outcome(False, "파일 열기는 윈도우에서만 돼요.")
+                os.startfile(f.path)  # 윈도우가 정한 프로그램으로 엶
+                return Outcome(True, f"열었어요: {os.path.basename(f.path)}")
+            ask = re.sub(r"\d+\s*번\s*(파일|문서)?", "", str(a.get("task", text))).strip() or "이 파일을 요약해줘"
+            return Outcome(True, self.handle_with_files(ask, [f.path]))
+        found, scanned = find(a.get("query", ""), a.get("exts") or [], a.get("days"), roots=self.file_roots)
+        self.last_files = found
+        if not found:
+            return Outcome(False, f"못 찾았어요 (바탕 화면·다운로드·문서 등 {scanned:,}개 살펴봄).")
+        lines = [f"찾은 파일 {len(found)}개 (최근 것부터):"]
+        for i, f in enumerate(found, 1):
+            lines.append(f"{i}. {os.path.basename(f.path)} ({f.size / 1024:,.0f}KB, {dt_.fromtimestamp(f.mtime):%m-%d %H:%M})\n   {os.path.dirname(f.path)}")
+        lines.append("'1번 파일 읽어줘' 또는 '1번 파일 열어줘'라고 하시면 돼요.")
+        return Outcome(True, "\n".join(lines))
+
+    # --- 복사해 둔 글 -----------------------------------------------------
+    def _do_clipboard(self, a, u, text) -> Outcome:
+        from jarvis.core.clipboard import read_text
+
+        clip = (self.clipboard_reader or read_text)().strip()
+        if not clip:
+            return Outcome(False, "복사해 둔 글이 없어요. 글을 복사(Ctrl+C)한 뒤 다시 말해 주세요.")
+        task = str(a.get("task") or text)
+        lang = self._part(Kind.LANGUAGE)
+        if lang is None:
+            return Outcome(False, "언어 부품이 꺼져 있어서 복사한 글을 다룰 수 없어요. 복사한 글:\n" + clip[:1500])
+        kw = {"stream": self.stream_cb} if self.stream_cb is not None else {}
+        ctx = self._context_for_chat(task) + "\n\n[정결 님이 복사해 둔 글]\n" + clip[:12000]
+        return Outcome(True, str(lang.call(mode="chat", text=task, context=ctx, **kw)))
 
     def _do_learn(self, a, u, text) -> Outcome:
         if self.learner is None:

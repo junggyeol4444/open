@@ -69,6 +69,7 @@ class Jarvis:
         self.thinker.learner = self.learner
         self.thinker.learn_from_mail = self.cfg.connect.learn_from_mail
         self.thinker.my_name = self.cfg.connect.my_name
+        self.thinker.app = self
         self.proactive = Proactive(self)
         self.memory.embedder = self._embed
         self.load_memory_file()

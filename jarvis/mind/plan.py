@@ -1,0 +1,69 @@
+"""여러 일 한 번에: "내일 일정 보고 김팀장에게 메일 보내고 거실 불 꺼줘".
+
+1) 규칙으로 '...하고', '...고', '그리고', '다음에' 에서 나눠 본다. 나눈 조각이 모두 할 일로 알아들어지면 쓴다.
+2) 안 되면 언어 부품에게 나눠 달라고 한다 (원래 말의 낱말로만 쓴 조각만 받음).
+3) 차례로 하나씩 한다. 조각마다 안전 장치를 따로 거친다 (보내기·지우기·켜고 끄기는 그때그때 묻기).
+   앞 조각의 결과는 다음 조각의 재료로 넘긴다 ("그거 메일로 보내줘"). 앞 조각이 실패하면 멈추고 알린다.
+"""
+
+from __future__ import annotations
+
+import re
+
+_SPLIT = re.compile(r"(?:\s*,\s*그리고\s+|\s+그리고\s+|\s*(?:한|하고\s*난)\s*다음(?:에)?\s+|\s*(?:한|하고\s*나서|하고\s*나면)\s+|"
+                    r"(?<=[가-힣])고\s+(?=\S))")
+_VERB_END = re.compile(r"(해줘|해 줘|줘|해|하자|해라|주세요|해요)\s*[.!?]?\s*$")
+
+
+def _finish(part: str) -> str:
+    """'일정 확인하' -> '일정 확인해줘', '불 끄' -> '불 꺼줘' 처럼 끝을 붙여 혼자 알아듣게."""
+    p = part.strip(" ,.")
+    if _VERB_END.search(p):
+        return p
+    fixes = [("확인하", "확인해줘"), ("하", "해줘"), ("끄", "꺼줘"), ("켜", "켜줘"), ("보", "보여줘"), ("알려주", "알려줘"),
+             ("찾", "찾아줘"), ("줄이", "줄여줘"), ("올리", "올려줘"), ("키우", "키워줘"), ("내리", "내려줘"),
+             ("틀", "틀어줘"), ("멈추", "멈춰줘"), ("알아보", "알아봐줘"), ("보내", "보내줘"), ("읽", "읽어줘"), ("열", "열어줘"), ("닫", "닫아줘"), ("잠그", "잠가줘")]
+    for a, b in fixes:
+        if p.endswith(a):
+            return p[: -len(a)] + b
+    return p + " 해줘"
+
+
+def split_rules(text: str) -> list[str]:
+    from jarvis.mind.understand import rule_understand
+
+    raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
+    if len(raw) < 2:
+        return []
+    parts = [_finish(x) for x in raw[:-1]] + [raw[-1].strip()]
+    if all(rule_understand(p)["intent"] not in ("chat", "feedback") for p in parts):
+        return parts
+    return []
+
+
+_ASK = ("아래 말에 서로 다른 할 일이 2개 이상 차례로 들어 있으면 나눠라. 각 조각은 원래 말의 낱말을 그대로 써서 혼자 알아들을 수 있는 "
+        "부탁 한 문장으로. 할 일이 하나뿐이면 steps 를 빈 목록으로. JSON: {\"steps\": [...]}")
+
+
+def split_with_lang(text: str, lang) -> list[str]:
+    try:
+        d = lang.call(mode="json", text=_ASK, content=text)
+    except Exception:
+        return []
+    steps = [str(s).strip() for s in (d.get("steps") or []) if str(s).strip()] if isinstance(d, dict) else []
+    if len(steps) < 2 or len(steps) > 6:
+        return []
+    words = set(re.findall(r"[가-힣A-Za-z0-9@.]{2,}", text))
+    for s in steps:
+        # 원래 말에 없는 이름·주소를 지어내면 버림
+        for w in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", s):
+            if w not in text:
+                return []
+        sw = set(re.findall(r"[가-힣A-Za-z0-9]{2,}", s))
+        if sw and not (sw & words):
+            return []
+    return steps
+
+
+def looks_multi(text: str) -> bool:
+    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해))", text)) and len(text) >= 10
