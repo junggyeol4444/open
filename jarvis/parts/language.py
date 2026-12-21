@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report",
 ]
 
 _UNDERSTAND = (
@@ -49,6 +49,8 @@ _UNDERSTAND = (
     'highlight(방송·녹화 중 하이라이트 표시와 목록): args {"op": "mark"|"list", "note": 메모}. '
     'overlay(화면 구석 자비스 표시 켜기·숨기기): args {"op": "on"|"off"}. '
     'game(게임 모드: 그래픽 메모리 줄이기): args {"op": "on"|"off"|"auto"|"status"|"is_game"|"not_game"}. '
+    'minecraft(마인크래프트 서버 RCON): args {"op": "status"|"players"|"command", "cmd": 서버 명령}. '
+    'stream_report(방송 요약: 채팅·후원·하이라이트 수): args {}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 

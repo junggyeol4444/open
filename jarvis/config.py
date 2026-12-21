@@ -132,6 +132,8 @@ class ConnectConfig:
     discord_user_id: str = ""            # 정결 님 디스코드 사용자 ID (이 사람을 부른 메시지를 알림)
     chzzk_read_aloud: bool = False       # 치지직 채팅을 소리 내어 읽기 ("채팅 읽어줘"로 켜고 "채팅 그만 읽어"로 끔)
     chzzk_read_donations: bool = False   # 치지직 후원을 소리 내어 읽기 ("후원 읽어줘"로 켬). 알림은 늘 띄움
+    mc_host: str = "127.0.0.1"           # 마인크래프트 서버 RCON 주소 (비밀번호는 `연결.bat` 12번)
+    mc_port: int = 25575                 # server.properties 의 rcon.port
     stream_auto: bool = True             # OBS 방송을 시작하면 치지직·유튜브 채팅·후원 받기를 켜고, 끝나면 유튜브는 끔(쿼터 아끼기)
     record_dir: str = ""                 # 녹화 폴더 (비우면 OBS 에 물어보고, OBS 가 꺼져 있으면 내 동영상 폴더)
     clip_before: float = 30.0            # 하이라이트 클립: 표시한 때보다 몇 초 앞부터

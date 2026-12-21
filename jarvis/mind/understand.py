@@ -41,10 +41,12 @@ _NEWS = re.compile(r"(뉴스|소식|헤드라인|기사)")
 _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)?(페이지|사이트|글|기사|문서|화면\s*글)\s*(을|를)?\s*(요약|번역|정리|읽어|설명)")
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
-_CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트)|오늘\s*방송\s*어땠)")
+_MC = re.compile(r"((마크|마인크래프트)\s*서버|rcon)", re.I)
 _GAME = re.compile(r"(게임\s*모드|이건\s*게임|이거\s*게임|게임\s*(중|하는\s*중)\s*(아니|이야|이에요))")
 _OVERLAY = re.compile(r"(구석\s*(자비스\s*)?표시|화면\s*위\s*(자비스\s*)?표시|자비스\s*표시|오버레이)")
-_HL = re.compile(r"(하이라이트|명장면|여기\s*(클립|표시|체크)|클립\s*(따|표시|남겨))")
+_HL = re.compile(r"(세로\s*클립|쇼츠\s*(만들|잘라|뽑)|숏츠\s*(만들|잘라|뽑)|하이라이트|명장면|여기\s*(클립|표시|체크)|클립\s*(따|표시|남겨))")
 _YT = re.compile(r"(유튜브|유튭|youtube)\s*(라이브|채팅|챗|방송)|슈퍼\s*챗|슈챗", re.I)
 _DISCORD = re.compile(r"(디스코드|디코)")
 _SNAP = re.compile(r"(화면|스크린\s*샷|스샷|캡처|캡쳐)\s*(을|를)?\s*(저장|찍어|남겨|기록|캡처|캡쳐)|"
@@ -190,6 +192,8 @@ def chzzk_args(t: str) -> dict:
         return {"op": "read_on", "what": "donation" if don else "chat"}
     if don:
         return {"op": "donations"}
+    if re.search(r"(질문|물어\S*)\S*\s*.*(답|대답)|답\s*(초안|만들|써)", t):
+        return {"op": "answers"}
     if re.search(r"(자주|많이)\s*(나오는|묻는|하는)?\s*질문|질문\s*(정리|뭐|모아)", t):
         return {"op": "faq"}
     if re.search(r"(요약|정리)", t):
@@ -197,6 +201,21 @@ def chzzk_args(t: str) -> dict:
     if re.search(r"(연결|상태|붙어)", t):
         return {"op": "status"}
     return {"op": "recent"}
+
+
+def minecraft_args(t: str) -> dict:
+    m = re.search(r"(?<![\w:])/([a-zA-Z][^\n]*?)\s*(?:보내|실행|쳐|입력|해\s*줘|$)", t)
+    if m:
+        return {"op": "command", "cmd": m.group(1).strip()}
+    m = re.search(r"[\"'“‘](.+?)[\"'”’]\s*(?:라고|이라고)?\s*(?:말해|공지|알려|보내)", t)
+    if m:
+        return {"op": "command", "cmd": "say " + m.group(1).strip()}
+    m = re.search(r"명령(?:어)?\s*[:：]?\s*(.+?)\s*(?:보내|실행|쳐|입력|해\s*줘)", t)
+    if m:
+        return {"op": "command", "cmd": m.group(1).strip()}
+    if re.search(r"(접속자|누구|몇\s*명|플레이어|사람)", t):
+        return {"op": "players"}
+    return {"op": "status"}
 
 
 def game_args(t: str) -> dict:
@@ -218,9 +237,10 @@ def overlay_args(t: str) -> dict:
 
 
 def highlight_args(t: str) -> dict:
-    if re.search(r"(잘라|자르|뽑아|만들어|추출)", t) and re.search(r"(클립|하이라이트|명장면)", t):
+    if re.search(r"(잘라|자르|뽑아|만들어|추출)", t) and re.search(r"(클립|하이라이트|명장면|쇼츠|숏츠)", t):
         m = re.search(r"(어제|그저께)", t)
-        return {"op": "clip", "day": {"어제": 1, "그저께": 2}.get(m.group(1), 0) if m else 0}
+        return {"op": "clip", "day": {"어제": 1, "그저께": 2}.get(m.group(1), 0) if m else 0,
+                "vertical": bool(re.search(r"(쇼츠|숏츠|세로|틱톡|릴스)", t))}
     if re.search(r"(목록|보여|몇\s*개|뭐\s*있|정리)", t):
         return {"op": "list"}
     note = re.sub(r"(지금|여기|하이라이트|명장면|클립|표시\S*|체크\S*|남겨\S*|따\S*|해\s*줘|줘|좀)", " ", t)
@@ -368,6 +388,12 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _SREPORT.search(t):
+        out.update(intent="stream_report", args={})
+        return out
+    if _MC.search(t):
+        out.update(intent="minecraft", args=minecraft_args(t))
         return out
     if _GAME.search(t):
         out.update(intent="game", args=game_args(t))

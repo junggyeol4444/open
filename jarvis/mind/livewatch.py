@@ -170,7 +170,10 @@ class StreamAuto:
         if prev is None or prev == live:
             return
         if live:
-            self.started_at = time.time()
+            from jarvis.mind.clips import _secs
+
+            ran = _secs(str(st.get("stream_time") or "")) or 0.0   # 15초마다 보니 실제 시작은 조금 앞
+            self.started_at = time.time() - ran
             self.notify(self.on_start())
         else:
             self.notify(self.on_end())
@@ -196,18 +199,23 @@ class StreamAuto:
         return f"방송 시작을 봤어요. {what} 받기를 켰어요. '지금 하이라이트'로 장면을 표시할 수 있어요."
 
     def on_end(self) -> str:
+        from jarvis.mind.streamreport import report_text, save_numbers, stream_numbers
+
         app = self.app
         if app.youtube is not None and app.youtube.running:
             app.youtube.stop()
-        n = 0
-        from datetime import datetime
-
-        f = Path(app.cfg.data_dir) / "highlights" / f"{datetime.now():%Y-%m-%d}.txt"
-        if f.exists():
-            n = len([x for x in f.read_text(encoding="utf-8").splitlines() if x.strip()])
-        mins = int((time.time() - self.started_at) / 60) if self.started_at else 0
-        tail = f" 오늘 하이라이트 {n}개, '하이라이트 클립 만들어줘'로 녹화에서 잘라 드릴 수 있어요." if n else ""
-        return f"방송이 끝났어요{f' ({mins}분)' if mins else ''}. 수고하셨어요.{tail}"
+        if not self.started_at:   # 자비스가 켜지기 전부터 하던 방송: 시작 시각을 모름
+            return "방송이 끝났어요. 수고하셨어요. (자비스가 켜지기 전에 시작한 방송이라 요약은 못 해요)"
+        n = stream_numbers(app, self.started_at)
+        try:
+            save_numbers(app.cfg.data_dir, n)
+            app.memory.add("stream", f"방송 {n['minutes']}분, 채팅 {n['chzzk_chats'] + n['youtube_chats']}개, "
+                                     f"후원 {n['donation_total']}원, 하이라이트 {n['highlights']}개",
+                           meta={k: v for k, v in n.items() if not k.startswith("_")})
+        except Exception as e:
+            log.info("방송 요약 저장 실패: %s", e)
+        self.started_at = 0.0
+        return "방송이 끝났어요. 수고하셨어요.\n" + report_text(n)
 
 
 class LiveWatch:

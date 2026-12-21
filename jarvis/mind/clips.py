@@ -86,8 +86,23 @@ def _safe(name: str) -> str:
     return re.sub(r"\s+", " ", t).strip(" .")[:40]
 
 
-def make_clips(day_file: Path, rec_dir: Path, before: float = 30.0, after: float = 15.0, run=None, exe=None) -> dict:
-    """하루 하이라이트로 클립을 만든다. {made: [경로], skipped: [(시각, 이유)], dir}"""
+# 세로 쇼츠: 가운데를 9:16 으로 잘라 1080x1920. 다시 인코딩해야 해서 느림 (그래픽카드 인코더 먼저 시도)
+VERTICAL_VF = "crop=trunc(ih*9/16/2)*2:ih,scale=1080:1920,setsar=1"
+ENCODERS = (["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "21"],
+            ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"],
+            ["-c:v", "mpeg4", "-q:v", "3"])
+
+
+def _vertical_cmds(exe: str, src: Path, start: float, dur: float, out: Path) -> list[list[str]]:
+    head = [exe, "-hide_banner", "-loglevel", "error", "-n", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
+            "-vf", VERTICAL_VF]
+    return [head + enc + ["-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)] for enc in ENCODERS]
+
+
+def make_clips(day_file: Path, rec_dir: Path, before: float = 30.0, after: float = 15.0, run=None, exe=None,
+               vertical: bool = False) -> dict:
+    """하루 하이라이트로 클립을 만든다. {made: [경로], skipped: [(시각, 이유)], dir}
+    vertical=True: 유튜브 쇼츠·틱톡용 세로(1080x1920) mp4 로 다시 인코딩."""
     run = run or subprocess.run
     exe = exe or ffmpeg_exe()
     res = {"made": [], "skipped": [], "dir": str(rec_dir / CLIP_FOLDER)}
@@ -108,16 +123,28 @@ def make_clips(day_file: Path, rec_dir: Path, before: float = 30.0, after: float
         dur = (h["record"] - start) + after
         out_dir.mkdir(parents=True, exist_ok=True)
         base = h["at"].strftime("%Y-%m-%d %H-%M-%S") + (f" {_safe(h['note'])}" if h["note"] else "")
-        out = out_dir / f"{base}{src.suffix}"
+        out = out_dir / (f"{base} 세로.mp4" if vertical else f"{base}{src.suffix}")
         if out.exists():
             res["made"].append(str(out))   # 이미 만든 클립 (다시 안 만듦)
             continue
-        cmd = [exe, "-hide_banner", "-loglevel", "error", "-n", "-ss", f"{start:.3f}", "-i", str(src),
-               "-t", f"{dur:.3f}", "-c", "copy", "-avoid_negative_ts", "make_zero", str(out)]
-        r = run(cmd, capture_output=True, text=True, timeout=600,
-                creationflags=0x08000000 if os.name == "nt" else 0)
-        if getattr(r, "returncode", 1) == 0 and out.exists():
-            res["made"].append(str(out))
+        if vertical:
+            cmds = _vertical_cmds(exe, src, start, dur, out)
         else:
-            res["skipped"].append((label, ("ffmpeg 실패: " + (getattr(r, "stderr", "") or "").strip())[:120]))
+            cmds = [[exe, "-hide_banner", "-loglevel", "error", "-n", "-ss", f"{start:.3f}", "-i", str(src),
+                     "-t", f"{dur:.3f}", "-c", "copy", "-avoid_negative_ts", "make_zero", str(out)]]
+        err = ""
+        for cmd in cmds:
+            r = run(cmd, capture_output=True, text=True, timeout=1800,
+                    creationflags=0x08000000 if os.name == "nt" else 0)
+            if getattr(r, "returncode", 1) == 0 and out.exists():
+                res["made"].append(str(out))
+                if vertical:
+                    res["encoder"] = cmd[cmd.index("-c:v") + 1]
+                err = ""
+                break
+            err = (getattr(r, "stderr", "") or "").strip()
+            if out.exists():
+                out.unlink()   # 실패하며 남은 반쪽 파일 (다음 인코더로 다시)
+        if err:
+            res["skipped"].append((label, ("ffmpeg 실패: " + err)[:120]))
     return res

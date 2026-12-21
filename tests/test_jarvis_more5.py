@@ -156,10 +156,11 @@ def test_stream_auto_start_and_end(cfg):
     assert len(said) == 1         # 그대로면 또 말 안 함
     d = cfg.data_dir / "highlights"
     d.mkdir(parents=True, exist_ok=True)
-    (d / f"{datetime.now():%Y-%m-%d}.txt").write_text("a\nb\n", encoding="utf-8")
+    (d / f"{datetime.now():%Y-%m-%d}.txt").write_text(f"{datetime.now():%H:%M:%S} | 메모\n", encoding="utf-8")
     obs.live = False
     s.tick()
-    assert YT.stopped == 1 and "하이라이트 2개" in said[-1]
+    assert YT.stopped == 1 and "하이라이트 1개" in said[-1] and "방송 요약" in said[-1]
+    assert list((cfg.data_dir / "stream_reports").glob("*.json"))
     j.close()
 
 

@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game",
+    "highlight", "overlay", "game", "minecraft", "stream_report",
 ]
 
 
@@ -995,9 +995,11 @@ class Thinker:
         if not a.get("op"):
             a = chzzk_args(text)
         chat = getattr(self.app, "chzzk", None)
+        op = a["op"]
+        if op == "answers":
+            return self._chat_answers()
         if chat is None:
             return Outcome(False, "치지직이 연결되어 있지 않아요. `연결.bat` > 치지직에서 연결해 주세요.")
-        op = a["op"]
         if op == "status":
             return Outcome(True, "치지직 채팅: " + ("받는 중" if chat.connected else f"연결 안 됨 ({chat.last_error or '연결 중'})"))
         if op in ("read_on", "read_off"):
@@ -1044,6 +1046,29 @@ class Thinker:
             return Outcome(True, str(lang.call(mode="chat", text="방송 채팅을 세 줄로 요약해. 시청자들이 궁금해하거나 원하는 걸 먼저. 없는 내용은 쓰지 마.",
                                                 context=f"[최근 {where} 채팅]\n" + body, private=True)))
         return Outcome(True, f"최근 {where} 채팅 {min(len(msgs), 15)}개:\n" + "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-15:]))
+
+    def _chat_answers(self) -> Outcome:
+        """시청자가 자주 묻는 질문에 답할 말 초안 (채팅에 보내지는 않음)."""
+        from jarvis.remote.chzzk import faq
+
+        msgs = []
+        for src in (getattr(self.app, "chzzk", None), getattr(self.app, "youtube", None)):
+            msgs += list(getattr(src, "recent", []) or [])
+        got = faq([m["text"] for m in msgs[-400:]], top=3)
+        if not got:
+            return Outcome(True, "답할 만한 질문이 아직 채팅에 없어요.")
+        lang = self._part(Kind.LANGUAGE)
+        qs = "\n".join(f"{i}. {q}" for i, (q, _) in enumerate(got, 1))
+        if lang is None:
+            return Outcome(True, "자주 나온 질문 (답 초안은 언어 모델이 없어서 못 만들었어요):\n" + qs)
+        facts = []
+        for q, _ in got:
+            facts += list(self.memory.facts(q, k=3))
+        ctx = "[시청자 질문]\n" + qs + ("\n[정결 님에 대해 아는 것]\n" + "\n".join(dict.fromkeys(facts)) if facts else "")
+        out = str(lang.call(mode="chat", private=True, context=ctx,
+                            text="방송인 정결 님이 채팅에 쓸 짧은 답 초안을 질문마다 한 줄씩 써. 아는 것에 없는 사실은 지어내지 말고 "
+                                 "'(정결 님이 채워 주세요)'로 남겨. 번호를 질문과 맞춰."))
+        return Outcome(True, "자주 나온 질문과 답 초안이에요. 채팅에 보내지는 않았어요.\n" + qs + "\n\n" + out)
 
     def _do_youtube_chat(self, a, u, text) -> Outcome:
         from jarvis.mind.understand import youtube_args
@@ -1097,7 +1122,7 @@ class Thinker:
             a = highlight_args(text)
         folder = P_(self.data_dir or ".") / "highlights"
         if a["op"] == "clip":
-            return self._highlight_clips(folder, int(a.get("day") or 0))
+            return self._highlight_clips(folder, int(a.get("day") or 0), bool(a.get("vertical")))
         if a["op"] == "list":
             day = dt_.now().strftime("%Y-%m-%d")
             f = folder / f"{day}.txt"
@@ -1147,7 +1172,7 @@ class Thinker:
                 log.info("OBS 녹화 폴더 못 읽음: %s", e)
         return P_(os.environ.get("USERPROFILE", P_.home())) / "Videos", "내 동영상 폴더"
 
-    def _highlight_clips(self, folder, days_ago: int) -> Outcome:
+    def _highlight_clips(self, folder, days_ago: int, vertical: bool = False) -> Outcome:
         from datetime import datetime as dt_
         from datetime import timedelta as td_
 
@@ -1159,15 +1184,73 @@ class Thinker:
             return Outcome(False, f"{day} 에 표시한 하이라이트가 없어요.")
         rec_dir, where = self._record_dir()
         c = self.app.cfg.connect
-        r = make_clips(f, rec_dir, before=c.clip_before, after=c.clip_after)
+        if vertical:
+            r = make_clips(f, rec_dir, before=c.clip_before, after=c.clip_after, vertical=True)
+        else:
+            r = make_clips(f, rec_dir, before=c.clip_before, after=c.clip_after)
         if r.get("error"):
             return Outcome(False, r["error"])
-        lines = [f"하이라이트 클립 {len(r['made'])}개를 만들었어요 ({r['dir']})." if r["made"] else "클립을 하나도 못 만들었어요."]
+        kind = "세로 쇼츠" if vertical else "하이라이트 클립"
+        lines = [f"{kind} {len(r['made'])}개를 만들었어요 ({r['dir']})." if r["made"] else f"{kind}을 하나도 못 만들었어요."]
         lines += [f"- {t}: {why}" for t, why in r["skipped"]]
         if r["skipped"] and any("못 찾" in w for _, w in r["skipped"]):
             lines.append(f"녹화 폴더는 {where}에서 정한 {rec_dir} 로 봤어요. 다르면 설정 [connect] record_dir 에 넣어 주세요.")
-        lines.append("다시 인코딩하지 않고 잘라서, 시작이 몇 초 앞당겨질 수 있어요.")
+        if vertical:
+            lines.append(f"가운데를 세로(1080x1920)로 잘랐어요. 화면 가장자리에 있던 것은 잘려요." + (f" 인코더: {r['encoder']}" if r.get("encoder") else ""))
+        else:
+            lines.append("다시 인코딩하지 않고 잘라서, 시작이 몇 초 앞당겨질 수 있어요.")
         return Outcome(bool(r["made"]), "\n".join(lines))
+
+    # --- 방송 요약 ------------------------------------------------------------
+    def _do_stream_report(self, a, u, text) -> Outcome:
+        from jarvis.mind.streamreport import last_report, report_text, stream_numbers
+
+        lw = getattr(self.app, "livewatch", None)
+        if lw is not None and lw.stream.live and lw.stream.started_at:
+            return Outcome(True, "(방송 중, 지금까지)\n" + report_text(stream_numbers(self.app, lw.stream.started_at)))
+        n = last_report(self.data_dir)
+        if n is None:
+            return Outcome(True, "아직 요약한 방송이 없어요. 자비스를 켜 둔 채 OBS 로 방송하면 끝날 때 요약해 드려요.")
+        when = __import__("datetime").datetime.fromtimestamp(n["start"]).strftime("%m월 %d일 %H:%M")
+        return Outcome(True, f"마지막 방송 ({when} 시작)\n" + report_text(n))
+
+    # --- 마인크래프트 서버 ------------------------------------------------------
+    rcon_factory = None   # 시험용
+
+    def _do_minecraft(self, a, u, text) -> Outcome:
+        """'마크 서버 접속자 누구야', '마크 서버에 /time set day 보내줘'. 보기만 하는 명령 말고는 먼저 묻는다."""
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.mind.understand import minecraft_args
+        from jarvis.remote.rcon import Rcon, is_read_only, strip_colors
+
+        if not a.get("op"):
+            a = minecraft_args(text)
+        pw = SecretStore(self.data_dir).get("mc:rcon")
+        if not pw:
+            return Outcome(False, "마크 서버 RCON 비밀번호가 없어요. `연결.bat` 12번에서 넣어 주세요.")
+        c = self.app.cfg.connect
+        r = (self.rcon_factory or Rcon)(c.mc_host, c.mc_port, pw)
+        try:
+            op = a["op"]
+            if op == "players":
+                return Outcome(True, strip_colors(r.command("list")))
+            if op == "status":
+                lst = strip_colors(r.command("list"))
+                tps = strip_colors(r.command("tps"))
+                if "unknown" in tps.lower() or "알 수 없" in tps:
+                    tps = ""   # 바닐라 서버엔 tps 명령이 없음
+                return Outcome(True, f"마크 서버 켜져 있어요. {lst}" + (f"\n{tps}" if tps else ""))
+            cmd = str(a.get("cmd") or "").strip().lstrip("/")
+            if not cmd:
+                return Outcome(False, "어떤 명령을 보낼지 말해 주세요. 예: 마크 서버에 /time set day 보내줘")
+            if not is_read_only(cmd) and not self.gate.allow("mc_command", f"마크 서버({c.mc_host}:{c.mc_port})에 `/{cmd}` 를 보낼까요?"):
+                return Outcome(False, "알겠어요, 보내지 않았어요.")
+            out = strip_colors(r.command(cmd)).strip()
+            return Outcome(True, f"`/{cmd}` 보냈어요." + (f"\n서버 답: {out}" if out else ""))
+        except (OSError, RuntimeError) as e:
+            return Outcome(False, f"마크 서버에 붙지 못했어요 ({c.mc_host}:{c.mc_port}): {e}")
+        finally:
+            r.close()
 
     # --- 게임 모드 ------------------------------------------------------------
     def _do_game(self, a, u, text) -> Outcome:

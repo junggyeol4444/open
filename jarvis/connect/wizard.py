@@ -286,6 +286,24 @@ class Wizard:
             self.store.set("youtube:key", key)
             print("저장했어요. 내 채널 ID(UC로 시작)는 jarvis.toml 의 [connect] youtube_channel_id 에 넣으면 주소 없이 지금 라이브를 찾아요.")
 
+    def add_minecraft(self) -> None:
+        print("\n마인크래프트 서버의 server.properties 에 enable-rcon=true, rcon.password=비밀번호, rcon.port(기본 25575)를 넣고 서버를 다시 켜세요.")
+        print("주소와 포트는 jarvis.toml 의 [connect] mc_host / mc_port (기본 127.0.0.1:25575).")
+        pw = getpass.getpass("RCON 비밀번호 - 화면에 안 보여요: ").strip()
+        if not pw:
+            return
+        self.store.set("mc:rcon", pw)
+        from jarvis.remote.rcon import Rcon, strip_colors
+
+        c = self.cfg.connect
+        r = Rcon(c.mc_host, c.mc_port, pw)
+        try:
+            print("연결 시험: " + strip_colors(r.command("list")))
+        except Exception as e:
+            print(f"저장은 했지만 지금 붙지 못했어요: {e} (서버가 켜져 있는지, 포트가 맞는지 확인)")
+        finally:
+            r.close()
+
     # --- 목록 -----------------------------------------------------------------
     def show(self) -> None:
         d = self.acc.load()
@@ -355,7 +373,8 @@ class Wizard:
                 "4": ("텔레그램 연결 (밖에서 휴대폰으로)", self.add_telegram), "5": ("목록 보기", self.show), "6": ("연결 지우기", self.remove),
                 "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all), "8": ("OBS 방송 프로그램 연결", self.add_obs),
                 "9": ("치지직 방송 채팅 연결", self.add_chzzk), "10": ("디스코드 봇 연결 (새 메시지 알림)", self.add_discord),
-                "11": ("유튜브 라이브 채팅 (API 키)", self.add_youtube)}
+                "11": ("유튜브 라이브 채팅 (API 키)", self.add_youtube),
+                "12": ("마인크래프트 서버 (RCON)", self.add_minecraft)}
         while True:
             print("\n=== 자비스 연결 ===")
             for k, (t, _) in menu.items():
