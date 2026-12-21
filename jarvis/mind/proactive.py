@@ -125,6 +125,9 @@ class Proactive:
             self._last_think = now
 
             def busy() -> bool:
+                lw = getattr(self.j, "livewatch", None)
+                if lw is not None and lw.game.on:
+                    return True   # 게임 모드
                 if not cfg.quiet_fullscreen:
                     return False
                 from jarvis.core.foreground import foreground

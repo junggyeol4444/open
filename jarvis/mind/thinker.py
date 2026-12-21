@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay",
+    "highlight", "overlay", "game",
 ]
 
 
@@ -1096,6 +1096,8 @@ class Thinker:
         if not a.get("op"):
             a = highlight_args(text)
         folder = P_(self.data_dir or ".") / "highlights"
+        if a["op"] == "clip":
+            return self._highlight_clips(folder, int(a.get("day") or 0))
         if a["op"] == "list":
             day = dt_.now().strftime("%Y-%m-%d")
             f = folder / f"{day}.txt"
@@ -1126,6 +1128,74 @@ class Thinker:
         self.memory.add("highlight", line, meta={"stream": stream, "record": rec, "note": note})
         where = f"녹화 {rec}" if rec else (f"방송 {stream}" if stream else "지금 시각 (OBS 녹화·방송 시각은 못 읽음)")
         return Outcome(True, f"하이라이트 표시했어요: {where}" + (f" - {note}" if note else ""))
+
+    def _record_dir(self):
+        """녹화 폴더: 설정 > OBS 에 물어보기 > 내 동영상 폴더."""
+        import os
+        from pathlib import Path as P_
+
+        c = self.app.cfg.connect
+        if c.record_dir:
+            return P_(c.record_dir), "설정"
+        obs = self._part(Kind.STREAM)
+        if obs is not None:
+            try:
+                d = obs.call(op="record_dir").get("dir")
+                if d:
+                    return P_(d), "OBS"
+            except Exception as e:
+                log.info("OBS 녹화 폴더 못 읽음: %s", e)
+        return P_(os.environ.get("USERPROFILE", P_.home())) / "Videos", "내 동영상 폴더"
+
+    def _highlight_clips(self, folder, days_ago: int) -> Outcome:
+        from datetime import datetime as dt_
+        from datetime import timedelta as td_
+
+        from jarvis.mind.clips import make_clips
+
+        day = (dt_.now() - td_(days=days_ago)).strftime("%Y-%m-%d")
+        f = folder / f"{day}.txt"
+        if not f.exists():
+            return Outcome(False, f"{day} 에 표시한 하이라이트가 없어요.")
+        rec_dir, where = self._record_dir()
+        c = self.app.cfg.connect
+        r = make_clips(f, rec_dir, before=c.clip_before, after=c.clip_after)
+        if r.get("error"):
+            return Outcome(False, r["error"])
+        lines = [f"하이라이트 클립 {len(r['made'])}개를 만들었어요 ({r['dir']})." if r["made"] else "클립을 하나도 못 만들었어요."]
+        lines += [f"- {t}: {why}" for t, why in r["skipped"]]
+        if r["skipped"] and any("못 찾" in w for _, w in r["skipped"]):
+            lines.append(f"녹화 폴더는 {where}에서 정한 {rec_dir} 로 봤어요. 다르면 설정 [connect] record_dir 에 넣어 주세요.")
+        lines.append("다시 인코딩하지 않고 잘라서, 시작이 몇 초 앞당겨질 수 있어요.")
+        return Outcome(bool(r["made"]), "\n".join(lines))
+
+    # --- 게임 모드 ------------------------------------------------------------
+    def _do_game(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import game_args
+
+        if not a.get("op"):
+            a = game_args(text)
+        lw = getattr(self.app, "livewatch", None)
+        if lw is None:
+            return Outcome(False, "게임 모드는 자비스를 켜 두었을 때(채팅 창·알림 영역) 써요.")
+        g, op = lw.game, a["op"]
+        if op in ("is_game", "not_game"):
+            p = g.mark(op == "is_game")
+            if not p:
+                return Outcome(False, "지금 앞에 있는 프로그램을 못 읽었어요.")
+            g.manual = None
+            msg = g.tick(self.app.cfg.proactive.game_mode_auto) or ""
+            what = "게임으로" if op == "is_game" else "게임이 아닌 걸로"
+            return Outcome(True, f"{p} 를 {what} 기억할게요. {msg}".strip())
+        if op == "status":
+            return Outcome(True, g.status())
+        g.manual = {"on": True, "off": False, "auto": None}[op]
+        msg = g.tick(self.app.cfg.proactive.game_mode_auto)
+        if g.on:
+            self.app.registry.enforce()
+        if op == "auto":
+            return Outcome(True, "게임 모드를 다시 알아서 정할게요. " + (msg or g.status()))
+        return Outcome(True, msg or g.status())
 
     # --- 화면 구석 표시 ------------------------------------------------------
     def _do_overlay(self, a, u, text) -> Outcome:

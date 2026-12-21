@@ -79,14 +79,37 @@ def _process_vram_mb() -> float | None:
             pass
 
 
+def gpu_memory() -> tuple[float, float] | None:
+    """그래픽카드 전체 (총량, 지금 쓰는 양) MB. 여러 장이면 첫 장. 못 재면 None."""
+    try:
+        import pynvml  # nvidia-ml-py
+    except ImportError:
+        return None
+    try:
+        pynvml.nvmlInit()
+        m = pynvml.nvmlDeviceGetMemoryInfo(pynvml.nvmlDeviceGetHandleByIndex(0))
+        return m.total / (1024 * 1024), m.used / (1024 * 1024)
+    except Exception:
+        return None
+    finally:
+        try:
+            pynvml.nvmlShutdown()
+        except Exception:
+            pass
+
+
 class BudgetGuard:
     def __init__(self, budget: Budget) -> None:
         self.budget = budget
         self.sleeping = False  # 수면 중이면 그래픽 메모리 한도를 sleep_vram_mb 로
+        self.game_limit_mb: int | None = None  # 게임 중이면 게임이 쓰고 남은 만큼만 (GameMode 가 정함)
 
     @property
     def vram_limit(self) -> int:
-        return self.budget.sleep_vram_mb if self.sleeping else self.budget.vram_mb
+        base = self.budget.sleep_vram_mb if self.sleeping else self.budget.vram_mb
+        if self.game_limit_mb is not None:
+            return min(base, self.game_limit_mb)
+        return base
 
     def measure(self) -> Usage:
         return Usage(ram_mb=_process_tree_rss_mb(), vram_mb=_process_vram_mb())

@@ -42,6 +42,7 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_GAME = re.compile(r"(게임\s*모드|이건\s*게임|이거\s*게임|게임\s*(중|하는\s*중)\s*(아니|이야|이에요))")
 _OVERLAY = re.compile(r"(구석\s*(자비스\s*)?표시|화면\s*위\s*(자비스\s*)?표시|자비스\s*표시|오버레이)")
 _HL = re.compile(r"(하이라이트|명장면|여기\s*(클립|표시|체크)|클립\s*(따|표시|남겨))")
 _YT = re.compile(r"(유튜브|유튭|youtube)\s*(라이브|채팅|챗|방송)|슈퍼\s*챗|슈챗", re.I)
@@ -198,6 +199,18 @@ def chzzk_args(t: str) -> dict:
     return {"op": "recent"}
 
 
+def game_args(t: str) -> dict:
+    if re.search(r"(이건|이거|지금\s*이거)\s*게임", t):
+        return {"op": "not_game" if re.search(r"(아니|아냐|아님)", t) else "is_game"}
+    if re.search(r"자동", t):
+        return {"op": "auto"}
+    if re.search(r"(꺼|끄|끝|해제|그만)", t):
+        return {"op": "off"}
+    if re.search(r"(켜|시작|해\s*줘|들어가)", t):
+        return {"op": "on"}
+    return {"op": "status"}
+
+
 def overlay_args(t: str) -> dict:
     if re.search(r"(꺼|끄|숨|치워|없애)", t):
         return {"op": "off"}
@@ -205,6 +218,9 @@ def overlay_args(t: str) -> dict:
 
 
 def highlight_args(t: str) -> dict:
+    if re.search(r"(잘라|자르|뽑아|만들어|추출)", t) and re.search(r"(클립|하이라이트|명장면)", t):
+        m = re.search(r"(어제|그저께)", t)
+        return {"op": "clip", "day": {"어제": 1, "그저께": 2}.get(m.group(1), 0) if m else 0}
     if re.search(r"(목록|보여|몇\s*개|뭐\s*있|정리)", t):
         return {"op": "list"}
     note = re.sub(r"(지금|여기|하이라이트|명장면|클립|표시\S*|체크\S*|남겨\S*|따\S*|해\s*줘|줘|좀)", " ", t)
@@ -352,6 +368,9 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _GAME.search(t):
+        out.update(intent="game", args=game_args(t))
         return out
     if _OVERLAY.search(t):
         out.update(intent="overlay", args=overlay_args(t))

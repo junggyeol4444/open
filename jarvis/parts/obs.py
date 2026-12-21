@@ -138,6 +138,13 @@ class ObsControl(Part):
                 return {"streaming": bool(st.get("outputActive")), "stream_time": st.get("outputTimecode", ""),
                         "recording": bool(rc.get("outputActive")), "record_time": rc.get("outputTimecode", ""),
                         "scene": sc.get("currentProgramSceneName") or "", "scenes": scene_names(sc)}
+            if op == "live":   # 방송·녹화 중인지만 (자주 물어볼 때 가볍게)
+                st = c.request("GetStreamStatus")
+                rc = c.request("GetRecordStatus")
+                return {"streaming": bool(st.get("outputActive")), "stream_time": st.get("outputTimecode", ""),
+                        "recording": bool(rc.get("outputActive")), "record_time": rc.get("outputTimecode", "")}
+            if op == "record_dir":
+                return {"dir": c.request("GetRecordDirectory").get("recordDirectory", "")}
             if op == "scenes":
                 sc = c.request("GetSceneList")
                 return {"scene": sc.get("currentProgramSceneName") or "", "scenes": scene_names(sc)}

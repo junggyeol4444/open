@@ -125,9 +125,15 @@ class Jarvis:
         self.alarms.on_alert(on_alert)
         self.alarms.start()
         self.start_bridges(on_alert)
+        if self.livewatch is None:   # 게임 모드·방송 시작/끝 알아서 맞추기 (15초마다)
+            from jarvis.mind.livewatch import LiveWatch
+
+            self.livewatch = LiveWatch(self, on_alert)
+            self.livewatch.start()
 
     chzzk = None
     discord = None
+    livewatch = None
     overlay = None   # 채팅 창(ChatApp)이 켜면 여기 걸어 둠
     youtube = None
     _notify = None
@@ -451,6 +457,8 @@ class Jarvis:
 
     def close(self) -> None:
         self.alarms.stop()
+        if self.livewatch is not None:
+            self.livewatch.stop()
         for b in (self.chzzk, self.discord, self.youtube):
             if b is not None:
                 try:

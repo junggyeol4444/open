@@ -18,6 +18,7 @@ class Budget:
     vram_mb: int = 6_144          # 평소(게임 중 포함) 그래픽 메모리 한도
     sleep_vram_mb: int = 10_240   # 수면(학습) 때 그래픽 메모리 한도. PC를 안 쓸 때만.
     check_seconds: float = 5.0    # 사용량 확인 주기
+    game_margin_mb: int = 1_024   # 게임 중: 게임이 쓰는 그래픽 메모리 + 이만큼은 비워 둠 (게임마다 다르게 줄어듦)
 
 
 @dataclass
@@ -43,6 +44,7 @@ class ProactiveConfig:
     think_minutes: float = 30.0       # 스스로 생각하기(상황 모아서 먼저 말할 것 찾기) 주기
     think_per_day: int = 6            # 스스로 생각해서 먼저 말하는 횟수 하루 한도
     think_threshold: float = 0.6      # 이 점수 이상인 생각만 말함
+    game_mode_auto: bool = True       # 게임을 하시면 알아서 게임 모드 (그래픽 메모리 줄이고 먼저 말하기 미룸)
     quiet_fullscreen: bool = True     # 전체 화면(게임·영상)일 때는 스스로 생각한 말은 미룸 (알림·일정은 그대로)
     morning_brief: bool = True        # 아침(5~11시)에 PC 를 처음 쓰실 때 날씨·일정·메일을 먼저 한 번에 알려 줌
 
@@ -130,6 +132,10 @@ class ConnectConfig:
     discord_user_id: str = ""            # 정결 님 디스코드 사용자 ID (이 사람을 부른 메시지를 알림)
     chzzk_read_aloud: bool = False       # 치지직 채팅을 소리 내어 읽기 ("채팅 읽어줘"로 켜고 "채팅 그만 읽어"로 끔)
     chzzk_read_donations: bool = False   # 치지직 후원을 소리 내어 읽기 ("후원 읽어줘"로 켬). 알림은 늘 띄움
+    stream_auto: bool = True             # OBS 방송을 시작하면 치지직·유튜브 채팅·후원 받기를 켜고, 끝나면 유튜브는 끔(쿼터 아끼기)
+    record_dir: str = ""                 # 녹화 폴더 (비우면 OBS 에 물어보고, OBS 가 꺼져 있으면 내 동영상 폴더)
+    clip_before: float = 30.0            # 하이라이트 클립: 표시한 때보다 몇 초 앞부터
+    clip_after: float = 15.0             # 하이라이트 클립: 표시한 때부터 몇 초 뒤까지
     youtube_channel_id: str = ""         # 내 유튜브 채널 ID (UC...). 라이브 주소 없이 "유튜브 채팅 받아줘"라고 하면 지금 라이브를 찾음
     news_topics: list = field(default_factory=list)  # 아침 보고에 넣을 관심 뉴스 주제 (예: ["인공지능", "마인크래프트"]). 비우면 안 넣음
 

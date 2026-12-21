@@ -1,0 +1,248 @@
+"""15초마다 지금 상황을 보고 알아서 맞추기.
+
+1) 게임 모드
+   - 앞 창이 전체 화면이고 브라우저·영상 재생기·OBS 가 아니면 게임으로 봄.
+     "이건 게임이야" / "이건 게임 아니야" 로 고치면 그 프로그램 이름을 기억함 (games.json).
+   - 게임 중에는 그래픽 메모리 한도를 "그래픽카드 총량 - 게임 등 다른 프로그램이 쓰는 양 - 여유(1GB)" 로 줄임.
+     평소 한도(6GB)보다 크게 늘리지는 않음. 그래서 게임이 많이 쓰면 자비스가 더 줄어든다.
+     한도를 넘는 부품(화면 이해 모델 등)은 끈다. 먼저 말하기도 미룸.
+   - "게임 모드 켜줘/꺼줘" 로 직접 정할 수도 있음 (자동보다 우선, "게임 모드 자동" 으로 되돌림).
+2) 방송 자동
+   - OBS 가 방송을 시작하면: 치지직 채팅·후원 받기(연결돼 있으면), 유튜브 채팅(채널 ID 가 있으면)을 켬.
+   - 방송이 끝나면: 유튜브 채팅 받기를 끔 (쿼터 아끼기), 오늘 하이라이트 수와 클립 만드는 법을 알림.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import time
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+NOT_GAMES = {
+    "msedge.exe", "chrome.exe", "firefox.exe", "whale.exe", "opera.exe", "brave.exe", "vlc.exe",
+    "potplayermini64.exe", "potplayermini.exe", "potplayer.exe", "mpc-hc64.exe", "mpc-be64.exe", "mpv.exe",
+    "obs64.exe", "powerpnt.exe", "explorer.exe", "applicationframehost.exe", "msedgewebview2.exe",
+}
+
+
+class GameMode:
+    def __init__(self, data_dir: Path, guard, budget, foreground=None, gpu=None, our_vram=None) -> None:
+        self.file = Path(data_dir) / "games.json"
+        self.guard = guard
+        self.budget = budget
+        self._fg = foreground
+        self._gpu = gpu
+        self._ours = our_vram
+        self.on = False
+        self.manual: bool | None = None   # None: 자동
+        self.process = ""
+        self.limit_mb: int | None = None
+        self.last_other: dict | None = None   # 자비스 채팅 창이 아닌 마지막 앞 창 ("이건 게임이야" 대상)
+        lists = self._load()
+        self.games: set[str] = set(lists.get("games", []))
+        self.not_games: set[str] = set(lists.get("not_games", []))
+
+    def _load(self) -> dict:
+        try:
+            return json.loads(self.file.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def _save(self) -> None:
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        self.file.write_text(json.dumps({"games": sorted(self.games), "not_games": sorted(self.not_games)},
+                                        ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def foreground(self):
+        if self._fg is not None:
+            fg = self._fg()
+        else:
+            from jarvis.core.foreground import foreground
+
+            fg = foreground()
+        if fg and not self.is_jarvis(fg):
+            self.last_other = fg
+        return fg
+
+    @staticmethod
+    def is_jarvis(fg: dict) -> bool:
+        """자비스 채팅 창(제목 '자비스')·구석 표시."""
+        t = (fg.get("title") or "").strip()
+        return t == "jarvis-overlay" or t == "자비스" or t.startswith("자비스 -") or t.endswith("- 자비스")
+
+    def is_game(self, fg: dict | None) -> bool:
+        if not fg:
+            return False
+        p = (fg.get("process") or "").lower()
+        if not p or p in self.not_games:
+            return False
+        if p in self.games:
+            return True
+        return bool(fg.get("fullscreen")) and p not in NOT_GAMES
+
+    def mark(self, game: bool) -> str:
+        """'이건 게임이야/아니야': 지금 앞 창 프로그램을 기억."""
+        fg = self.foreground()
+        if fg and self.is_jarvis(fg):
+            fg = self.last_other   # 채팅 창에서 말했으면 그 전에 보던 창
+        p = (fg or {}).get("process", "").lower()
+        if not p:
+            return ""
+        (self.games if game else self.not_games).add(p)
+        (self.not_games if game else self.games).discard(p)
+        self._save()
+        return p
+
+    def compute_limit(self) -> int | None:
+        """게임이 쓰고 남은 그래픽 메모리 (MB). 못 재면 None (평소 한도 그대로)."""
+        if self._gpu is not None:
+            g = self._gpu()
+        else:
+            from jarvis.core.budget import gpu_memory
+
+            g = gpu_memory()
+        if not g:
+            return None
+        total, used = g
+        if self._ours is not None:
+            ours = self._ours() or 0.0
+        else:
+            from jarvis.core.budget import _process_vram_mb
+
+            ours = _process_vram_mb() or 0.0
+        others = max(0.0, used - ours)
+        return max(0, int(total - others - self.budget.game_margin_mb))
+
+    def tick(self, auto: bool = True) -> str | None:
+        """상태가 바뀌면 알릴 말을 돌려줌."""
+        fg = self.foreground()
+        if fg and self.is_jarvis(fg) and self.on:
+            fg = self.last_other   # 게임 중 채팅 창을 잠깐 열어도 게임 모드 유지
+        want = self.manual if self.manual is not None else (auto and self.is_game(fg))
+        if want:
+            self.limit_mb = self.compute_limit()
+            self.guard.game_limit_mb = self.limit_mb
+        if want and not self.on:
+            self.on = True
+            self.process = (fg or {}).get("process", "") if self.manual is None else "직접 켬"
+            lim = self.guard.vram_limit
+            return (f"게임 모드예요 ({self.process}). 그래픽 메모리를 {lim / 1024:.1f}GB 까지만 쓰고, 먼저 말 거는 건 미룰게요."
+                    + (" 게임이 아니면 '이건 게임 아니야'라고 해 주세요." if self.manual is None else ""))
+        if not want and self.on:
+            self.on = False
+            self.guard.game_limit_mb = None
+            self.limit_mb = None
+            return "게임 모드를 끝냈어요."
+        return None
+
+    def status(self) -> str:
+        if not self.on:
+            how = "자동" if self.manual is None else "직접 끔"
+            return f"게임 모드 아님 ({how}). 기억한 게임: {', '.join(sorted(self.games)) or '없음'}"
+        return (f"게임 모드 ({self.process}). 그래픽 메모리 한도 {self.guard.vram_limit / 1024:.1f}GB"
+                + ("" if self.limit_mb is not None else " (그래픽 메모리를 못 재서 평소 한도)"))
+
+
+class StreamAuto:
+    def __init__(self, app, notify) -> None:
+        self.app = app
+        self.notify = notify
+        self.live: bool | None = None   # 처음 한 번은 알리지 않고 지금 상태만 앎
+        self.started_at = 0.0
+
+    def tick(self) -> None:
+        from jarvis.core.part import Kind
+
+        try:
+            obs = self.app.registry.get(Kind.STREAM)
+        except Exception:
+            return
+        try:
+            st = obs.call(op="live")
+        except Exception:
+            return   # OBS 가 꺼져 있음
+        live = bool(st.get("streaming"))
+        prev, self.live = self.live, live
+        if prev is None or prev == live:
+            return
+        if live:
+            self.started_at = time.time()
+            self.notify(self.on_start())
+        else:
+            self.notify(self.on_end())
+
+    def on_start(self) -> str:
+        on = []
+        app = self.app
+        try:
+            app.start_bridges(self.notify)
+            if app.chzzk is not None:
+                on.append("치지직 채팅" + ("·후원" if app.chzzk.donation_ok is not False else ""))
+        except Exception as e:
+            log.info("방송 시작: 치지직 못 켬 %s", e)
+        if app.cfg.connect.youtube_channel_id:
+            try:
+                yt = app.youtube_chat()
+                if not yt.running:
+                    yt.start("")
+                on.append("유튜브 채팅")
+            except Exception as e:
+                on.append(f"유튜브 채팅(못 켬: {e})")
+        what = ", ".join(on) if on else "켤 채팅 연결이 없어서 아무것도"
+        return f"방송 시작을 봤어요. {what} 받기를 켰어요. '지금 하이라이트'로 장면을 표시할 수 있어요."
+
+    def on_end(self) -> str:
+        app = self.app
+        if app.youtube is not None and app.youtube.running:
+            app.youtube.stop()
+        n = 0
+        from datetime import datetime
+
+        f = Path(app.cfg.data_dir) / "highlights" / f"{datetime.now():%Y-%m-%d}.txt"
+        if f.exists():
+            n = len([x for x in f.read_text(encoding="utf-8").splitlines() if x.strip()])
+        mins = int((time.time() - self.started_at) / 60) if self.started_at else 0
+        tail = f" 오늘 하이라이트 {n}개, '하이라이트 클립 만들어줘'로 녹화에서 잘라 드릴 수 있어요." if n else ""
+        return f"방송이 끝났어요{f' ({mins}분)' if mins else ''}. 수고하셨어요.{tail}"
+
+
+class LiveWatch:
+    def __init__(self, app, notify, interval: float = 15.0) -> None:
+        self.app = app
+        self.notify = notify
+        self.interval = interval
+        self.game = GameMode(app.cfg.data_dir, app.guard, app.cfg.budget)
+        self.stream = StreamAuto(app, notify)
+        self._stop = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    def tick(self) -> None:
+        try:
+            msg = self.game.tick(self.app.cfg.proactive.game_mode_auto)
+            if msg:
+                self.notify(msg)
+                if self.game.on:
+                    self.app.registry.enforce()   # 줄어든 한도를 넘는 부품 끄기
+        except Exception as e:
+            log.info("게임 모드 확인 실패: %s", e)
+        if self.app.cfg.connect.stream_auto:
+            try:
+                self.stream.tick()
+            except Exception as e:
+                log.info("방송 확인 실패: %s", e)
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.interval):
+            self.tick()
+
+    def start(self) -> None:
+        if self.thread is None or not self.thread.is_alive():
+            self.thread = threading.Thread(target=self._loop, daemon=True, name="livewatch")
+            self.thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
