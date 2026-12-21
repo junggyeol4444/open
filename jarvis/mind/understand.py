@@ -41,6 +41,13 @@ _NEWS = re.compile(r"(뉴스|소식|헤드라인|기사)")
 _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)?(페이지|사이트|글|기사|문서|화면\s*글)\s*(을|를)?\s*(요약|번역|정리|읽어|설명)")
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
+_CHZZK = re.compile(r"(치지직|방송\s*채팅|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_DISCORD = re.compile(r"(디스코드|디코)")
+_SNAP = re.compile(r"(화면|스크린\s*샷|스샷|캡처|캡쳐)\s*(을|를)?\s*(저장|찍어|남겨|기록|캡처|캡쳐)|"
+                   r"(저장한|찍은|남긴|캡처한|캡쳐한)\s*(화면|스크린\s*샷|스샷|캡처|캡쳐)|(\d+)\s*번\s*(화면|스샷|캡처)")
+_TIMER = re.compile(r"(타이머|알람|깨워|모닝콜|남은\s*시간)")
+_DUR = re.compile(r"(\d+)\s*(시간|분|초)")
+
 PLACE_STOP = {"오늘", "내일", "모레", "지금", "이번", "주말", "날씨", "어때", "알려", "좀", "자비스", "현재", "밖", "우리", "동네"}
 
 
@@ -171,6 +178,48 @@ def news_args(t: str) -> dict:
     return {"topic": re.sub(r"\s+", " ", topic).strip(" .,?")}
 
 
+def chzzk_args(t: str) -> dict:
+    if re.search(r"(그만|안)\s*읽|읽지\s*마|읽기\s*꺼", t):
+        return {"op": "read_off"}
+    if re.search(r"읽어", t):
+        return {"op": "read_on"}
+    if re.search(r"(자주|많이)\s*(나오는|묻는|하는)?\s*질문|질문\s*(정리|뭐|모아)", t):
+        return {"op": "faq"}
+    if re.search(r"(요약|정리)", t):
+        return {"op": "summary"}
+    if re.search(r"(연결|상태|붙어)", t):
+        return {"op": "status"}
+    return {"op": "recent"}
+
+
+def snapshot_args(t: str) -> dict:
+    m = re.search(r"(\d+)\s*번\s*(화면|스샷|캡처|캡쳐)", t)
+    if m:
+        return {"op": "describe", "number": int(m.group(1)), "task": t}
+    if re.search(r"(저장한|찍은|남긴|캡처한|캡쳐한)", t):
+        q = re.sub(r"(저장한|찍은|남긴|캡처한|캡쳐한|화면|스크린\s*샷|스샷|캡처|캡쳐|찾아\S*|보여\S*|목록|좀|줘|어제|오늘|최근|이번\s*주)", " ", t)
+        days = 1 if "오늘" in t else 2 if "어제" in t else 7 if re.search(r"(최근|이번\s*주)", t) else None
+        return {"op": "find", "query": re.sub(r"\s+", " ", q).strip(" .,"), "days": days}
+    return {"op": "save", "note": re.sub(r"(지금|화면|스크린\s*샷|스샷|캡처|캡쳐|을|를|저장\S*|찍어\S*|남겨\S*|기록\S*|해\s*줘|줘)", " ", t).strip(" .,")}
+
+
+def timer_args(t: str) -> dict:
+    if re.search(r"(남은\s*시간|몇\s*(개|분)|목록|뭐\s*있|보여|얼마나\s*남)", t) and not _DUR.search(t):
+        return {"op": "list"}
+    if re.search(r"(꺼|끄|취소|지워|멈춰|그만|없애)", t):
+        m = re.search(r"(\d+)\s*번", t)
+        return {"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))}
+    secs = 0
+    for n, unit in _DUR.findall(t):
+        secs += int(n) * {"시간": 3600, "분": 60, "초": 1}[unit]
+    label = re.sub(r"(\d+\s*(시간|분|초)\s*(뒤|후)?\s*(에)?|타이머|알람|맞춰\S*|설정\S*|해\s*줘|켜\S*|깨워\S*|모닝콜|"
+                   r"오전|오후|아침|저녁|밤|새벽|내일|오늘|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|에\s*$)", " ", t)
+    label = re.sub(r"\s+", " ", label).strip(" .,에")
+    if secs and re.search(r"(타이머|뒤|후)", t) and not re.search(r"\d{1,2}\s*시(?!간)", t):
+        return {"op": "add", "seconds": secs, "label": label}
+    return {"op": "add_at", "label": label, "text": t}
+
+
 def mail_args(t: str) -> dict:
     if re.search(r"(답장|회신)", t):
         m = re.search(r"(\d+)\s*번", t)
@@ -269,6 +318,18 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _DISCORD.search(t):
+        out.update(intent="discord", args={"op": "status" if re.search(r"(연결|상태)", t) else "recent"})
+        return out
+    if _CHZZK.search(t) and not re.search(r"채팅\s*창", t):
+        out.update(intent="stream_chat", args=chzzk_args(t))
+        return out
+    if _SNAP.search(t):
+        out.update(intent="snapshot", args=snapshot_args(t))
+        return out
+    if _TIMER.search(t) and not _CAL.search(t):
+        out.update(intent="timer", args=timer_args(t))
         return out
     m = _MIN.search(t)
     if m and "알려" in t:

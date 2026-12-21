@@ -333,6 +333,15 @@ class EpisodicMemory:
             self.db.commit()
         return [(i, t) for i, t in rows]
 
+    def pending_reminders(self) -> list[tuple[int, float, str]]:
+        """아직 안 울린 알림·타이머 전부 (id, 울릴 때, 글)."""
+        return self.db.execute("SELECT id, due, text FROM reminders WHERE done=0 ORDER BY due").fetchall()
+
+    def cancel_reminder(self, rid: int) -> bool:
+        cur = self.db.execute("UPDATE reminders SET done=2 WHERE id=? AND done=0", (rid,))  # 지우지 않고 '끔' 표시
+        self.db.commit()
+        return cur.rowcount > 0
+
     def upcoming_reminders(self, until: float, now: float | None = None) -> list[tuple[float, str]]:
         """아직 안 알린 알림 중 until 전까지 (상황 보고용, 알림 상태는 안 바꿈)."""
         now = time.time() if now is None else now

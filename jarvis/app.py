@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from typing import Callable
 
 from jarvis.config import Config, load_config
@@ -70,6 +71,9 @@ class Jarvis:
         self.thinker.learn_from_mail = self.cfg.connect.learn_from_mail
         self.thinker.my_name = self.cfg.connect.my_name
         self.thinker.app = self
+        from jarvis.mind.alarms import AlarmClock
+
+        self.alarms = AlarmClock(self.memory)  # 타이머·알람: 1초마다 확인 (start_alarms 로 켬)
         self.proactive = Proactive(self)
         self.memory.embedder = self._embed
         self.load_memory_file()
@@ -115,6 +119,64 @@ class Jarvis:
                 self.thinker.stream_cb = None
             self.registry.enforce()
             return reply
+
+    def start_alarms(self, on_alert) -> None:
+        """타이머·알람을 제시간에 울리게 켠다. on_alert(글): 채팅 창·글 창에 알리기."""
+        self.alarms.on_alert(on_alert)
+        self.alarms.start()
+        self.start_bridges(on_alert)
+
+    chzzk = None
+    discord = None
+
+    def start_bridges(self, notify) -> None:
+        """연결해 둔 치지직 채팅·디스코드 봇을 켠다 (없으면 그냥 넘어감)."""
+        from jarvis.connect.secrets import SecretStore
+
+        store = SecretStore(self.cfg.data_dir)
+        if self.chzzk is None and store.get_json("chzzk:token"):
+            from jarvis.remote.chzzk import ChzzkAuth, ChzzkChat
+
+            def on_chat(c):
+                if self.cfg.connect.chzzk_read_aloud:
+                    self._say_later(f"{c['nick']}님, {c['text']}")
+
+            self.chzzk = ChzzkChat(ChzzkAuth(store), on_chat=on_chat)
+            self.chzzk.start()
+        tok = store.get("discord:token")
+        if self.discord is None and tok:
+            try:
+                import discord  # noqa: F401
+            except ImportError:
+                log.info("디스코드: discord.py 가 없어서 못 켬")
+            else:
+                from jarvis.remote.discord_bot import DiscordBridge
+
+                self.discord = DiscordBridge(tok, self.cfg.connect.discord_channels, self.cfg.connect.discord_user_id, on_message=notify)
+                self.discord.start()
+
+    def _say_later(self, text: str) -> None:
+        """채팅 읽기: 말하는 동안 대화가 막히지 않게 따로. 하나씩 차례로."""
+        import queue
+
+        if not hasattr(self, "_say_q"):
+            self._say_q = queue.Queue(maxsize=20)
+
+            def run():
+                from jarvis.core.part import Kind
+
+                while True:
+                    t = self._say_q.get()
+                    try:
+                        self.registry.get(Kind.SPEAK).call(text=t[:120])
+                    except Exception as e:
+                        log.info("채팅 읽기 실패: %s", e)
+
+            threading.Thread(target=run, daemon=True).start()
+        try:
+            self._say_q.put_nowait(text)
+        except Exception:
+            pass  # 너무 많이 밀리면 건너뜀
 
     def tick(self):
         msgs = self.proactive.tick()
@@ -363,6 +425,13 @@ class Jarvis:
         return f"{len(files)}개 파일을 되돌렸어요: {', '.join(files)}"
 
     def close(self) -> None:
+        self.alarms.stop()
+        for b in (self.chzzk, self.discord):
+            if b is not None:
+                try:
+                    b.stop()
+                except Exception:
+                    pass
         self.stop_watching()
         self.write_memory_files()
         self.save()

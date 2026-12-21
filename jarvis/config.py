@@ -123,6 +123,9 @@ class ConnectConfig:
     weather_lat: float = 0.0            # 위도·경도를 직접 넣으면 지역 이름 찾기를 건너뜀 (0 이면 이름으로 찾음)
     weather_lon: float = 0.0
     obs_url: str = "ws://127.0.0.1:4455"  # OBS 도구 > WebSocket 서버 설정의 주소 (비밀번호는 `jarvis 연결`에서, 자격 증명 관리자에 저장)
+    discord_channels: list = field(default_factory=list)  # 새 메시지를 알릴 디스코드 채널 ID들 (봇 DM·정결 님 부르기는 늘 알림)
+    discord_user_id: str = ""            # 정결 님 디스코드 사용자 ID (이 사람을 부른 메시지를 알림)
+    chzzk_read_aloud: bool = False       # 치지직 채팅을 소리 내어 읽기 ("채팅 읽어줘"로 켜고 "채팅 그만 읽어"로 끔)
     news_topics: list = field(default_factory=list)  # 아침 보고에 넣을 관심 뉴스 주제 (예: ["인공지능", "마인크래프트"]). 비우면 안 넣음
 
 

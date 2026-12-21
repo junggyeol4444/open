@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -37,7 +38,7 @@ BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord",
 ]
 
 
@@ -90,6 +91,7 @@ class Thinker:
         self.file_roots = None             # 파일 찾기 폴더 (None 이면 바탕 화면·다운로드·문서 등)
         self.clipboard_reader = None       # 시험용으로 바꿔 끼움
         self.foreground_reader = None      # 시험용으로 바꿔 끼움
+        self.screen_grabber = None         # 시험용으로 바꿔 끼움
         self.app = None                    # app 이 정해 줌 (상황 보고)
 
     # --- 이해 ------------------------------------------------------------
@@ -984,6 +986,180 @@ class Thinker:
             lines.append(f"{i}. {os.path.basename(f.path)} ({f.size / 1024:,.0f}KB, {dt_.fromtimestamp(f.mtime):%m-%d %H:%M})\n   {os.path.dirname(f.path)}")
         lines.append("'1번 파일 읽어줘' 또는 '1번 파일 열어줘'라고 하시면 돼요.")
         return Outcome(True, "\n".join(lines))
+
+    # --- 치지직 방송 채팅·디스코드 ------------------------------------------------
+    def _do_stream_chat(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import chzzk_args
+        from jarvis.remote.chzzk import faq
+
+        if not a.get("op"):
+            a = chzzk_args(text)
+        chat = getattr(self.app, "chzzk", None)
+        if chat is None:
+            return Outcome(False, "치지직이 연결되어 있지 않아요. `연결.bat` > 치지직에서 연결해 주세요.")
+        op = a["op"]
+        if op == "status":
+            return Outcome(True, "치지직 채팅: " + ("받는 중" if chat.connected else f"연결 안 됨 ({chat.last_error or '연결 중'})"))
+        if op in ("read_on", "read_off"):
+            self.app.cfg.connect.chzzk_read_aloud = op == "read_on"
+            return Outcome(True, "이제 채팅을 소리 내어 읽을게요. 방송에 소리가 같이 나갈 수 있어요." if op == "read_on" else "채팅 읽기를 껐어요.")
+        msgs = list(chat.recent)
+        if not msgs:
+            return Outcome(True, "아직 받은 채팅이 없어요." + ("" if chat.connected else " (지금 연결 안 됨)"))
+        if op == "faq":
+            got = faq([m["text"] for m in msgs[-300:]])
+            if not got:
+                return Outcome(True, "질문 같은 채팅이 아직 없어요.")
+            return Outcome(True, "자주 나온 질문:\n" + "\n".join(f"{i}. {q} ({n}번)" for i, (q, n) in enumerate(got, 1)))
+        if op == "summary":
+            lang = self._part(Kind.LANGUAGE)
+            body = "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-150:])
+            if lang is None:
+                return Outcome(True, "최근 채팅:\n" + "\n".join(body.splitlines()[-15:]))
+            return Outcome(True, str(lang.call(mode="chat", text="방송 채팅을 세 줄로 요약해. 시청자들이 궁금해하거나 원하는 걸 먼저. 없는 내용은 쓰지 마.",
+                                                context="[최근 방송 채팅]\n" + body, private=True)))
+        return Outcome(True, f"최근 채팅 {min(len(msgs), 15)}개:\n" + "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-15:]))
+
+    def _do_discord(self, a, u, text) -> Outcome:
+        bridge = getattr(self.app, "discord", None)
+        if bridge is None:
+            return Outcome(False, "디스코드가 연결되어 있지 않아요. `연결.bat` > 디스코드에서 봇을 연결해 주세요.")
+        if a.get("op") == "status":
+            return Outcome(True, "디스코드 봇: " + ("연결됨" if bridge.client and bridge.client.is_ready() else f"연결 안 됨 {bridge.last_error}"))
+        from jarvis.remote.discord_bot import line
+
+        msgs = list(bridge.recent)
+        if not msgs:
+            return Outcome(True, "알릴 만한 새 디스코드 메시지가 아직 없어요.")
+        return Outcome(True, "\n".join(line(m) for m in msgs[-10:]))
+
+    # --- 화면 저장 ------------------------------------------------------------
+    def _do_snapshot(self, a, u, text) -> Outcome:
+        """'지금 화면 저장해줘': 화면 사진을 snapshots 폴더에 남기고, 그때 창 이름·메모와 함께 기억. 지우지 않음."""
+        import os
+        from datetime import datetime as dt_
+        from pathlib import Path as P_
+
+        from jarvis.mind.understand import snapshot_args
+        from jarvis.parts.screen import OllamaVision, ScreenWatcher
+
+        if not a.get("op"):
+            a = snapshot_args(text)
+        op = a["op"]
+        folder = P_(self.data_dir or ".") / "snapshots"
+        if op == "save":
+            fg = {}
+            try:
+                from jarvis.core.foreground import foreground
+
+                fg = (self.foreground_reader or foreground)() or {}
+            except Exception:
+                pass
+            title = fg.get("title", "")
+            excl = getattr(getattr(getattr(self.app, "cfg", None), "parts", None), "watch_exclude", []) or []
+            if any(w.lower() in title.lower() for w in excl):
+                if not self.gate.allow("snapshot_private", f"'{title}' 창은 비밀번호·결제 같은 창일 수 있어요. 그래도 화면을 저장할까요?"):
+                    return Outcome(False, "알겠어요, 저장하지 않았어요.")
+            watcher = self.screen_grabber or self.reg.find(ScreenWatcher)
+            if watcher is None or (hasattr(watcher, "available") and not watcher.available()):
+                return Outcome(False, "화면을 잡을 수 없어요 (mss 설치 필요).")
+            png = watcher.call(force=True) if hasattr(watcher, "call") else watcher()
+            folder.mkdir(parents=True, exist_ok=True)
+            name = dt_.now().strftime("%Y%m%d-%H%M%S") + ".png"
+            (folder / name).write_bytes(png)
+            note = str(a.get("note", "")).strip()
+            self.memory.add("snapshot", f"{fg.get('process', '')}: {title}" + (f" — {note}" if note else ""),
+                            meta={"file": str(folder / name), "title": title, "process": fg.get("process", ""), "note": note})
+            return Outcome(True, f"화면을 저장했어요: {folder / name}" + (f" (메모: {note})" if note else ""))
+        if op == "find":
+            words = [w for w in str(a.get("query", "")).lower().split() if w]
+            since = time.time() - a["days"] * 86400 if a.get("days") else 0
+            rows = [e for e in self.memory.recent(2000, kind="snapshot")
+                    if e.t >= since and all(w in (e.context + " " + (e.meta or {}).get("desc", "")).lower() for w in words)]
+            rows = [e for e in rows if os.path.exists((e.meta or {}).get("file", ""))][:10]
+            self.last_snapshots = rows
+            if not rows:
+                return Outcome(False, "저장한 화면을 못 찾았어요.")
+            lines = [f"저장한 화면 {len(rows)}개 (최근 것부터):"]
+            for i, e in enumerate(rows, 1):
+                lines.append(f"{i}. {dt_.fromtimestamp(e.t):%m-%d %H:%M} {e.context[:80]}")
+            lines.append("'1번 화면 설명해줘'라고 하시면 그 화면을 보고 설명해요.")
+            return Outcome(True, "\n".join(lines))
+        if op == "describe":
+            rows = getattr(self, "last_snapshots", []) or [e for e in self.memory.recent(50, kind="snapshot")][:10]
+            n = int(a.get("number", 0) or 0)
+            if not (1 <= n <= len(rows)):
+                return Outcome(False, "몇 번 화면인지 모르겠어요. 먼저 '저장한 화면 찾아줘'라고 해 주세요.")
+            e = rows[n - 1]
+            path = (e.meta or {}).get("file", "")
+            vision = self.reg.find(OllamaVision)
+            if vision is None or not vision.available():
+                return Outcome(False, f"화면을 보려면 화면 이해 모델(qwen3-vl:2b)이 필요해요. 파일: {path}")
+            q = str(a.get("task") or text)
+            ans = str(self.reg.use(vision).call(png=P_(path).read_bytes(), question=f"사용자의 말: \"{q}\". 이 화면을 보고 한국어로 답해라."))
+            if ans and not (e.meta or {}).get("desc"):
+                e.meta["desc"] = ans[:300]
+                self.memory.db.execute("UPDATE episodes SET meta=? WHERE id=?", (json.dumps(e.meta, ensure_ascii=False), e.id))
+                self.memory.db.commit()
+            return Outcome(True, f"{ans}\n(파일: {path})")
+        return Outcome(False, "화면으로 무엇을 할지 모르겠어요.")
+
+    # --- 타이머·알람 --------------------------------------------------------
+    def _do_timer(self, a, u, text) -> Outcome:
+        from datetime import datetime as dt_
+
+        from jarvis.mind.alarms import left_text
+        from jarvis.mind.understand import timer_args
+        from jarvis.mind.when import parse_when
+
+        if not a.get("op"):
+            a = timer_args(text)
+        op, now = a["op"], time.time()
+        if op == "add":
+            secs = int(a.get("seconds", 0) or 0)
+            if secs <= 0:
+                return Outcome(False, "몇 분 타이머인지 말씀해 주세요. 예: '5분 타이머'")
+            label = a.get("label") or ""
+            self.memory.add_reminder(now + secs, (f"{label} " if label else "") + f"{left_text(secs)} 타이머가 끝났어요.")
+            return Outcome(True, f"{left_text(secs)} 타이머를 맞췄어요" + (f" ({label})" if label else "") + f". {dt_.fromtimestamp(now + secs):%H:%M:%S}에 울려요.")
+        if op == "add_at":
+            w = parse_when(a.get("text") or text, dt_.now())
+            if w is None or w.start is None:
+                return Outcome(False, "몇 시에 울릴지 모르겠어요. 예: '내일 오전 7시 알람'")
+            due = w.start.timestamp()
+            if due <= now:
+                return Outcome(False, f"{w.start:%m-%d %H:%M}은 이미 지난 시각이에요.")
+            label = a.get("label") or ("일어날 시간이에요." if "깨워" in text or "모닝콜" in text else "알람이에요.")
+            self.memory.add_reminder(due, label)
+            from jarvis.mind.when import ko_day
+
+            return Outcome(True, f"{ko_day(w.start)} {w.start:%H:%M}에 알람을 맞췄어요 ({left_text(due - now)} 뒤).")
+        rows = self.memory.pending_reminders()
+        if op == "list":
+            if not rows:
+                return Outcome(True, "맞춰 둔 타이머·알람이 없어요.")
+            lines = [f"타이머·알람 {len(rows)}개"]
+            for i, (_, due, txt) in enumerate(rows, 1):
+                lines.append(f"{i}. {dt_.fromtimestamp(due):%m-%d %H:%M:%S} ({left_text(due - now)} 남음) {txt}")
+            return Outcome(True, "\n".join(lines))
+        if op == "cancel":
+            if not rows:
+                return Outcome(False, "끌 타이머·알람이 없어요.")
+            n = int(a.get("number", 0) or 0)
+            if a.get("all"):
+                pick = rows
+            elif n:
+                if not (1 <= n <= len(rows)):
+                    return Outcome(False, f"{n}번은 없어요. '남은 시간'이라고 하시면 목록을 보여 드려요.")
+                pick = [rows[n - 1]]
+            elif len(rows) == 1:
+                pick = rows
+            else:
+                return Outcome(False, f"타이머·알람이 {len(rows)}개 있어요. '1번 타이머 꺼줘' 또는 '알람 다 꺼줘'라고 해 주세요.")
+            for rid, _, _ in pick:
+                self.memory.cancel_reminder(rid)
+            return Outcome(True, f"{len(pick)}개를 껐어요: " + ", ".join(t for _, _, t in pick))
+        return Outcome(False, "타이머로 무엇을 할지 모르겠어요.")
 
     # --- 할 일 목록 ---------------------------------------------------------
     def _todo_text(self, rows, title: str) -> str:

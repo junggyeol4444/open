@@ -447,8 +447,18 @@ class ChatApp:
         self._serving = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    def _alert(self, text: str) -> None:
+        """타이머·알람이 울릴 때: 채팅 창에 알리고, 자리에 안 계시면 휴대폰(텔레그램)으로도."""
+        self.events.push("proactive", text)
+        if self._away_minutes() >= 10 and self.telegram is not None and self.telegram.chat_id:
+            try:
+                self.telegram.send(text)
+            except Exception as e:
+                log.info("텔레그램 알람 실패: %s", e)
+
     def _prepare(self, open_window: bool) -> None:
         threading.Thread(target=self._heartbeat, daemon=True).start()
+        self.j.start_alarms(self._alert)
         if self.j.cfg.connect.phone_lan or self.accounts.get_extra("phone_lan"):
             log.info(self.phone_on())
         if self.start_telegram():

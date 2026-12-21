@@ -44,6 +44,36 @@ def _pick(title: str, options: dict) -> str | None:
     return keys[int(v) - 1]
 
 
+def _wait_code(port: int, path: str, timeout: float = 300.0) -> tuple[str, str]:
+    """브라우저가 돌아오는 주소(http://localhost:port/path?code=..&state=..)를 한 번 받는다. 내 PC 에서만 받음."""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from urllib.parse import parse_qs, urlparse
+
+    got = {}
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urlparse(self.path)
+            if u.path == path:
+                q = parse_qs(u.query)
+                got["code"], got["state"] = q.get("code", [""])[0], q.get("state", [""])[0]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write("자비스: 연결을 받았어요. 이 창은 닫아도 돼요.".encode("utf-8"))
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", port), H)
+    srv.timeout = timeout
+    try:
+        srv.handle_request()
+    finally:
+        srv.server_close()
+    return got.get("code", ""), got.get("state", "")
+
+
 class Wizard:
     def __init__(self, cfg) -> None:
         self.cfg = cfg
@@ -203,6 +233,49 @@ class Wizard:
         say(line)
         return line
 
+    # --- 치지직 -----------------------------------------------------------------
+    def add_chzzk(self, open_browser=None, wait_code=None) -> None:
+        """치지직 공식 Open API 연결: 앱 Client ID·Secret 저장 -> 브라우저에서 허락 -> 토큰 저장."""
+        import secrets as _s
+        import webbrowser
+
+        from jarvis.remote.chzzk import ChzzkAuth
+
+        port = 8766
+        redirect = f"http://localhost:{port}/chzzk"
+        print("\n치지직 개발자 센터에서 애플리케이션을 등록하세요 (공식 문서: https://chzzk.gitbook.io/chzzk).")
+        print(f"  - 로그인 리디렉션 URL: {redirect}")
+        print("  - 권한(API Scope): '채팅 메시지 조회'")
+        cid = _ask("Client ID")
+        sec = getpass.getpass("Client Secret - 화면에 안 보여요: ").strip()
+        if not cid or not sec:
+            return
+        self.store.set_json("chzzk:app", {"client_id": cid, "client_secret": sec})
+        auth = ChzzkAuth(self.store)
+        state = _s.token_urlsafe(12)
+        url = auth.login_url(cid, redirect, state)
+        print("브라우저에서 치지직 로그인 후 허락해 주세요. 안 열리면 이 주소를 여세요:\n" + url)
+        (open_browser or webbrowser.open)(url)
+        code, got_state = (wait_code or _wait_code)(port, "/chzzk")
+        if not code or got_state != state:
+            print("허락을 받지 못했어요 (state 가 다르거나 시간 초과).")
+            return
+        auth.exchange(code, state)
+        print("치지직 연결 완료. 자비스를 다시 켜면 방송 채팅을 받아요.")
+
+    # --- 디스코드 -----------------------------------------------------------------
+    def add_discord(self) -> None:
+        print("\n디스코드는 개인 계정 자동화(셀프봇)가 금지라서 '봇'으로 연결해요.")
+        print("1) https://discord.com/developers/applications 에서 앱을 만들고 Bot 메뉴에서 토큰을 받으세요.")
+        print("2) 같은 Bot 메뉴에서 'Message Content Intent'를 켜세요 (채널 글 내용을 읽으려면 필요).")
+        print("3) OAuth2 > URL Generator 에서 bot 을 골라 만든 주소로 봇을 정결 님 서버에 넣으세요.")
+        tok = getpass.getpass("봇 토큰 - 화면에 안 보여요: ").strip()
+        if not tok:
+            return
+        self.store.set("discord:token", tok)
+        print("알릴 채널 ID 와 정결 님 사용자 ID 는 jarvis.toml 의 [connect] discord_channels, discord_user_id 에 넣으세요.")
+        print("(디스코드 설정 > 고급 > 개발자 모드를 켜면 채널·사용자를 오른쪽 클릭해서 ID 를 복사할 수 있어요.)")
+
     # --- 목록 -----------------------------------------------------------------
     def show(self) -> None:
         d = self.acc.load()
@@ -270,7 +343,8 @@ class Wizard:
     def run(self) -> None:
         menu = {"1": ("메일 추가", self.add_mail), "2": ("일정 추가", self.add_calendar), "3": ("스마트홈 추가", self.add_home),
                 "4": ("텔레그램 연결 (밖에서 휴대폰으로)", self.add_telegram), "5": ("목록 보기", self.show), "6": ("연결 지우기", self.remove),
-                "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all), "8": ("OBS 방송 프로그램 연결", self.add_obs)}
+                "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all), "8": ("OBS 방송 프로그램 연결", self.add_obs),
+                "9": ("치지직 방송 채팅 연결", self.add_chzzk), "10": ("디스코드 봇 연결 (새 메시지 알림)", self.add_discord)}
         while True:
             print("\n=== 자비스 연결 ===")
             for k, (t, _) in menu.items():

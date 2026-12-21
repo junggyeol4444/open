@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord",
 ]
 
 _UNDERSTAND = (
@@ -41,6 +41,10 @@ _UNDERSTAND = (
     'news(뉴스): args {"topic": 주제 또는 ""}. '
     'selection(화면에서 선택한 글로 번역·요약 등): args {"task": 할 일}. '
     'page(지금 보고 있는 브라우저 페이지 요약·번역): args {"task": 할 일}. '
+    'timer(타이머·알람): args {"op": "add"|"add_at"|"list"|"cancel", "seconds": 초, "label": 이름, "text": 원래 말, "number": 번호, "all": true|false}. '
+    'snapshot(화면 저장·저장한 화면 찾기): args {"op": "save"|"find"|"describe", "query": 찾을 말, "number": 번호}. '
+    'stream_chat(치지직 방송 채팅): args {"op": "recent"|"faq"|"summary"|"read_on"|"read_off"|"status"}. '
+    'discord(디스코드 새 메시지): args {"op": "recent"|"status"}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 

@@ -1,0 +1,222 @@
+"""치지직 방송 채팅 받기 (치지직 공식 Open API, https://chzzk.gitbook.io/chzzk).
+
+- 인증: 치지직 개발자 센터에 애플리케이션을 등록해 Client ID·Secret 과 로그인 리디렉션 URL 을 받는다.
+  정결 님이 브라우저에서 https://chzzk.naver.com/account-interlock?clientId=..&redirectUri=..&state=.. 로 허락하면
+  code 가 리디렉션 URL 로 오고, POST /auth/v1/token 으로 accessToken(1일)·refreshToken(30일, 한 번만 씀)을 받는다.
+- 세션: GET https://openapi.chzzk.naver.com/open/v1/sessions/auth (Authorization: Bearer) -> content.url
+  (예: https://ssio08.nchat.naver.com:443?auth=TOKEN). 문서: socket.io-client 1.0.0~2.0.3, transports websocket.
+  -> 웹소켓 wss://호스트/socket.io/?auth=..&EIO=3&transport=websocket 으로 붙는다 (Engine.IO 3).
+- SYSTEM 이벤트 type=connected 의 data.sessionKey 로 POST /open/v1/sessions/events/subscribe/chat?sessionKey=.. (채팅 조회 권한)
+- CHAT 이벤트: channelId, senderChannelId, profile.nickname, content, emojis, messageTime(ms)
+- 받은 채팅은 기억에 저장하지 않고(다른 사람 글) 최근 500개만 메모리에 둔다.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+from collections import Counter, deque
+
+log = logging.getLogger(__name__)
+
+API = "https://openapi.chzzk.naver.com"
+INTERLOCK = "https://chzzk.naver.com/account-interlock"
+
+
+def _req(method: str, path: str, body: dict | None = None, token: str = "", timeout: float = 15.0, opener=None) -> dict:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Content-Type": "application/json", "User-Agent": "jarvis-open/0.1"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(API + path, data=data, headers=headers, method=method)
+    with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+        d = json.loads(r.read().decode("utf-8"))
+    if d.get("code") not in (200, None):
+        raise RuntimeError(f"치지직 API 오류 {d.get('code')}: {d.get('message')}")
+    return d.get("content") or {}
+
+
+class ChzzkAuth:
+    """토큰을 SecretStore 에 두고, 만료되면 refreshToken 으로 새로 받는다 (새 refreshToken 도 저장)."""
+
+    def __init__(self, store, request=None) -> None:
+        self.store = store
+        self._request = request
+
+    def request(self, *a, **kw):
+        return (self._request or _req)(*a, **kw)  # 시험에서 바꿔 끼울 수 있게 부를 때 찾음
+
+    def login_url(self, client_id: str, redirect_uri: str, state: str) -> str:
+        q = urllib.parse.urlencode({"clientId": client_id, "redirectUri": redirect_uri, "state": state})
+        return f"{INTERLOCK}?{q}"
+
+    def exchange(self, code: str, state: str) -> None:
+        app = self.store.get_json("chzzk:app") or {}
+        c = self.request("POST", "/auth/v1/token", {"grantType": "authorization_code", "clientId": app["client_id"],
+                                                     "clientSecret": app["client_secret"], "code": code, "state": state})
+        self._save(c)
+
+    def _save(self, c: dict) -> None:
+        self.store.set_json("chzzk:token", {"access": c["accessToken"], "refresh": c["refreshToken"],
+                                            "expires": time.time() + float(c.get("expiresIn", 86400)) - 300})
+
+    def token(self) -> str:
+        t = self.store.get_json("chzzk:token") or {}
+        if not t:
+            raise RuntimeError("치지직이 연결되어 있지 않아요. `연결.bat` > 치지직에서 연결해 주세요.")
+        if time.time() < t.get("expires", 0):
+            return t["access"]
+        app = self.store.get_json("chzzk:app") or {}
+        c = self.request("POST", "/auth/v1/token", {"grantType": "refresh_token", "refreshToken": t["refresh"],
+                                                     "clientId": app["client_id"], "clientSecret": app["client_secret"]})
+        self._save(c)
+        return c["accessToken"]
+
+
+def ws_url(session_url: str) -> str:
+    """https://ssio08.nchat.naver.com:443?auth=TOKEN -> wss://ssio08.nchat.naver.com:443/socket.io/?auth=TOKEN&EIO=3&transport=websocket"""
+    u = urllib.parse.urlparse(session_url)
+    q = urllib.parse.parse_qs(u.query)
+    q.update({"EIO": ["3"], "transport": ["websocket"]})
+    scheme = "wss" if u.scheme in ("https", "wss") else "ws"
+    path = u.path if u.path and u.path != "/" else "/socket.io/"
+    return urllib.parse.urlunparse((scheme, u.netloc, path, "", urllib.parse.urlencode(q, doseq=True), ""))
+
+
+def parse_packet(raw: str):
+    """Engine.IO 3 / Socket.IO 2 글 묶음 하나. ('open', dict) | ('ping'|'pong', None) | ('event', 이름, 데이터) | ('other', raw)"""
+    if not raw:
+        return ("other", raw)
+    t = raw[0]
+    if t == "0":
+        return ("open", json.loads(raw[1:] or "{}"))
+    if t == "2":
+        return ("ping", None)
+    if t == "3":
+        return ("pong", None)
+    if raw.startswith("42"):
+        arr = json.loads(raw[2:])
+        name, data = arr[0], (arr[1] if len(arr) > 1 else None)
+        if isinstance(data, str):  # 치지직은 JSON 을 글로 한 번 더 감싸서 보냄
+            try:
+                data = json.loads(data)
+            except ValueError:
+                pass
+        return ("event", name, data)
+    return ("other", raw)
+
+
+_Q = re.compile(r"(\?|뭐|언제|어디|왜|어떻게|몇|누구|되나요|인가요|나요|까요|해요\?|있어요\?)")
+
+
+def faq(messages: list[str], top: int = 5) -> list[tuple[str, int]]:
+    """질문처럼 보이는 채팅을 비슷한 것끼리 묶어 많이 나온 순서로 (글자 모양 겹침)."""
+    qs = [m.strip() for m in messages if _Q.search(m) and len(m.strip()) >= 3]
+    norm = lambda s: re.sub(r"[\s?!.~ㅋㅎㅠㅜ]+", "", s.lower())
+    groups: list[list[str]] = []
+    for q in qs:
+        n = norm(q)
+        for g in groups:
+            m = norm(g[0])
+            a, b = set(n[i:i + 2] for i in range(len(n) - 1)), set(m[i:i + 2] for i in range(len(m) - 1))
+            if a and b and len(a & b) / len(a | b) >= 0.5:
+                g.append(q)
+                break
+        else:
+            groups.append([q])
+    groups.sort(key=len, reverse=True)
+    return [(Counter(g).most_common(1)[0][0], len(g)) for g in groups[:top] if len(g) >= 2] or \
+           [(g[0], len(g)) for g in groups[:top]]
+
+
+class ChzzkChat:
+    def __init__(self, auth: ChzzkAuth, on_chat=None, request=None, connect=None) -> None:
+        self.auth = auth
+        self._request = request
+        self.on_chat = on_chat or (lambda c: None)
+        self._connect = connect
+        self.recent: deque = deque(maxlen=500)
+        self._stop = threading.Event()
+        self.thread: threading.Thread | None = None
+        self.connected = False
+        self.last_error = ""
+
+    def request(self, *a, **kw):
+        return (self._request or _req)(*a, **kw)
+
+    def _open(self):
+        url = self.request("GET", "/open/v1/sessions/auth", token=self.auth.token())["url"]
+        target = ws_url(url)
+        if self._connect is not None:
+            return self._connect(target)
+        import websocket
+
+        return websocket.create_connection(target, timeout=30)
+
+    def run_once(self) -> None:
+        ws = self._open()
+        ping_every, last_ping = 25.0, time.time()
+        try:
+            while not self._stop.is_set():
+                if time.time() - last_ping >= ping_every:
+                    ws.send("2")  # Engine.IO 3: 클라이언트가 ping
+                    last_ping = time.time()
+                try:
+                    raw = ws.recv()
+                except Exception as e:
+                    if "timed out" in str(e).lower():
+                        continue
+                    raise
+                if raw is None or raw == "":
+                    break
+                p = parse_packet(raw)
+                if p[0] == "open":
+                    ping_every = max(5.0, float(p[1].get("pingInterval", 25000)) / 1000 - 2)
+                elif p[0] == "event":
+                    self._event(p[1], p[2])
+        finally:
+            self.connected = False
+            try:
+                ws.close()
+            except Exception:
+                pass
+
+    def _event(self, name: str, data) -> None:
+        if name == "SYSTEM" and isinstance(data, dict):
+            if data.get("type") == "connected":
+                key = (data.get("data") or {}).get("sessionKey", "")
+                self.request("POST", "/open/v1/sessions/events/subscribe/chat?" + urllib.parse.urlencode({"sessionKey": key}),
+                             body={}, token=self.auth.token())
+            elif data.get("type") == "subscribed":
+                self.connected = True
+        elif name == "CHAT" and isinstance(data, dict):
+            c = {"nick": (data.get("profile") or {}).get("nickname", ""), "text": data.get("content", ""),
+                 "t": (data.get("messageTime") or time.time() * 1000) / 1000}
+            self.recent.append(c)
+            self.on_chat(c)
+
+    def _loop(self) -> None:
+        wait = 5
+        while not self._stop.is_set():
+            try:
+                self.run_once()
+                wait = 5
+            except Exception as e:
+                self.last_error = str(e)
+                log.info("치지직 채팅 연결 끊김: %s", e)
+            self._stop.wait(wait)
+            wait = min(wait * 2, 300)
+
+    def start(self) -> None:
+        if self.thread is None or not self.thread.is_alive():
+            self._stop.clear()
+            self.thread = threading.Thread(target=self._loop, daemon=True)
+            self.thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()

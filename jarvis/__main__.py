@@ -52,6 +52,7 @@ def _heartbeat(j: Jarvis, stop: threading.Event) -> None:
 
 def text_loop(j: Jarvis) -> None:
     print("자비스예요. /도움 으로 명령어를 볼 수 있어요.")
+    j.start_alarms(lambda t: print(f"\n자비스> {t}\n나> ", end="", flush=True))
     stop = threading.Event()
     threading.Thread(target=_heartbeat, args=(j, stop), daemon=True).start()
     try:
@@ -115,6 +116,15 @@ def voice_loop(j: Jarvis) -> None:
     from jarvis.voice import VoiceSession
 
     vs = VoiceSession(j, on_event=lambda kind, text: print(f"나> {text}"))
+
+    def alert(t: str) -> None:
+        print(f"자비스> {t}")
+        try:
+            speak.call(text=t.lstrip("⏰ "))
+        except Exception:
+            pass
+
+    j.start_alarms(alert)
     try:
         while True:
             t = vs.once(hotkey_event=ptt.event)
