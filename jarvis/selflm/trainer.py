@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import copy
 import json
 import logging
@@ -81,7 +82,7 @@ class SelfTrainer:
     def save(self) -> None:
         torch.save({"cfg": self.model.cfg, "state": self.model.state_dict()}, self.dir / "current.tmp")
         (self.dir / "current.tmp").replace(self.dir / "current.pt")
-        (self.dir / "stats.json").write_text(json.dumps(self.stats, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json((self.dir / "stats.json"), self.stats, ensure_ascii=False, indent=1)
 
     def device(self) -> torch.device:
         if torch.cuda.is_available() and self.scfg.use_gpu:

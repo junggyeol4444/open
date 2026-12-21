@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import logging
 import threading
@@ -125,6 +126,7 @@ class Jarvis:
         self.alarms.on_alert(on_alert)
         self.alarms.start()
         self.start_bridges(on_alert)
+        self.start_highlight_hotkey(on_alert)
         if self.livewatch is None:   # 게임 모드·방송 시작/끝 알아서 맞추기 (15초마다)
             from jarvis.mind.livewatch import LiveWatch
 
@@ -134,6 +136,35 @@ class Jarvis:
     chzzk = None
     discord = None
     livewatch = None
+    _hl_keys = None
+
+    def mark_highlight(self, notify, how: str = "단축키") -> str:
+        """단축키 등으로 하이라이트 표시 (말로 하는 '지금 하이라이트'와 같은 일)."""
+        out = self.handle(f"지금 하이라이트 {how}")
+        notify(out)
+        return out
+
+    def start_highlight_hotkey(self, notify) -> bool:
+        key = getattr(self.cfg.connect, "highlight_hotkey", "")
+        if not key or self._hl_keys is not None:
+            return False
+        try:
+            from pynput import keyboard
+        except ImportError:
+            return False
+
+        def fire():
+            threading.Thread(target=self.mark_highlight, args=(notify,), daemon=True).start()
+
+        try:
+            self._hl_keys = keyboard.GlobalHotKeys({key: fire})
+            self._hl_keys.daemon = True
+            self._hl_keys.start()
+        except Exception as e:
+            log.info("하이라이트 단축키를 못 켬: %s", e)
+            self._hl_keys = None
+            return False
+        return True
     focus = None     # 집중 타이머 {"ids", "dues", "until"}
     overlay = None   # 채팅 창(ChatApp)이 켜면 여기 걸어 둠
     youtube = None
@@ -372,7 +403,7 @@ class Jarvis:
     def save(self) -> None:
         d = self.cfg.data_dir
         self.knowledge.save(d / "knowledge.npz")
-        (d / "reward.json").write_text(json.dumps(self.reward.state(), ensure_ascii=False), encoding="utf-8")
+        write_json((d / "reward.json"), self.reward.state(), ensure_ascii=False)
 
     def load_memory_file(self) -> list[str]:
         """MEMORY.md 를 읽어서 정결 님이 직접 고친 내용을 장기 기억에 반영한다 (OpenClaw 방식).
@@ -408,7 +439,7 @@ class Jarvis:
             "# 자비스 장기 기억\n\n이 파일을 직접 고치면 자비스가 다음에 켤 때 반영해요 (줄 추가 = 기억, 줄 삭제 = 잊기).\n\n"
             + "\n".join(f"- {f}" for f in reversed(facts)) + "\n", encoding="utf-8"
         )
-        (d / "memory_md_state.json").write_text(json.dumps(facts, ensure_ascii=False), encoding="utf-8")
+        write_json((d / "memory_md_state.json"), facts, ensure_ascii=False)
         notes = d / "notes"
         notes.mkdir(exist_ok=True)
         today = _t.strftime("%Y-%m-%d")
@@ -460,6 +491,11 @@ class Jarvis:
         self.alarms.stop()
         if self.livewatch is not None:
             self.livewatch.stop()
+        if self._hl_keys is not None:
+            try:
+                self._hl_keys.stop()
+            except Exception:
+                pass
         for b in (self.chzzk, self.discord, self.youtube):
             if b is not None:
                 try:

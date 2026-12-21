@@ -62,3 +62,41 @@ def convert(src: Path, fmt: str, run=None, exe=None) -> Path:
             raise RuntimeError("ffmpeg 실패: " + ((getattr(r, "stderr", "") or "").strip()[:160]))
         return out
     raise ValueError(f"{fmt} 로는 못 바꿔요 (mp3·wav·m4a·jpg·png·webp)")
+
+
+# 유튜브 도움말(맞춤 미리보기 이미지): 동영상 3840x2160·최소 너비 640·16:9, Shorts 2160x3840·최소 높이 640·9:16,
+# JPG·PNG, 데스크톱 50MB 까지.
+THUMB = {"video": (3840, 2160, 16, 9), "shorts": (2160, 3840, 9, 16)}
+
+
+def thumbnail(src: Path, shorts: bool = False) -> tuple[Path, str]:
+    """가운데 기준으로 16:9(Shorts 는 9:16)로 잘라 jpg 로 새로 만듦. 크면 3840x2160 으로 줄이고, 작으면 키우지 않음."""
+    from PIL import Image
+
+    src = Path(src)
+    if not src.is_file():
+        raise FileNotFoundError(f"파일이 없어요: {src}")
+    if src.suffix.lower() not in IMAGE_IN:
+        raise ValueError(f"{src.suffix} 는 사진이 아니에요")
+    W, H, rw, rh = THUMB["shorts" if shorts else "video"]
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        w, h = im.size
+        if w * rh > h * rw:          # 옆으로 넓음 -> 양옆을 자름
+            nw = h * rw // rh
+            box = ((w - nw) // 2, 0, (w - nw) // 2 + nw, h)
+        else:                        # 위아래로 김 -> 위아래를 자름
+            nh = w * rh // rw
+            box = (0, (h - nh) // 2, w, (h - nh) // 2 + nh)
+        im = im.crop(box)
+        if im.size[0] > W:
+            im = im.resize((W, H), Image.LANCZOS)
+        out = _free(src.with_name(f"{src.stem} 썸네일{' 쇼츠' if shorts else ''}.jpg"))
+        im.save(out, "JPEG", quality=92)
+        size = im.size
+    note = []
+    if (not shorts and size[0] < 640) or (shorts and size[1] < 640):
+        note.append("유튜브 최소 크기(640)보다 작아요. 더 큰 사진으로 만드는 게 좋아요")
+    if out.stat().st_size > 50 * 2**20:
+        note.append("50MB 가 넘어서 유튜브에 안 올라갈 수 있어요")
+    return out, f"{size[0]}x{size[1]}" + (" (" + ", ".join(note) + ")" if note else "")

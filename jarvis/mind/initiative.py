@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import logging
 import re
@@ -78,7 +79,7 @@ class Initiative:
 
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
+        write_json(self.path, self.state, ensure_ascii=False)
 
     # --- 1) 상황 모으기 ---------------------------------------------------------------
     def situation(self, now: datetime | None = None) -> list[str]:

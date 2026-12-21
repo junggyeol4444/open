@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import re
 import subprocess
@@ -87,7 +88,7 @@ class SkillLibrary:
                 (d / "versions").mkdir(exist_ok=True)
                 (d / "versions" / f"v{old.version}.py").write_text(prev.read_text(encoding="utf-8"), encoding="utf-8")
         (d / "skill.py").write_text(code, encoding="utf-8")
-        (d / "meta.json").write_text(json.dumps(asdict(meta), ensure_ascii=False, indent=2), encoding="utf-8")
+        write_json((d / "meta.json"), asdict(meta), ensure_ascii=False, indent=2)
         return meta
 
     def meta(self, name: str) -> SkillMeta | None:

@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail",
 ]
 
 
@@ -1411,6 +1411,19 @@ class Thinker:
         if not (self.clipboard_writer or write_text)(body):
             return Outcome(False, "클립보드에 넣지 못했어요.")
         return Outcome(True, f"화면 글자 {len(body.splitlines())}줄을 클립보드에 넣었어요. Ctrl+V 로 붙여 넣으면 돼요.\n" + "\n".join(body.splitlines()[:5]))
+
+    # --- 썸네일 크기 맞추기 ------------------------------------------------------
+    def _do_thumbnail(self, a, u, text) -> Outcome:
+        from pathlib import Path as P_
+
+        from jarvis.mind.convert import thumbnail
+
+        try:
+            out, info = thumbnail(P_(a.get("path", "")), bool(a.get("shorts")))
+        except (OSError, ValueError) as e:
+            return Outcome(False, f"썸네일을 못 만들었어요: {e}")
+        kind = "쇼츠(9:16)" if a.get("shorts") else "동영상(16:9)"
+        return Outcome(True, f"유튜브 {kind} 썸네일로 가운데를 맞춰 잘랐어요: {out} ({info}). 원본은 그대로예요.")
 
     # --- 파일 변환 --------------------------------------------------------------
     def _do_convert(self, a, u, text) -> Outcome:

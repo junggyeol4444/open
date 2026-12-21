@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import time
 from datetime import datetime
@@ -98,7 +99,7 @@ class Weather(Part):
                        "found": ", ".join(x for x in (r.get("name"), r.get("admin1"), r.get("country")) if x)}
                 known[name] = got
                 p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
+                write_json(p, known, ensure_ascii=False, indent=1)
                 return got
         raise LookupError(f"'{name}' 위치를 못 찾았어요. 설정 jarvis.toml 의 [connect] weather_lat, weather_lon 에 좌표를 넣어 주세요.")
 

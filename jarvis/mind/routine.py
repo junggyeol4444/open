@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import re
 from pathlib import Path
@@ -26,7 +27,7 @@ def load(data_dir) -> dict:
 def save(data_dir, d: dict) -> None:
     f = _file(data_dir)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_json(f, d, ensure_ascii=False, indent=1)
 
 
 def split_body(body: str) -> list[str]:

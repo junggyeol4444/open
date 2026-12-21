@@ -43,6 +43,7 @@ _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*�
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
 _NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
+_THUMB = re.compile(r"썸네일\S*\s*(크기|규격|비율|사이즈|용|으로|로)\S*\s*(맞춰|바꿔|만들|잘라)")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -57,6 +58,29 @@ _PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
 _PLUGIN = re.compile(r"플러그인\S*\s*(\S+\s*)?(빌드|컴파일|올려|배포|적용|넣어|설치)")
 _SCREEN_TR = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트|영어|일본어|중국어|말)?\S*\s*(번역|해석)")
 _WINPATH = re.compile(r"([A-Za-z]:\\[^\s\"'“”]+|(?<!\S)/(?:[^\s\"'“”/]+/)+[^\s\"'“”/]+)")   # 윈도우 경로 (시험용 / 경로도)
+_QUOTED_PATH = re.compile(r"[\"'“”‘’]((?:[A-Za-z]:\\|/)[^\"'“”‘’]+)[\"'“”‘’]")
+_FILE_PATH = re.compile(r"((?:[A-Za-z]:\\|(?<!\S)/)[^\"'“”\n]*?\.[A-Za-z0-9]{2,5})(?=\s|$|[,.](?:\s|$))")
+_DIR_PATH = re.compile(r"((?:[A-Za-z]:\\|(?<!\S)/)[^\"'“”\n]*?)\s*(?=(?:으로|로|에서|을|를|의)?\s+(?:플러그인|백업|폴더|30일|\d+\s*일|지난|녹화|프로젝트)|\s*$)")
+
+
+class _M:
+    def __init__(self, s: str) -> None:
+        self.s = s
+
+    def group(self, i: int = 0) -> str:
+        return self.s
+
+
+def find_path(t: str, file: bool = False):
+    """띄어쓰기가 들어간 경로도 ('D:\\내 사진\\방송 화면.png'): 따옴표 안 > 확장자까지(파일) > 명령 말 앞까지(폴더)."""
+    m = _QUOTED_PATH.search(t)
+    if m:
+        return _M(m.group(1).strip())
+    m = (_FILE_PATH if file else _DIR_PATH).search(t)
+    if m and m.group(1).strip():
+        return _M(m.group(1).strip().rstrip(".,"))
+    m = _WINPATH.search(t)
+    return _M(m.group(1).rstrip(".,")) if m else None
 _ORGANIZE = re.compile(r"(다운로드|내려받은|받은\s*파일)\S*\s*(폴더\S*)?\s*(정리|치워|분류)|정리\s*되돌려|정리한\s*거\s*되돌")
 _EVENING = re.compile(r"(하루\s*(정리|마무리|요약|결산)|오늘\s*하루\s*어땠)")
 _FOCUS = re.compile(r"(뽀모도로|집중\s*(모드|시간|타이머|시작|그만|끝|몇|남)|\d+\s*분\s*(동안\s*)?집중)")
@@ -486,7 +510,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="learn", args={"topic": m.group(1).strip(" .,")}, topic=m.group(1).strip(" .,"))
         return out
     m = _FOLDER.search(t)
-    if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t):
+    if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t) and not _CONVERT.search(t) and not _THUMB.search(t):
         out.update(intent="code_project", args={"folder": m.group(1).strip().strip('"'), "goal": t})
         return out
     if re.search(r"(브라우저|사이트|웹에서|홈페이지)", t) and re.search(r"(해줘|해 줘|들어가|찾아|눌러|열어)", t):
@@ -500,6 +524,10 @@ def rule_understand(text: str) -> dict:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
         return out
+    if _THUMB.search(t) and find_path(t, True):
+        out.update(intent="thumbnail", args={"path": find_path(t, True).group(1),
+                                              "shorts": bool(re.search(r"(쇼츠|숏츠|세로)", t))})
+        return out
     if _QR.search(t):
         url = _URL.search(t)
         q = re.search(r"[\"'“‘](.+?)[\"'”’]", t)
@@ -509,8 +537,8 @@ def rule_understand(text: str) -> dict:
     if _SCREEN_COPY.search(t):
         out.update(intent="screen_copy", args={})
         return out
-    if _CONVERT.search(t) and _WINPATH.search(t):
-        out.update(intent="convert", args={"path": _WINPATH.search(t).group(1).rstrip(".,"),
+    if _CONVERT.search(t) and find_path(t, True):
+        out.update(intent="convert", args={"path": find_path(t, True).group(1),
                                              "fmt": _CONVERT.search(t).group(1).lower()})
         return out
     if _PWATCH.search(t):
@@ -527,8 +555,8 @@ def rule_understand(text: str) -> dict:
         out.update(intent="activity", args={})
         return out
     if _BACKUP.search(t) and not re.search(r"녹화", t):
-        m = _WINPATH.search(t)
-        out.update(intent="backup", args={"folder": m.group(1).rstrip(".,") if m else ""})
+        m = find_path(t)
+        out.update(intent="backup", args={"folder": m.group(1) if m else ""})
         return out
     if _NOTICE.search(t):
         out.update(intent="notice", args={"detail": t})
@@ -537,11 +565,11 @@ def rule_understand(text: str) -> dict:
         out.update(intent="voice", args=voice_args(t))
         return out
     if _RECS.search(t) and not re.search(r"(시작|멈춰|중지|그만|켜|꺼)", t):
-        m = _WINPATH.search(t)
+        m = find_path(t)
         days = re.search(r"(\d+)\s*(일|주|달)", t)
         older = int(days.group(1)) * {"일": 1, "주": 7, "달": 30}[days.group(2)] if days else 30
         move = bool(re.search(r"(옮겨|정리|치워|백업)", t))
-        out.update(intent="recordings", args={"op": "move" if move else "size", "dest": m.group(1).rstrip(".,") if m else "",
+        out.update(intent="recordings", args={"op": "move" if move else "size", "dest": m.group(1) if m else "",
                                                "older_days": older})
         return out
     if _PREP.search(t):
@@ -561,9 +589,9 @@ def rule_understand(text: str) -> dict:
     if _PLUGIN.search(t):
         build = bool(re.search(r"(빌드|컴파일)", t))
         dep = bool(re.search(r"(올려|배포|적용|넣어|설치)", t))
-        m = _WINPATH.search(t)
+        m = find_path(t)
         out.update(intent="plugin", args={"op": "both" if build and dep else ("deploy" if dep else "build"),
-                                           "folder": m.group(1).rstrip(".,") if m else ""})
+                                           "folder": m.group(1) if m else ""})
         return out
     if _SCREEN_TR.search(t):
         out.update(intent="screen_translate", args={})

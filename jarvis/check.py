@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import time
 from pathlib import Path
@@ -261,7 +262,7 @@ def run_check(j, ask, say=print, auto: bool = False) -> dict:
     if _yes(ask, "부품마다 실제 램·그래픽 메모리를 재 볼까요? (부품을 하나씩 켰다 끕니다)", auto):
         say("== 2. 부품별 실제 사용량 ==")
         m = measure_parts(j, say)
-        (j.cfg.data_dir / "measured.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json((j.cfg.data_dir / "measured.json"), m, ensure_ascii=False, indent=1)
         apply_measured(j)
         report["measured"] = m
 
@@ -301,7 +302,6 @@ def run_check(j, ask, say=print, auto: bool = False) -> dict:
     if tuned and _yes(ask, "잰 값으로 설정을 저장할까요?", auto):
         path = save_tuned(j.cfg, tuned)
         say(f"설정을 저장했어요: {path}")
-    (j.cfg.data_dir / "check_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str),
-                                                       encoding="utf-8")
+    write_json((j.cfg.data_dir / "check_report.json"), report, ensure_ascii=False, indent=1, default=str)
     say(f"점검 기록: {j.cfg.data_dir / 'check_report.json'}")
     return report

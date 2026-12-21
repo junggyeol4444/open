@@ -35,7 +35,7 @@ _LEVEL1 = {
 # 도어락 같은 위험 기기(home_risky)는 늘 묻는다. 읽기는 '메일'이라는 낱말이 있어도 묻지 않는다.
 _SAFE_READ = {"mail_prepare", "calendar_prepare", "home_prepare", "mail_read", "calendar_read", "home_list",
               "weather", "briefing", "system_status", "find_file", "clipboard", "system_prepare",
-              "todo", "news", "obs_prepare", "obs_status", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy"}
+              "todo", "news", "obs_prepare", "obs_status", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail"}
 _LEVEL1 |= {"calendar_add", "home", "system_volume", "system_media", "system_lock", "open_file",
             "obs_scene", "obs_record", "obs_mute", "copy_keys"}
 # obs_stream(방송 켜기·끄기)는 시청자에게 바로 보여서 늘 묻는다

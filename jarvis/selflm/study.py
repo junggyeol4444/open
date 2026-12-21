@@ -13,6 +13,7 @@ TinyStories 처럼 큰 모델이 만든 글로 작은 모델 학습).
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import logging
 import random
@@ -45,7 +46,7 @@ class Study:
 
     def _save(self, st: dict) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        write_json(self.state_path, st, ensure_ascii=False)
 
     def topics(self) -> list[str]:
         out = list(self.extra_topics)

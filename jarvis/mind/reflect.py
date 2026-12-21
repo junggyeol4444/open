@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import logging
 from pathlib import Path
@@ -67,5 +68,5 @@ def reflect(memory, lang, state_path: Path) -> dict:
             if memory.remember_fact(f"{label} {c}"):
                 memory.add("lesson" if kind == "lesson" else "fact", c, importance=0.9, meta={"fact": f"{label} {c}"})
                 out["lessons" if kind == "lesson" else "habits"].append(c)
-    state_path.write_text(json.dumps({"last_id": last}), encoding="utf-8")
+    write_json(state_path, {"last_id": last})
     return out

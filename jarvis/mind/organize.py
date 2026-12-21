@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import os
 import shutil
@@ -109,7 +110,7 @@ def apply(moves: list[tuple[Path, Path]], log_dir: Path) -> tuple[int, list[str]
             errs.append(f"{s.name}: {e}")   # 열려 있는 파일 등
     log_dir.mkdir(parents=True, exist_ok=True)
     log = log_dir / f"{datetime.now():%Y-%m-%d %H-%M-%S}.json"
-    log.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_json(log, done, ensure_ascii=False, indent=1)
     return len(done), errs, log
 
 

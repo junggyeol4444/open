@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import logging
 import threading
@@ -54,8 +55,8 @@ class GameMode:
 
     def _save(self) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(json.dumps({"games": sorted(self.games), "not_games": sorted(self.not_games)},
-                                        ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json(self.file, {"games": sorted(self.games), "not_games": sorted(self.not_games)},
+                                        ensure_ascii=False, indent=1)
 
     def foreground(self):
         if self._fg is not None:

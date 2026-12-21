@@ -149,6 +149,7 @@ class ConnectConfig:
     music_site: str = "youtube"          # "아이유 노래 틀어줘": youtube | youtube_music 검색 결과를 엶
     stream_auto: bool = True             # OBS 방송을 시작하면 치지직·유튜브 채팅·후원 받기를 켜고, 끝나면 유튜브는 끔(쿼터 아끼기)
     record_dir: str = ""                 # 녹화 폴더 (비우면 OBS 에 물어보고, OBS 가 꺼져 있으면 내 동영상 폴더)
+    highlight_hotkey: str = "<ctrl>+<alt>+h"   # 이 키를 누르면 바로 하이라이트 표시 (게임 중에도, 말 안 해도). 비우면 끔
     clip_before: float = 30.0            # 하이라이트 클립: 표시한 때보다 몇 초 앞부터
     clip_after: float = 15.0             # 하이라이트 클립: 표시한 때부터 몇 초 뒤까지
     youtube_channel_id: str = ""         # 내 유튜브 채널 ID (UC...). 라이브 주소 없이 "유튜브 채팅 받아줘"라고 하면 지금 라이브를 찾음

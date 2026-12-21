@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import re
 import time
@@ -72,7 +73,7 @@ class Handoff:
             "scores": {}, "streak": {}, "owned": [], "live": {}, "events": []}
 
     def save(self) -> None:
-        self.path.write_text(json.dumps(self.state, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json(self.path, self.state, ensure_ascii=False, indent=1)
 
     def owns(self, mode: str) -> bool:
         return mode in self.state["owned"]

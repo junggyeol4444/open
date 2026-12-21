@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail",
 ]
 
 _UNDERSTAND = (
@@ -71,6 +71,7 @@ _UNDERSTAND = (
     'convert(파일 변환: 영상→mp3, 사진 형식): args {"path": 파일, "fmt": "mp3"|"wav"|"m4a"|"jpg"|"png"|"webp"}. '
     'qr(QR 코드 사진 만들기): args {"data": 주소나 글, "clipboard": true면 클립보드 내용}. '
     'screen_copy(화면 글자를 읽어 클립보드로): args {}. '
+    'thumbnail(사진을 유튜브 썸네일 비율·크기로): args {"path": 사진, "shorts": true면 9:16}. '
     'focus(집중 타이머·뽀모도로): args {"op": "start"|"stop"|"status", "work": 분, "rest": 분, "cycles": 횟수}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )

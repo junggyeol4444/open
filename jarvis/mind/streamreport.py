@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import json
 import time
 from datetime import datetime
@@ -89,7 +90,7 @@ def save_numbers(data_dir: Path, n: dict) -> Path:
     d = Path(data_dir) / "stream_reports"
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"{datetime.fromtimestamp(n['start']):%Y-%m-%d %H-%M}.json"
-    f.write_text(json.dumps({k: v for k, v in n.items() if not k.startswith("_")}, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_json(f, {k: v for k, v in n.items() if not k.startswith("_")}, ensure_ascii=False, indent=1)
     return f
 
 

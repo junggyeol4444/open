@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from jarvis.core.atomic import write_json
 import hashlib
 import json
 import re
@@ -31,7 +32,7 @@ def load(data_dir) -> list[dict]:
 def save(data_dir, items: list[dict]) -> None:
     f = _file(data_dir)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_json(f, items, ensure_ascii=False, indent=1)
 
 
 def fingerprint(text: str) -> str:
