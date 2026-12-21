@@ -15,7 +15,7 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     from jarvis.parts.language import OllamaLanguage
     from jarvis.parts.ocr import PaddleOcrReader
     from jarvis.parts.screen import ScreenWatcher, UiaReader, OllamaVision
-    from jarvis.parts.speak import MeloSpeak, WindowsSpeak
+    from jarvis.parts.speak import EdgeSpeak, MeloSpeak, WindowsSpeak
     from jarvis.parts.wake import OpenWakeWord
     from jarvis.parts.web import DdgsSearch, SearxngSearch, WebReader, WikipediaSearch
     from jarvis.parts.browser import PlaywrightBrowser
@@ -39,6 +39,7 @@ def register_default_parts(reg: Registry, cfg: Config) -> None:
     speakers = [MeloSpeak(cfg), WindowsSpeak(cfg)]
     if cfg.parts.tts_engine == "windows":
         speakers.reverse()
+    speakers.insert(0, EdgeSpeak(cfg))   # tts_engine = "edge" 일 때만 쓸 수 있음
     for sp in speakers:
         reg.add(sp)
     wakers = [SherpaKoreanWake(cfg), OpenWakeWord(cfg)]  # 한국어 "자비스" 먼저

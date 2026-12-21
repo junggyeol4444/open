@@ -69,7 +69,9 @@ class PartsConfig:
     wake_engine: str = "korean"            # korean (sherpa-onnx, "자비스") | english (openWakeWord, "hey jarvis")
     wake_words: list = field(default_factory=lambda: ["자비스"])
     whisper_model: str = "small"
-    tts_engine: str = "windows"            # windows | melo  (먼저 쓸 음성 출력. MeloTTS는 윈도우 공식 지원이 아님)
+    tts_engine: str = "windows"            # windows | melo | edge  (edge 는 말할 글이 Microsoft 서버로 감, "목소리 바꿔줘"로 고름)
+    tts_voice: str = ""                    # 목소리: 윈도우 목소리 이름 일부, 또는 Edge 목소리 (ko-KR-SunHiNeural 등)
+    tts_speed: float = 1.0                 # 말 빠르기 (0.5~2.0)
     barge_in: bool = True                  # 말하는 중 사용자가 말하면 끊기
     barge_in_level: float = 0.06           # 끊는 소리 크기 기준 (스피커 소리에 잘못 끊기면 올리기)
     hotkey: str = "<ctrl>+<alt>+j"         # 호출어 대신 부르는 단축키

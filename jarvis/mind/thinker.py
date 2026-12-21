@@ -39,7 +39,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice",
 ]
 
 
@@ -1244,6 +1244,97 @@ class Thinker:
         if not lines:
             return Outcome(True, "아직 메모가 없어요.")
         return Outcome(True, f"최근 메모 (모두 {len(lines)}개):\n" + "\n".join(lines[-15:]))
+
+    # --- 방송 공지 초안 ---------------------------------------------------------
+    def _do_notice(self, a, u, text) -> Outcome:
+        """'다음 주 방송 공지 써줘', '금요일 휴방 공지 초안'. 말씀하신 것·일정에 있는 것만으로 쓰고, 어디에도 올리지 않음."""
+        from datetime import datetime as dt_
+        from datetime import timedelta as td_
+
+        lang = self._part(Kind.LANGUAGE)
+        if lang is None:
+            return Outcome(False, "공지를 쓰려면 언어 부품(Ollama)이 켜져 있어야 해요.")
+        ctx = ["[정결 님이 말한 것]", text]
+        cal = self._part(Kind.CALENDAR)
+        if cal is not None:
+            try:
+                now = dt_.now()
+                evs = cal.call(op="events", start=now, end=now + td_(days=7))["items"]
+                evs = [e for e in evs if re.search(r"(방송|뱅온|휴방|합방|콘텐츠)", e.get("title", ""))]
+                if evs:
+                    ctx.append("[다음 7일 일정 중 방송 관련]")
+                    ctx += [f"- {dt_.fromisoformat(e['start']):%m/%d(%a) %H:%M} {e['title']}" for e in evs[:10]]
+            except Exception as e:
+                log.info("공지: 일정 못 봄 %s", e)
+        facts = list(self.memory.facts("방송", k=5))
+        if facts:
+            ctx += ["[정결 님에 대해 아는 것]", *facts]
+        draft = str(lang.call(mode="chat", private=True, context="\n".join(ctx),
+                              text="방송 커뮤니티에 올릴 짧은 공지 초안을 한국어로 써. 위에 있는 날짜·시간·내용만 쓰고, "
+                                   "없는 건 지어내지 말고 [시간], [내용]처럼 빈칸으로 남겨. 이모지는 두세 개만."))
+        return Outcome(True, "공지 초안이에요. 어디에도 올리지 않았어요. 빈칸이 있으면 채워서 쓰세요.\n\n" + draft)
+
+    # --- 환율 -----------------------------------------------------------------
+    fx_get = None   # 시험용
+
+    def _do_fx(self, a, u, text) -> Outcome:
+        from jarvis.mind.fx import answer
+
+        try:
+            out = answer(text, self.fx_get)
+        except Exception as e:
+            return Outcome(False, f"환율을 못 받아 왔어요: {e}")
+        return Outcome(bool(out), out or "어떤 돈을 바꿀지 못 알아들었어요. 예: 100달러는 몇 원이야")
+
+    # --- 목소리 ---------------------------------------------------------------
+    def _do_voice(self, a, u, text) -> Outcome:
+        """'남자 목소리로 바꿔줘', '기본 목소리로', '더 빠르게 말해', '목소리 목록'. 바꾼 값은 tuned.toml 에 남김."""
+        from jarvis.config import save_tuned
+        from jarvis.parts.speak import EDGE_KO
+
+        p = self.app.cfg.parts
+        op = a.get("op", "list")
+
+        def restart_speaker():
+            for part in list(self.reg.running()):
+                if part.kind == Kind.SPEAK:
+                    part.stop()
+
+        if op == "speed":
+            p.tts_speed = round(max(0.5, min(2.0, (p.tts_speed or 1.0) + float(a.get("delta", 0.2)))), 2)
+            save_tuned(self.app.cfg, {"parts": {"tts_speed": p.tts_speed}})
+            return Outcome(True, f"말 빠르기를 {p.tts_speed} 배로 바꿨어요.")
+        if op == "set":
+            if a.get("engine") == "windows":
+                p.tts_engine, p.tts_voice = "windows", ""
+                save_tuned(self.app.cfg, {"parts": {"tts_engine": "windows", "tts_voice": ""}})
+                restart_speaker()
+                return Outcome(True, "윈도우 기본 목소리로 바꿨어요. 말할 글이 PC 밖으로 나가지 않아요.")
+            who = a.get("who") or "여자"
+            if not self.gate.allow("voice_online", f"Edge {who} 목소리는 자연스럽지만, 자비스가 말할 글이 Microsoft 서버로 가요. 바꿀까요?"):
+                return Outcome(False, "알겠어요, 지금 목소리 그대로 둘게요.")
+            p.tts_engine, p.tts_voice = "edge", EDGE_KO[who]
+            save_tuned(self.app.cfg, {"parts": {"tts_engine": "edge", "tts_voice": EDGE_KO[who]}})
+            restart_speaker()
+            return Outcome(True, f"Edge {who} 목소리({EDGE_KO[who]})로 바꿨어요. 인터넷이 끊기면 말을 못 해요. '기본 목소리로'로 되돌릴 수 있어요.")
+        if op == "test":
+            sp = self._part(Kind.SPEAK)
+            if sp is None:
+                return Outcome(False, "말하기 부품이 없어요.")
+            sp.call(text="안녕하세요, 자비스예요. 이 목소리 어떠세요?")
+            return Outcome(True, "지금 목소리로 한 번 말해 봤어요.")
+        lines = [f"지금: {p.tts_engine} {p.tts_voice or '(기본)'} , 빠르기 {p.tts_speed}배",
+                 "Edge 온라인 목소리 (말할 글이 Microsoft 서버로 감): 여자 " + EDGE_KO["여자"] + ", 남자 " + EDGE_KO["남자"]]
+        from jarvis.parts.speak import WindowsSpeak
+
+        ws = self.reg.find(WindowsSpeak)
+        if ws is not None and ws.available():
+            try:
+                lines.append("이 PC 윈도우 목소리: " + ", ".join(self.reg.use(ws).voices()))
+            except Exception as e:
+                lines.append(f"윈도우 목소리 목록을 못 읽었어요: {e}")
+        lines.append("'남자 목소리로 바꿔줘', '기본 목소리로', '더 빠르게 말해' 처럼 말해 주세요.")
+        return Outcome(True, "\n".join(lines))
 
     # --- 녹화 폴더 ------------------------------------------------------------
     def _do_recordings(self, a, u, text) -> Outcome:

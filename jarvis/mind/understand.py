@@ -42,6 +42,8 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
+_VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말)")
 _RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
 _MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서)")
 _PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
@@ -213,6 +215,24 @@ def chzzk_args(t: str) -> dict:
     if re.search(r"(연결|상태|붙어)", t):
         return {"op": "status"}
     return {"op": "recent"}
+
+
+def voice_args(t: str) -> dict:
+    if re.search(r"(목록|뭐\s*있|종류|어떤)", t):
+        return {"op": "list"}
+    if re.search(r"(빠르게|빨리)", t):
+        return {"op": "speed", "delta": 0.2}
+    if re.search(r"(천천히|느리게)", t):
+        return {"op": "speed", "delta": -0.2}
+    if re.search(r"(윈도우|기본|원래)", t):
+        return {"op": "set", "engine": "windows"}
+    if re.search(r"남자|남성", t):
+        return {"op": "set", "engine": "edge", "who": "남자"}
+    if re.search(r"여자|여성", t):
+        return {"op": "set", "engine": "edge", "who": "여자"}
+    if re.search(r"(들려|시험|테스트|들어)", t):
+        return {"op": "test"}
+    return {"op": "list"}
 
 
 def focus_args(t: str) -> dict:
@@ -394,6 +414,11 @@ def rule_understand(text: str) -> dict:
         if re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|이면|은\s|는\s)", t) and convert(t):
             out.update(intent="calc", args={"op": "unit"})
             return out
+    from jarvis.mind.fx import parse as parse_fx
+
+    if parse_fx(t) is not None and not re.search(r"(타이머|알람|알려|후원|도네|슈퍼챗)", t):
+        out.update(intent="fx", args={})
+        return out
     from jarvis.mind.schedule import parse as parse_schedule
 
     sch = parse_schedule(t)
@@ -421,6 +446,12 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _NOTICE.search(t):
+        out.update(intent="notice", args={"detail": t})
+        return out
+    if _VOICE.search(t) and not re.search(r"(녹음|목소리\s*(학습|복제|클론|모델))", t):
+        out.update(intent="voice", args=voice_args(t))
         return out
     if _RECS.search(t) and not re.search(r"(시작|멈춰|중지|그만|켜|꺼)", t):
         m = _WINPATH.search(t)

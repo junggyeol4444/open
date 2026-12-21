@@ -4,6 +4,10 @@
                  한국어 음성이 설치돼 있어야 한국어로 말한다 (윈도우 한국어 언어 팩).
 2. MeloSpeak   - 선택. MeloTTS(MIT). 더 자연스럽지만 공식 설치 안내가 윈도우는 Docker를 권한다.
                  그래서 윈도우에서 직접 설치가 될지는 PC마다 다를 수 있다 (install.ps1 에서 선택).
+3. EdgeSpeak   - 선택 ("목소리 바꿔줘"). Microsoft Edge 읽어 주기 온라인 목소리를 edge-tts(LGPL-3.0, MIT)로 부른다.
+                 자연스럽지만 말할 글이 Microsoft 서버로 간다. 그래서 설정 tts_engine = "edge" 일 때만 쓴다.
+                 받은 mp3 는 imageio-ffmpeg 의 ffmpeg 로 wav 로 바꿔서 재생한다.
+말 빠르기: 설정 tts_speed (1.0 기본). 목소리: 설정 tts_voice (윈도우 목소리 이름 일부 또는 Edge 목소리 이름).
 말하는 중 사용자가 말하면 끊는다 (audio.play_interruptible).
 """
 
@@ -62,8 +66,9 @@ class MeloSpeak(Part):
     def _stop(self) -> None:
         self.tts = None
 
-    def _call(self, text: str, speed: float = 1.0, play: bool = True) -> bool:
+    def _call(self, text: str, speed: float | None = None, play: bool = True) -> bool:
         """말이 끊겼으면 True."""
+        speed = speed or getattr(self.config.parts, "tts_speed", 1.0)
         out = Path(tempfile.gettempdir()) / "jarvis_say.wav"
         self.tts.tts_to_file(text, self.speaker, str(out), speed=speed)
         if not play:
@@ -104,8 +109,13 @@ class WindowsSpeak(Part):
                 lang = (v.GetAttribute("Language") or "").lower()
             except Exception:
                 pass
+            want = (getattr(self.config.parts, "tts_voice", "") or "").lower()
+            if want and want in desc:
+                self.voice.Voice = v
+                self.korean = True
+                break
             # 412 = 한국어 언어 코드(0x412)
-            if "korean" in desc or "heami" in desc or lang == "412":
+            if not want and ("korean" in desc or "heami" in desc or lang == "412"):
                 self.voice.Voice = v
                 self.korean = True
                 break
@@ -120,6 +130,10 @@ class WindowsSpeak(Part):
     def _stop(self) -> None:
         self.voice = None
 
+    def voices(self) -> list[str]:
+        vs = self.voice.GetVoices()
+        return [vs.Item(i).GetDescription() for i in range(vs.Count)]
+
     def to_wav(self, text: str, path: str | Path, speed: float = 1.0) -> Path:
         stream = self._client.CreateObject("SAPI.SpFileStream")
         stream.Open(str(path), 3)  # 3 = 쓰기용으로 만들기
@@ -133,8 +147,83 @@ class WindowsSpeak(Part):
             stream.Close()
         return Path(path)
 
-    def _call(self, text: str, speed: float = 1.0, play: bool = True) -> bool:
+    def _call(self, text: str, speed: float | None = None, play: bool = True) -> bool:
+        speed = speed or getattr(self.config.parts, "tts_speed", 1.0)
         out = self.to_wav(text, Path(tempfile.gettempdir()) / "jarvis_say_sapi.wav", speed)
+        if not play:
+            return False
+        data, sr = read_wav(out)
+        p = self.config.parts
+        return play_interruptible(data, sr, p.barge_in_level, p.barge_in, vad=_vad(self.config))
+
+
+EDGE_KO = {"여자": "ko-KR-SunHiNeural", "남자": "ko-KR-InJoonNeural"}   # CI 에서 실제로 소리를 받아 본 두 목소리
+
+
+class EdgeSpeak(Part):
+    kind = Kind.SPEAK
+    name = "edge-tts"
+    needs = Needs(ram_mb=40, vram_mb=0)
+    source = "https://github.com/rany2/edge-tts (Microsoft Edge 읽어 주기 온라인 목소리)"
+    license = "LGPL-3.0, MIT (edge-tts)"
+
+    def __init__(self, config, fetch=None, decode=None) -> None:
+        super().__init__(config)
+        self._fetch = fetch
+        self._decode = decode
+
+    def available(self) -> bool:
+        if getattr(self.config.parts, "tts_engine", "") != "edge":
+            return False   # 글이 바깥 서버로 가서, 직접 고르셨을 때만
+        return self._fetch is not None or importlib.util.find_spec("edge_tts") is not None
+
+    def _start(self) -> None:
+        pass
+
+    def _stop(self) -> None:
+        pass
+
+    def voice(self) -> str:
+        v = getattr(self.config.parts, "tts_voice", "") or ""
+        return v if v.startswith("ko-") or "Neural" in v else EDGE_KO["여자"]
+
+    def mp3(self, text: str, speed: float) -> bytes:
+        if self._fetch is not None:
+            return self._fetch(text, self.voice(), speed)
+        import asyncio
+
+        import edge_tts
+
+        rate = f"{int(round((speed - 1.0) * 100)):+d}%"
+
+        async def go() -> bytes:
+            out = bytearray()
+            async for chunk in edge_tts.Communicate(text, self.voice(), rate=rate).stream():
+                if chunk["type"] == "audio":
+                    out += chunk["data"]
+            return bytes(out)
+
+        return asyncio.run(go())
+
+    def to_wav(self, mp3: bytes, path: Path) -> Path:
+        if self._decode is not None:
+            return self._decode(mp3, path)
+        import os
+        import subprocess
+
+        from jarvis.mind.clips import ffmpeg_exe
+
+        exe = ffmpeg_exe()
+        if exe is None:
+            raise RuntimeError("ffmpeg 가 없어서 Edge 목소리를 재생할 수 없어요 (pip install imageio-ffmpeg)")
+        subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-y", "-i", "pipe:0", "-ac", "1", "-ar", "24000",
+                        "-sample_fmt", "s16", str(path)], input=mp3, check=True, capture_output=True, timeout=60,
+                       creationflags=0x08000000 if os.name == "nt" else 0)
+        return path
+
+    def _call(self, text: str, speed: float | None = None, play: bool = True) -> bool:
+        speed = speed or getattr(self.config.parts, "tts_speed", 1.0)
+        out = self.to_wav(self.mp3(text, speed), Path(tempfile.gettempdir()) / "jarvis_say_edge.wav")
         if not play:
             return False
         data, sr = read_wav(out)
