@@ -1,4 +1,5 @@
 """하이라이트 단축키, 유튜브 썸네일 맞추기."""
+import pytest
 
 from jarvis.app import Jarvis
 
@@ -15,7 +16,7 @@ def test_highlight_hotkey_marks(cfg):
 
 
 def test_thumbnail_fit(cfg, tmp_path):
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
 
     wide = tmp_path / "방송 화면.png"
     Image.new("RGB", (5000, 2000), (10, 20, 30)).save(wide)      # 옆으로 넓음 -> 양옆 자름

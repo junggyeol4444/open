@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random",
 ]
 
 
@@ -922,6 +922,18 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "sleep":
+            import sys as sys_
+
+            if sys_.platform != "win32" and self.sleep_run is None:
+                return Outcome(False, "윈도우에서만 할 수 있어요.")
+            if not self.gate.allow("system_sleep", "지금 컴퓨터를 절전 모드로 할까요? 방송·녹화·다운로드가 멈춰요."):
+                return Outcome(False, "알겠어요, 절전하지 않았어요.")
+            try:
+                (self.sleep_run or sysm.sleep_now)()
+            except Exception as e:
+                return Outcome(False, f"절전하지 못했어요: {e}")
+            return Outcome(True, "절전 모드로 들어갔어요.")
         if op == "monitor_off":
             import sys as sys_
 
@@ -1538,6 +1550,7 @@ class Thinker:
 
     # --- 화면 녹화 · 한 주 정리 -------------------------------------------------
     monitor_off = None
+    sleep_run = None
     screen_recorder = None
 
     def _do_screen_record(self, a, u, text) -> Outcome:
@@ -1563,6 +1576,52 @@ class Thinker:
         from jarvis.mind.weekly import weekly
 
         return Outcome(True, weekly(self.app))
+
+    # --- 방송 일정표 그림 · 뽑기 --------------------------------------------------
+    def _do_schedule_image(self, a, u, text) -> Outcome:
+        from datetime import datetime as dt_
+        from datetime import timedelta as td_
+
+        from jarvis.mind import schedimg
+
+        cal = self._part(Kind.CALENDAR)
+        if cal is None:
+            return Outcome(False, "일정표를 만들려면 캘린더가 연결돼 있어야 해요 (`연결.bat`). 방송 일정을 캘린더에 넣어 두시면 그걸로 그려요.")
+        start = dt_.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        try:
+            evs = cal.call(op="events", start=start, end=start + td_(days=7))["items"]
+        except Exception as e:
+            return Outcome(False, f"일정을 못 읽었어요: {e}")
+        evs = schedimg.stream_events(evs)
+        if not evs:
+            return Outcome(False, "다음 7일 일정에 방송 관련 일정(방송·뱅온·휴방·합방·저챗 같은 말이 든 일정)이 없어요.")
+        font = schedimg.korean_font(getattr(self.app.cfg.parts, "schedule_font", ""))
+        table = schedimg.rows(evs, start)
+        out = _Path(self.data_dir or ".") / "schedule" / f"방송 일정표 {start:%Y-%m-%d}.png"
+        from jarvis.mind.convert import _free
+
+        out = schedimg.draw(table, f"이번 주 방송 일정  {start:%m/%d} ~ {(start + td_(days=6)):%m/%d}", _free(out), font)
+        msg = f"방송 일정표를 만들었어요: {out} (방송 일정 {len(evs)}개). 어디에도 올리지 않았어요."
+        if font is None:
+            msg += " 한글 글꼴을 못 찾아서 글자가 깨질 수 있어요 (설정 [parts] schedule_font 에 글꼴 파일을 넣어 주세요)."
+        return Outcome(True, msg)
+
+    def _do_random(self, a, u, text) -> Outcome:
+        from jarvis.mind import rand
+
+        op = a.get("op")
+        if op == "dice":
+            ds = rand.dice(int(a.get("n") or 1))
+            return Outcome(True, f"🎲 {', '.join(map(str, ds))}" + (f" (합 {sum(ds)})" if len(ds) > 1 else ""))
+        if op == "coin":
+            return Outcome(True, f"🪙 {rand.coin()}")
+        if op == "number":
+            lo, hi = int(a.get("lo", 1)), int(a.get("hi", 100))
+            return Outcome(True, f"{min(lo, hi)}~{max(lo, hi)} 중에서: {rand.number(lo, hi)}")
+        items = rand.split_items(str(a.get("items") or ""))
+        if len(items) < 2:
+            return Outcome(False, "고를 것을 두 개 이상 말해 주세요. 예: 짜장, 짬뽕, 볶음밥 중에 골라줘")
+        return Outcome(True, f"{len(items)}개 중에서: {rand.pick(items)}")
 
     # --- 화면 글자 복사 ---------------------------------------------------------
     def _do_screen_copy(self, a, u, text) -> Outcome:

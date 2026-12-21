@@ -18,9 +18,11 @@ def j(cfg):
 def test_existing_path_with_spaces_and_word_like_names(tmp_path):
     d = tmp_path / "녹화 폴더" / "오늘"
     d.mkdir(parents=True)
-    assert find_path(f"{tmp_path}/녹화 폴더 백업해줘").group(1) == f"{tmp_path}/녹화 폴더"
-    assert find_path(f"{tmp_path}/녹화 폴더/오늘 압축해줘").group(1) == str(d)
-    assert find_path(f"{tmp_path}/녹화 폴더에서 큰 파일 찾아줘").group(1) == f"{tmp_path}/녹화 폴더"
+    from pathlib import Path
+
+    assert Path(find_path(f"{tmp_path}/녹화 폴더 백업해줘").group(1)) == tmp_path / "녹화 폴더"
+    assert Path(find_path(f"{tmp_path}/녹화 폴더/오늘 압축해줘").group(1)) == d
+    assert Path(find_path(f"{tmp_path}/녹화 폴더에서 큰 파일 찾아줘").group(1)) == tmp_path / "녹화 폴더"
 
 
 def test_zip_and_unzip_roundtrip(j, tmp_path):
@@ -78,7 +80,7 @@ def test_big_and_duplicate_files(j, tmp_path):
 
 
 def test_resize_photo(j, tmp_path):
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
 
     src = tmp_path / "방송 화면.png"
     Image.new("RGBA", (2000, 1000), (1, 2, 3, 255)).save(src)

@@ -77,7 +77,7 @@ def test_pagewatch(cfg):
 
 
 def test_convert_image(cfg, tmp_path):
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
 
     src = tmp_path / "썸네일.png"
     Image.new("RGBA", (20, 10), (255, 0, 0, 0)).save(src)

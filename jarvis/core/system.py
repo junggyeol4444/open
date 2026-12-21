@@ -93,6 +93,49 @@ def monitor_off() -> None:
     ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)   # HWND_BROADCAST, WM_SYSCOMMAND
 
 
+def enable_shutdown_privilege() -> bool:
+    """마이크로소프트 'How to Shut Down the System' 예제대로 이 프로세스의 SE_SHUTDOWN_NAME 권한 켜기.
+    TOKEN_ADJUST_PRIVILEGES(0x20) | TOKEN_QUERY(0x8), SE_PRIVILEGE_ENABLED(0x2) — 값은 winnt.h 기준 (윈도우 CI 로 확인)."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    class LUID(ctypes.Structure):
+        _fields_ = [("LowPart", w.DWORD), ("HighPart", w.LONG)]
+
+    class LUID_AND_ATTRIBUTES(ctypes.Structure):
+        _fields_ = [("Luid", LUID), ("Attributes", w.DWORD)]
+
+    class TOKEN_PRIVILEGES(ctypes.Structure):
+        _fields_ = [("PrivilegeCount", w.DWORD), ("Privileges", LUID_AND_ATTRIBUTES * 1)]
+
+    adv, k32 = ctypes.WinDLL("advapi32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = w.HANDLE
+    tok = w.HANDLE()
+    if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x20 | 0x8, ctypes.byref(tok)):
+        return False
+    try:
+        tp = TOKEN_PRIVILEGES()
+        tp.PrivilegeCount = 1
+        if not adv.LookupPrivilegeValueW(None, "SeShutdownPrivilege", ctypes.byref(tp.Privileges[0].Luid)):
+            return False
+        tp.Privileges[0].Attributes = 0x2
+        ctypes.set_last_error(0)
+        ok = adv.AdjustTokenPrivileges(tok, False, ctypes.byref(tp), 0, None, None)
+        return bool(ok) and ctypes.get_last_error() == 0
+    finally:
+        k32.CloseHandle(tok)
+
+
+def sleep_now() -> None:
+    """절전 (SetSuspendState: bHibernate=FALSE 면 절전). 권한을 먼저 켬."""
+    import ctypes
+
+    if not enable_shutdown_privilege():
+        raise RuntimeError("절전 권한(SE_SHUTDOWN_NAME)을 켜지 못했어요")
+    if not ctypes.WinDLL("powrprof").SetSuspendState(False, False, False):
+        raise RuntimeError("윈도우가 절전을 거절했어요")
+
+
 def top_processes(by: str = "both", n: int = 5, sample: float = 0.5, procs=None) -> str:
     """램·CPU 많이 쓰는 프로그램. 같은 이름(크롬 탭 여러 개 등)은 합쳐서 셈. CPU 는 sample 초 동안 잰 값."""
     import psutil

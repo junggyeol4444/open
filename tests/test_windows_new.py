@@ -488,3 +488,11 @@ def test_screen_record_real_gdigrab(tmp_path):
     print(said, rec.proc and rec.proc.args)
     files = list(tmp_path.glob("*.mp4"))
     assert files and files[0].stat().st_size > 0, said
+
+
+@win
+def test_shutdown_privilege_can_be_enabled():
+    """절전 전에 켜는 SE_SHUTDOWN_NAME 권한: 상수 값(0x20, 0x8, 0x2)과 구조가 맞으면 켜짐 (절전은 하지 않음)."""
+    from jarvis.core.system import enable_shutdown_privilege
+
+    assert enable_shutdown_privilege()
