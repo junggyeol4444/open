@@ -68,6 +68,9 @@ class PartsConfig:
     follow_up_seconds: float = 6.0         # 대답한 뒤 이 시간 동안은 "자비스" 없이 이어서 말해도 들음 (0 이면 끔)
     follow_up_turns: int = 5               # 이어 듣기 최대 횟수
     browser_headless: bool = False         # False: 자비스 브라우저 창이 보임
+    overlay: bool = True                   # 화면 구석 작은 자비스 표시 (윈도우)
+    overlay_corner: str = "bottom-right"   # bottom-right / bottom-left / top-right / top-left
+    overlay_click_through: bool = True     # 마우스가 표시를 지나 뒤 창으로 (게임·방송 방해 안 함)
     ui_port: int = 0                       # 채팅 창 서버 포트 (0 이면 빈 포트 자동)
     ask_if_active_seconds: float = 30.0    # 이 시간 안에 마우스·키보드를 쓰셨으면 화면 조작 전에 물어봄
     watch_user: bool = True                # 정결 님 조작을 보고 배우기 (/보고배우기 로 켜고 끔)
@@ -126,6 +129,8 @@ class ConnectConfig:
     discord_channels: list = field(default_factory=list)  # 새 메시지를 알릴 디스코드 채널 ID들 (봇 DM·정결 님 부르기는 늘 알림)
     discord_user_id: str = ""            # 정결 님 디스코드 사용자 ID (이 사람을 부른 메시지를 알림)
     chzzk_read_aloud: bool = False       # 치지직 채팅을 소리 내어 읽기 ("채팅 읽어줘"로 켜고 "채팅 그만 읽어"로 끔)
+    chzzk_read_donations: bool = False   # 치지직 후원을 소리 내어 읽기 ("후원 읽어줘"로 켬). 알림은 늘 띄움
+    youtube_channel_id: str = ""         # 내 유튜브 채널 ID (UC...). 라이브 주소 없이 "유튜브 채팅 받아줘"라고 하면 지금 라이브를 찾음
     news_topics: list = field(default_factory=list)  # 아침 보고에 넣을 관심 뉴스 주제 (예: ["인공지능", "마인크래프트"]). 비우면 안 넣음
 
 

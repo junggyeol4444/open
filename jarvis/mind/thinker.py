@@ -38,7 +38,8 @@ BASE_ACTIONS = [
     "chat", "search_web", "read_web", "read_screen", "run_code", "write_code", "computer_task",
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
+    "highlight", "overlay",
 ]
 
 
@@ -990,7 +991,6 @@ class Thinker:
     # --- 치지직 방송 채팅·디스코드 ------------------------------------------------
     def _do_stream_chat(self, a, u, text) -> Outcome:
         from jarvis.mind.understand import chzzk_args
-        from jarvis.remote.chzzk import faq
 
         if not a.get("op"):
             a = chzzk_args(text)
@@ -1001,24 +1001,76 @@ class Thinker:
         if op == "status":
             return Outcome(True, "치지직 채팅: " + ("받는 중" if chat.connected else f"연결 안 됨 ({chat.last_error or '연결 중'})"))
         if op in ("read_on", "read_off"):
-            self.app.cfg.connect.chzzk_read_aloud = op == "read_on"
-            return Outcome(True, "이제 채팅을 소리 내어 읽을게요. 방송에 소리가 같이 나갈 수 있어요." if op == "read_on" else "채팅 읽기를 껐어요.")
-        msgs = list(chat.recent)
+            what = "후원" if a.get("what") == "donation" else "채팅"
+            setattr(self.app.cfg.connect, "chzzk_read_donations" if what == "후원" else "chzzk_read_aloud", op == "read_on")
+            return Outcome(True, f"이제 {what}을 소리 내어 읽을게요. 방송에 소리가 같이 나갈 수 있어요." if op == "read_on" else f"{what} 읽기를 껐어요.")
+        if op == "donations":
+            from jarvis.remote.chzzk import donation_line
+
+            from datetime import datetime as dt_
+
+            start = dt_.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            ds = [d for d in chat.donations if d["t"] >= start]
+            if chat.donation_ok is False:
+                note = "\n(후원 구독이 안 돼요: 치지직 개발자 센터 앱에 '후원 조회' 권한을 넣고 다시 연결해 주세요.)"
+            else:
+                note = ""
+            if not ds:
+                return Outcome(True, "오늘 받은 후원이 아직 없어요." + note)
+            total = sum(d["amount"] for d in ds)
+            lines = [f"오늘 후원 {len(ds)}번, 모두 {total:,}원"] + [donation_line(d) for d in ds[-10:]]
+            return Outcome(True, "\n".join(lines) + note)
+        out = self._chat_view(list(chat.recent), op, "치지직")
+        if not chat.recent and not chat.connected:
+            out.text += " (지금 연결 안 됨)"
+        return out
+
+    def _chat_view(self, msgs: list, op: str, where: str) -> Outcome:
+        """방송 채팅 공통: 자주 나온 질문 / 요약 / 최근."""
+        from jarvis.remote.chzzk import faq
+
         if not msgs:
-            return Outcome(True, "아직 받은 채팅이 없어요." + ("" if chat.connected else " (지금 연결 안 됨)"))
+            return Outcome(True, f"아직 받은 {where} 채팅이 없어요.")
         if op == "faq":
             got = faq([m["text"] for m in msgs[-300:]])
             if not got:
                 return Outcome(True, "질문 같은 채팅이 아직 없어요.")
-            return Outcome(True, "자주 나온 질문:\n" + "\n".join(f"{i}. {q} ({n}번)" for i, (q, n) in enumerate(got, 1)))
+            return Outcome(True, f"{where} 자주 나온 질문:\n" + "\n".join(f"{i}. {q} ({n}번)" for i, (q, n) in enumerate(got, 1)))
         if op == "summary":
             lang = self._part(Kind.LANGUAGE)
             body = "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-150:])
             if lang is None:
                 return Outcome(True, "최근 채팅:\n" + "\n".join(body.splitlines()[-15:]))
             return Outcome(True, str(lang.call(mode="chat", text="방송 채팅을 세 줄로 요약해. 시청자들이 궁금해하거나 원하는 걸 먼저. 없는 내용은 쓰지 마.",
-                                                context="[최근 방송 채팅]\n" + body, private=True)))
-        return Outcome(True, f"최근 채팅 {min(len(msgs), 15)}개:\n" + "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-15:]))
+                                                context=f"[최근 {where} 채팅]\n" + body, private=True)))
+        return Outcome(True, f"최근 {where} 채팅 {min(len(msgs), 15)}개:\n" + "\n".join(f"{m['nick']}: {m['text']}" for m in msgs[-15:]))
+
+    def _do_youtube_chat(self, a, u, text) -> Outcome:
+        from jarvis.mind.understand import youtube_args
+
+        if not a.get("op"):
+            a = youtube_args(text)
+        op = a["op"]
+        app = self.app
+        yt = getattr(app, "youtube", None)
+        if op == "start":
+            try:
+                yt = app.youtube_chat()
+                vid = yt.start(a.get("video", ""))
+            except Exception as e:
+                return Outcome(False, f"유튜브 라이브 채팅을 못 붙였어요: {e}")
+            return Outcome(True, f"유튜브 라이브 채팅을 받기 시작했어요 (영상 {vid}). 쿼터를 아끼려고 15초마다 가져와요.")
+        if yt is None:
+            return Outcome(False, "유튜브 라이브 채팅을 아직 안 받고 있어요. '유튜브 채팅 받아줘'라고 해 주세요.")
+        if op == "stop":
+            yt.stop()
+            return Outcome(True, "유튜브 채팅 받기를 멈췄어요.")
+        if op == "superchats":
+            ss = list(yt.superchats)
+            if not ss:
+                return Outcome(True, "받은 슈퍼챗이 아직 없어요.")
+            return Outcome(True, f"슈퍼챗 {len(ss)}개:\n" + "\n".join(f"💰 {s['nick']} {s['amount']}" + (f": {s['text']}" if s['text'] else "") for s in ss[-10:]))
+        return self._chat_view(list(yt.recent), op, "유튜브")
 
     def _do_discord(self, a, u, text) -> Outcome:
         bridge = getattr(self.app, "discord", None)
@@ -1032,6 +1084,64 @@ class Thinker:
         if not msgs:
             return Outcome(True, "알릴 만한 새 디스코드 메시지가 아직 없어요.")
         return Outcome(True, "\n".join(line(m) for m in msgs[-10:]))
+
+    # --- 방송 하이라이트 ------------------------------------------------------
+    def _do_highlight(self, a, u, text) -> Outcome:
+        """'지금 하이라이트': 그 순간의 녹화·방송 시각(OBS)과 메모를 남기고, 날짜별 txt 파일에도 한 줄 적는다 (편집할 때 쓰게)."""
+        from datetime import datetime as dt_
+        from pathlib import Path as P_
+
+        from jarvis.mind.understand import highlight_args
+
+        if not a.get("op"):
+            a = highlight_args(text)
+        folder = P_(self.data_dir or ".") / "highlights"
+        if a["op"] == "list":
+            day = dt_.now().strftime("%Y-%m-%d")
+            f = folder / f"{day}.txt"
+            if not f.exists():
+                return Outcome(True, "오늘 표시한 하이라이트가 없어요.")
+            lines = f.read_text(encoding="utf-8").splitlines()
+            return Outcome(True, f"오늘 하이라이트 {len(lines)}개 (파일: {f}):\n" + "\n".join(lines[-20:]))
+        rec = stream = ""
+        obs = self._part(Kind.STREAM)
+        if obs is not None:
+            try:
+                st = obs.call(op="status")
+                rec = st.get("record_time", "")[:8] if st.get("recording") else ""
+                stream = st.get("stream_time", "")[:8] if st.get("streaming") else ""
+            except Exception as e:
+                log.info("하이라이트: OBS 시각 못 읽음 %s", e)
+        now = dt_.now()
+        note = str(a.get("note", "")).strip()
+        parts = [now.strftime("%H:%M:%S")]
+        if stream:
+            parts.append(f"방송 {stream}")
+        if rec:
+            parts.append(f"녹화 {rec}")
+        line = " | ".join(parts) + (f" | {note}" if note else "")
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(folder / f"{now:%Y-%m-%d}.txt", "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+        self.memory.add("highlight", line, meta={"stream": stream, "record": rec, "note": note})
+        where = f"녹화 {rec}" if rec else (f"방송 {stream}" if stream else "지금 시각 (OBS 녹화·방송 시각은 못 읽음)")
+        return Outcome(True, f"하이라이트 표시했어요: {where}" + (f" - {note}" if note else ""))
+
+    # --- 화면 구석 표시 ------------------------------------------------------
+    def _do_overlay(self, a, u, text) -> Outcome:
+        """'구석 표시 꺼줘/켜줘': 화면 구석 자비스 표시 (채팅 창으로 켰을 때 있음)."""
+        from jarvis.mind.understand import overlay_args
+
+        if not a.get("op"):
+            a = overlay_args(text)
+        ov = getattr(self.app, "overlay", None)
+        if ov is None:
+            return Outcome(False, "구석 표시는 채팅 창(자비스.bat)으로 켰을 때 쓸 수 있어요.")
+        on = a["op"] == "on"
+        if on and not ov.start():
+            return Outcome(False, f"구석 표시를 못 켰어요: {ov.last_error}")
+        ov.show(on)
+        return Outcome(True, "화면 구석 표시를 켰어요." if on else "화면 구석 표시를 숨겼어요. '구석 표시 켜줘'로 다시 켤 수 있어요.")
 
     # --- 화면 저장 ------------------------------------------------------------
     def _do_snapshot(self, a, u, text) -> Outcome:

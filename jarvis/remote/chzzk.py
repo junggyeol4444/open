@@ -8,7 +8,9 @@
   -> 웹소켓 wss://호스트/socket.io/?auth=..&EIO=3&transport=websocket 으로 붙는다 (Engine.IO 3).
 - SYSTEM 이벤트 type=connected 의 data.sessionKey 로 POST /open/v1/sessions/events/subscribe/chat?sessionKey=.. (채팅 조회 권한)
 - CHAT 이벤트: channelId, senderChannelId, profile.nickname, content, emojis, messageTime(ms)
-- 받은 채팅은 기억에 저장하지 않고(다른 사람 글) 최근 500개만 메모리에 둔다.
+- 후원: POST /open/v1/sessions/events/subscribe/donation?sessionKey=.. (후원 조회 권한).
+  DONATION 이벤트: donationType(CHAT|VIDEO), donatorNickname, payAmount(글, 원), donationText
+- 받은 채팅은 기억에 저장하지 않고(다른 사람 글) 최근 500개만 메모리에 둔다. 후원은 오늘 고마움을 전할 수 있게 최근 300개.
 """
 
 from __future__ import annotations
@@ -135,10 +137,13 @@ def faq(messages: list[str], top: int = 5) -> list[tuple[str, int]]:
 
 
 class ChzzkChat:
-    def __init__(self, auth: ChzzkAuth, on_chat=None, request=None, connect=None) -> None:
+    def __init__(self, auth: ChzzkAuth, on_chat=None, request=None, connect=None, on_donation=None) -> None:
         self.auth = auth
         self._request = request
         self.on_chat = on_chat or (lambda c: None)
+        self.on_donation = on_donation or (lambda d: None)
+        self.donations: deque = deque(maxlen=300)
+        self.donation_ok = None  # 후원 구독이 되었는지 (권한이 없으면 False)
         self._connect = connect
         self.recent: deque = deque(maxlen=500)
         self._stop = threading.Event()
@@ -190,10 +195,25 @@ class ChzzkChat:
         if name == "SYSTEM" and isinstance(data, dict):
             if data.get("type") == "connected":
                 key = (data.get("data") or {}).get("sessionKey", "")
-                self.request("POST", "/open/v1/sessions/events/subscribe/chat?" + urllib.parse.urlencode({"sessionKey": key}),
-                             body={}, token=self.auth.token())
+                q = urllib.parse.urlencode({"sessionKey": key})
+                self.request("POST", "/open/v1/sessions/events/subscribe/chat?" + q, body={}, token=self.auth.token())
+                try:  # 후원 조회 권한이 없는 앱이면 실패 -> 채팅만 받음
+                    self.request("POST", "/open/v1/sessions/events/subscribe/donation?" + q, body={}, token=self.auth.token())
+                    self.donation_ok = True
+                except Exception as e:
+                    self.donation_ok = False
+                    log.info("치지직 후원 구독 실패 (앱에 '후원 조회' 권한 필요): %s", e)
             elif data.get("type") == "subscribed":
                 self.connected = True
+        elif name == "DONATION" and isinstance(data, dict):
+            try:
+                amount = int(str(data.get("payAmount", "0")).replace(",", "") or 0)
+            except ValueError:
+                amount = 0
+            d = {"nick": data.get("donatorNickname", "") or "익명", "amount": amount, "text": data.get("donationText", ""),
+                 "kind": data.get("donationType", "CHAT"), "t": time.time()}
+            self.donations.append(d)
+            self.on_donation(d)
         elif name == "CHAT" and isinstance(data, dict):
             c = {"nick": (data.get("profile") or {}).get("nickname", ""), "text": data.get("content", ""),
                  "t": (data.get("messageTime") or time.time() * 1000) / 1000}
@@ -220,3 +240,8 @@ class ChzzkChat:
 
     def stop(self) -> None:
         self._stop.set()
+
+
+def donation_line(d: dict) -> str:
+    kind = "영상 후원" if d.get("kind") == "VIDEO" else "후원"
+    return f"💰 {d['nick']}님 {d['amount']:,}원 {kind}" + (f": {d['text'][:100]}" if d.get("text") else "")

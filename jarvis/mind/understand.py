@@ -41,7 +41,10 @@ _NEWS = re.compile(r"(뉴스|소식|헤드라인|기사)")
 _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)?(페이지|사이트|글|기사|문서|화면\s*글)\s*(을|를)?\s*(요약|번역|정리|읽어|설명)")
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
-_CHZZK = re.compile(r"(치지직|방송\s*채팅|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_OVERLAY = re.compile(r"(구석\s*(자비스\s*)?표시|화면\s*위\s*(자비스\s*)?표시|자비스\s*표시|오버레이)")
+_HL = re.compile(r"(하이라이트|명장면|여기\s*(클립|표시|체크)|클립\s*(따|표시|남겨))")
+_YT = re.compile(r"(유튜브|유튭|youtube)\s*(라이브|채팅|챗|방송)|슈퍼\s*챗|슈챗", re.I)
 _DISCORD = re.compile(r"(디스코드|디코)")
 _SNAP = re.compile(r"(화면|스크린\s*샷|스샷|캡처|캡쳐)\s*(을|를)?\s*(저장|찍어|남겨|기록|캡처|캡쳐)|"
                    r"(저장한|찍은|남긴|캡처한|캡쳐한)\s*(화면|스크린\s*샷|스샷|캡처|캡쳐)|(\d+)\s*번\s*(화면|스샷|캡처)")
@@ -179,16 +182,47 @@ def news_args(t: str) -> dict:
 
 
 def chzzk_args(t: str) -> dict:
+    don = bool(re.search(r"(후원|도네)", t))
     if re.search(r"(그만|안)\s*읽|읽지\s*마|읽기\s*꺼", t):
-        return {"op": "read_off"}
+        return {"op": "read_off", "what": "donation" if don else "chat"}
     if re.search(r"읽어", t):
-        return {"op": "read_on"}
+        return {"op": "read_on", "what": "donation" if don else "chat"}
+    if don:
+        return {"op": "donations"}
     if re.search(r"(자주|많이)\s*(나오는|묻는|하는)?\s*질문|질문\s*(정리|뭐|모아)", t):
         return {"op": "faq"}
     if re.search(r"(요약|정리)", t):
         return {"op": "summary"}
     if re.search(r"(연결|상태|붙어)", t):
         return {"op": "status"}
+    return {"op": "recent"}
+
+
+def overlay_args(t: str) -> dict:
+    if re.search(r"(꺼|끄|숨|치워|없애)", t):
+        return {"op": "off"}
+    return {"op": "on"}
+
+
+def highlight_args(t: str) -> dict:
+    if re.search(r"(목록|보여|몇\s*개|뭐\s*있|정리)", t):
+        return {"op": "list"}
+    note = re.sub(r"(지금|여기|하이라이트|명장면|클립|표시\S*|체크\S*|남겨\S*|따\S*|해\s*줘|줘|좀)", " ", t)
+    return {"op": "mark", "note": re.sub(r"\s+", " ", note).strip(" .,:")}
+
+
+def youtube_args(t: str) -> dict:
+    url = _URL.search(t)
+    if re.search(r"(슈퍼\s*챗|슈챗)", t):
+        return {"op": "superchats"}
+    if re.search(r"(그만|꺼|끊|중지|멈춰)", t):
+        return {"op": "stop"}
+    if re.search(r"(받아|연결|시작|켜|붙어)", t) or url:
+        return {"op": "start", "video": url.group(0) if url else ""}
+    if re.search(r"(자주|많이)\s*(나오는|묻는|하는)?\s*질문|질문\s*(정리|뭐|모아)", t):
+        return {"op": "faq"}
+    if re.search(r"(요약|정리)", t):
+        return {"op": "summary"}
     return {"op": "recent"}
 
 
@@ -318,6 +352,15 @@ def rule_understand(text: str) -> dict:
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
+        return out
+    if _OVERLAY.search(t):
+        out.update(intent="overlay", args=overlay_args(t))
+        return out
+    if _HL.search(t):
+        out.update(intent="highlight", args=highlight_args(t))
+        return out
+    if _YT.search(t):
+        out.update(intent="youtube_chat", args=youtube_args(t))
         return out
     if _DISCORD.search(t):
         out.update(intent="discord", args={"op": "status" if re.search(r"(연결|상태)", t) else "recent"})

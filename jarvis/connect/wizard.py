@@ -276,6 +276,16 @@ class Wizard:
         print("알릴 채널 ID 와 정결 님 사용자 ID 는 jarvis.toml 의 [connect] discord_channels, discord_user_id 에 넣으세요.")
         print("(디스코드 설정 > 고급 > 개발자 모드를 켜면 채널·사용자를 오른쪽 클릭해서 ID 를 복사할 수 있어요.)")
 
+    # --- 유튜브 --------------------------------------------------------------------
+    def add_youtube(self) -> None:
+        print("\n유튜브 라이브 채팅은 공개 라이브면 API 키로 읽을 수 있어요 (YouTube Data API v3).")
+        print("구글 클라우드 콘솔에서 프로젝트를 만들고 'YouTube Data API v3'를 사용 설정한 뒤, 사용자 인증 정보 > API 키를 만드세요.")
+        print("키는 이 PC 의 자격 증명 관리자에만 저장해요. 하루 쿼터 10,000 이라 채팅은 15초마다 가져와요.")
+        key = getpass.getpass("API 키 - 화면에 안 보여요: ").strip()
+        if key:
+            self.store.set("youtube:key", key)
+            print("저장했어요. 내 채널 ID(UC로 시작)는 jarvis.toml 의 [connect] youtube_channel_id 에 넣으면 주소 없이 지금 라이브를 찾아요.")
+
     # --- 목록 -----------------------------------------------------------------
     def show(self) -> None:
         d = self.acc.load()
@@ -344,7 +354,8 @@ class Wizard:
         menu = {"1": ("메일 추가", self.add_mail), "2": ("일정 추가", self.add_calendar), "3": ("스마트홈 추가", self.add_home),
                 "4": ("텔레그램 연결 (밖에서 휴대폰으로)", self.add_telegram), "5": ("목록 보기", self.show), "6": ("연결 지우기", self.remove),
                 "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all), "8": ("OBS 방송 프로그램 연결", self.add_obs),
-                "9": ("치지직 방송 채팅 연결", self.add_chzzk), "10": ("디스코드 봇 연결 (새 메시지 알림)", self.add_discord)}
+                "9": ("치지직 방송 채팅 연결", self.add_chzzk), "10": ("디스코드 봇 연결 (새 메시지 알림)", self.add_discord),
+                "11": ("유튜브 라이브 채팅 (API 키)", self.add_youtube)}
         while True:
             print("\n=== 자비스 연결 ===")
             for k, (t, _) in menu.items():

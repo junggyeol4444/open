@@ -128,11 +128,29 @@ class Jarvis:
 
     chzzk = None
     discord = None
+    overlay = None   # 채팅 창(ChatApp)이 켜면 여기 걸어 둠
+    youtube = None
+    _notify = None
+
+    def youtube_chat(self):
+        """유튜브 라이브 채팅 받기 (API 키는 `연결.bat` 11번, 자격 증명 관리자에 저장)."""
+        if self.youtube is None:
+            from jarvis.connect.secrets import SecretStore
+            from jarvis.remote.youtube import YouTubeChat
+
+            key = SecretStore(self.cfg.data_dir).get("youtube:key")
+            if not key:
+                raise RuntimeError("유튜브 API 키가 없어요. `연결.bat` 11번에서 넣어 주세요.")
+            notify = self._notify or (lambda t: None)
+            self.youtube = YouTubeChat(key, self.cfg.connect.youtube_channel_id,
+                                       on_superchat=lambda s: notify(f"💰 유튜브 슈퍼챗 {s['nick']} {s['amount']}" + (f": {s['text']}" if s['text'] else "")))
+        return self.youtube
 
     def start_bridges(self, notify) -> None:
         """연결해 둔 치지직 채팅·디스코드 봇을 켠다 (없으면 그냥 넘어감)."""
         from jarvis.connect.secrets import SecretStore
 
+        self._notify = notify
         store = SecretStore(self.cfg.data_dir)
         if self.chzzk is None and store.get_json("chzzk:token"):
             from jarvis.remote.chzzk import ChzzkAuth, ChzzkChat
@@ -141,7 +159,14 @@ class Jarvis:
                 if self.cfg.connect.chzzk_read_aloud:
                     self._say_later(f"{c['nick']}님, {c['text']}")
 
-            self.chzzk = ChzzkChat(ChzzkAuth(store), on_chat=on_chat)
+            def on_donation(d):
+                from jarvis.remote.chzzk import donation_line
+
+                notify(donation_line(d))
+                if self.cfg.connect.chzzk_read_donations:
+                    self._say_later(f"{d['nick']}님 {d['amount']}원 후원 감사합니다. {d['text']}")
+
+            self.chzzk = ChzzkChat(ChzzkAuth(store), on_chat=on_chat, on_donation=on_donation)
             self.chzzk.start()
         tok = store.get("discord:token")
         if self.discord is None and tok:
@@ -426,7 +451,7 @@ class Jarvis:
 
     def close(self) -> None:
         self.alarms.stop()
-        for b in (self.chzzk, self.discord):
+        for b in (self.chzzk, self.discord, self.youtube):
             if b is not None:
                 try:
                     b.stop()

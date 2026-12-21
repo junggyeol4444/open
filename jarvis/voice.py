@@ -59,6 +59,7 @@ class VoiceSession:
     def once(self, hotkey_event=None, source=None) -> Turn:
         hear, speak, wake = self.parts()
         t = Turn()
+        self.on_event("voice_state", "idle")
         if wake is not None and hasattr(wake, "wait"):
             t.woke = wake.wait(also=hotkey_event, source=source) if source is not None else wake.wait(also=hotkey_event)
         elif hotkey_event is not None:
@@ -68,12 +69,15 @@ class VoiceSession:
         if t.woke == "end":
             return t
         self._say(speak, "네", t)
+        self.on_event("voice_state", "listening")
         t.heard = self._hear(hear, self.record(source))
         if not t.heard:
+            self.on_event("voice_state", "idle")
             return t
         t.reply = self._answer(t.heard)
         interrupted = self._say(speak, t.reply[:300], t)
         self._follow(hear, speak, t, source, interrupted)
+        self.on_event("voice_state", "idle")
         return t
 
     def _follow(self, hear, speak, t: Turn, source, interrupted: bool) -> None:
@@ -83,6 +87,7 @@ class VoiceSession:
             if secs <= 0 and not interrupted:
                 return
             # 끊고 말씀하셨으면 그 말이 이미 시작됐으니 바로 듣는다
+            self.on_event("voice_state", "listening")
             said = self._hear(hear, self.record(source, wait_s=secs if not interrupted else max(secs, 3.0)))
             if not said:
                 return
@@ -101,11 +106,13 @@ class VoiceSession:
 
     def _answer(self, said: str) -> str:
         self.on_event("user", said)
+        self.on_event("voice_state", "thinking")
         return self.handle(said)
 
     def _say(self, speak, text: str, t: Turn) -> bool:
         """말하기. 사용자가 끊었으면 True."""
         t.spoken.append(text)
+        self.on_event("voice_state", "speaking")
         try:
             return bool(speak.call(text=text))
         except Exception as e:

@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay",
 ]
 
 _UNDERSTAND = (
@@ -45,6 +45,9 @@ _UNDERSTAND = (
     'snapshot(화면 저장·저장한 화면 찾기): args {"op": "save"|"find"|"describe", "query": 찾을 말, "number": 번호}. '
     'stream_chat(치지직 방송 채팅): args {"op": "recent"|"faq"|"summary"|"read_on"|"read_off"|"status"}. '
     'discord(디스코드 새 메시지): args {"op": "recent"|"status"}. '
+    'youtube_chat(유튜브 라이브 채팅·슈퍼챗): args {"op": "start"|"stop"|"recent"|"faq"|"summary"|"superchats", "video": 주소}. '
+    'highlight(방송·녹화 중 하이라이트 표시와 목록): args {"op": "mark"|"list", "note": 메모}. '
+    'overlay(화면 구석 자비스 표시 켜기·숨기기): args {"op": "on"|"off"}. '
     '메일 주소는 사용자 말에 있는 것만 써라.'
 )
 

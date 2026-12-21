@@ -39,6 +39,7 @@ class Events:
         self.cv = threading.Condition()
         self.answers: dict[str, bool] = {}
         self.answer_cv = threading.Condition()
+        self.listeners: list = []   # 구석 표시 같은 곳에도 알리기
 
     def push(self, kind: str, text: str, keep: bool = True, **extra) -> dict:
         """keep=False: 인사처럼 대화 기록에 남길 필요 없는 것."""
@@ -46,6 +47,11 @@ class Events:
             ev = {"id": len(self.items) + 1, "type": kind, "text": text, "t": time.time(), **extra}
             self.items.append(ev)
             self.cv.notify_all()
+        for fn in list(self.listeners):
+            try:
+                fn(ev)
+            except Exception as e:
+                log.debug("알림 받는 곳 실패: %s", e)
         if keep and self.data_dir is not None and kind in self.KEEP:
             from jarvis.mind.corpus import append
 
@@ -391,8 +397,14 @@ class ChatApp:
         from jarvis.parts.audio import PushToTalk
         from jarvis.voice import VoiceSession
 
-        vs = VoiceSession(self.j, handle=lambda t: self.handle(t, source="voice"),
-                          on_event=lambda kind, text: self.events.push(kind, text, voice=True))
+        def on_event(kind, text):
+            if kind == "voice_state":   # 듣는 중·말하는 중 같은 것은 구석 표시에만
+                if self.overlay is not None:
+                    self.overlay.model.set_state(text)
+                return
+            self.events.push(kind, text, voice=True)
+
+        vs = VoiceSession(self.j, handle=lambda t: self.handle(t, source="voice"), on_event=on_event)
         try:
             vs.parts()
         except Exception as e:
@@ -456,8 +468,33 @@ class ChatApp:
             except Exception as e:
                 log.info("텔레그램 알람 실패: %s", e)
 
+    overlay = None
+
+    def start_overlay(self) -> str:
+        """화면 구석 자비스 표시를 켠다."""
+        from jarvis.ui.overlay import Overlay, OverlayModel
+
+        if self.overlay is None:
+            mem = self.j.memory
+
+            def next_reminder():
+                up = mem.upcoming_reminders(time.time() + 86400)
+                return up[0] if up else None
+
+            p = self.j.cfg.parts
+            self.overlay = Overlay(OverlayModel(next_reminder=next_reminder), corner=p.overlay_corner,
+                                   click_through=p.overlay_click_through)
+            self.events.listeners.append(self.overlay.model.on_event)
+            self.j.overlay = self.overlay
+        if not self.overlay.start():
+            return f"구석 표시를 못 켰어요: {self.overlay.last_error}"
+        self.overlay.show(True)
+        return "화면 구석에 자비스 표시를 켰어요."
+
     def _prepare(self, open_window: bool) -> None:
         threading.Thread(target=self._heartbeat, daemon=True).start()
+        if self.j.cfg.parts.overlay and sys.platform == "win32":
+            log.info(self.start_overlay())
         self.j.start_alarms(self._alert)
         if self.j.cfg.connect.phone_lan or self.accounts.get_extra("phone_lan"):
             log.info(self.phone_on())
@@ -487,6 +524,8 @@ class ChatApp:
             return
         self._stop.set()
         self.voice_on = False
+        if self.overlay is not None:
+            self.overlay.stop()
         if self.telegram is not None:
             self.telegram.stop()
         if self.phone_server is not None:
