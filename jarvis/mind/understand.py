@@ -390,6 +390,14 @@ def minecraft_args(t: str) -> dict:
     m = re.search(r"명령(?:어)?\s*[:：]?\s*(.+?)\s*(?:보내|실행|쳐|입력|해\s*줘)", t)
     if m:
         return {"op": "command", "cmd": m.group(1).strip()}
+    if re.search(r"(에러|오류|로그)", t) and re.search(r"(알림|알려)", t) and re.search(r"(그만|끄|꺼|말아|하지\s*마|안\s*해도)", t):
+        return {"op": "logwatch_off"}
+    if re.search(r"(에러|오류)\S*\s*(가|이)?\s*(생기면|나면|뜨면|있으면|올라오면)", t) and re.search(r"(알려|알림)", t) \
+            or re.search(r"(에러|오류)\s*알림\s*(켜|해\s*줘|시작)", t):
+        return {"op": "logwatch_on"}
+    if re.search(r"(로그|에러|오류|경고|렉|랙|버벅|밀린|밀려)", t):
+        d = re.search(r"(어제|그저께|그제)", t)
+        return {"op": "log", "day": {"어제": 1}.get(d.group(1), 2)} if d else {"op": "log"}
     host = re.search(r"((?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::(\d{2,5}))?", t)
     extra = {"host": host.group(1), "port": int(host.group(2)) if host.group(2) else None} if host else {}
     if re.search(r"(접속자|누구|몇\s*명|플레이어|사람)", t):

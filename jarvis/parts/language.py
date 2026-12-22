@@ -49,7 +49,7 @@ _UNDERSTAND = (
     'highlight(방송·녹화 중 하이라이트 표시와 목록): args {"op": "mark"|"list", "note": 메모}. '
     'overlay(화면 구석 자비스 표시 켜기·숨기기): args {"op": "on"|"off"}. '
     'game(게임 모드: 그래픽 메모리 줄이기): args {"op": "on"|"off"|"auto"|"status"|"is_game"|"not_game"}. '
-    'minecraft(마인크래프트 서버, RCON 비밀번호가 없으면 접속자 수만): args {"op": "status"|"players"|"command", "cmd": 서버 명령, "host": 서버 주소}. '
+    'minecraft(마인크래프트 서버, RCON 비밀번호가 없으면 접속자 수만): args {"op": "status"|"players"|"command"|"log"|"logwatch_on"|"logwatch_off", "cmd": 서버 명령, "host": 서버 주소}. log = 서버 로그 에러·경고·렉 기록 보기. '
     'stream_report(방송 요약: 채팅·후원·하이라이트 수): args {}. '
     'calc(계산·단위 바꾸기, 환율 제외): args {}. '
     'evening(하루 마무리: 끝낸 일·남은 일·내일 일정): args {}. '

@@ -335,6 +335,15 @@ class LiveWatch:
         from jarvis.mind.followers import DailyFollowers
 
         self.followers = DailyFollowers(app)
+        from jarvis.mind import mclog
+
+        self.mclog = mclog.LogWatch()
+        try:   # 켜 둔 적이 있으면 다시 켤 때도 이어서
+            path = mclog.log_path(app.cfg.connect)
+            if path is not None and mclog.load_on(app.cfg.data_dir):
+                self.mclog.start(path)
+        except Exception as e:
+            log.info("마크 서버 로그 감시 시작 실패: %s", e)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -362,6 +371,12 @@ class LiveWatch:
             self.followers.tick()
         except Exception as e:
             log.info("팔로워 수 기록 실패: %s", e)
+        try:   # 마크 서버 새 에러
+            m = self.mclog.check()
+            if m:
+                self.notify(m)
+        except Exception as e:
+            log.info("마크 서버 로그 확인 실패: %s", e)
         try:   # 다운로드 끝 알림
             w = getattr(self.app, "dlwatch", None)
             m = w.check() if w is not None else None

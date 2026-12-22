@@ -2507,6 +2507,8 @@ class Thinker:
         if not a.get("op"):
             a = minecraft_args(text)
         c = self.app.cfg.connect
+        if a.get("op") in ("log", "logwatch_on", "logwatch_off"):
+            return self._mc_log(a["op"], c, int(a.get("day") or 0))
         pw = SecretStore(self.data_dir).get("mc:rcon")
         if a.get("host") or (not pw and a.get("op") in ("status", "players")):
             out = self._mc_ping(a.get("host") or c.mc_host, a.get("port") or getattr(c, "mc_game_port", 25565))
@@ -2537,6 +2539,50 @@ class Thinker:
             return Outcome(False, f"마크 서버에 붙지 못했어요 ({c.mc_host}:{c.mc_port}): {e}")
         finally:
             r.close()
+
+    def _mc_log(self, op: str, c, day: int = 0) -> Outcome:
+        """마크 서버 logs/latest.log 읽기. 보기만 하고 아무것도 안 바꿈."""
+        from jarvis.mind import mclog
+
+        path = mclog.log_path(c)
+        if path is None:
+            return Outcome(False, "마크 서버 폴더를 몰라요. 설정 `[connect] mc_server_dir` 에 서버 폴더(예: D:\\server)를 넣어 주세요.")
+        lw = getattr(self.app, "livewatch", None)
+        w = getattr(lw, "mclog", None)
+        if op == "logwatch_off":
+            mclog.save_on(self.data_dir, False)
+            if w is not None:
+                w.stop()
+            return Outcome(True, "마크 서버 에러 알림을 껐어요.")
+        if op == "log" and day:
+            from datetime import date, timedelta
+
+            when = date.today() - timedelta(days=day)
+            files = mclog.day_logs(path.parent.parent, when)
+            if not files:
+                return Outcome(False, f"{when:%m월 %d일} 서버 로그가 없어요 ({path.parent} 에 {when:%Y-%m-%d}-N.log.gz 가 없음).")
+            lines = []
+            try:
+                for fp in files:
+                    lines += mclog.read_gz(fp)
+            except OSError as e:
+                return Outcome(False, f"서버 로그를 못 읽었어요: {e}")
+            label = f"{when:%m월 %d일}, 파일 {len(files)}개"
+            return Outcome(True, mclog.summarize(mclog.parse(lines), label=label), {"private": True})
+        if not path.is_file():
+            return Outcome(False, f"서버 로그 파일이 없어요: {path}")
+        if op == "logwatch_on":
+            mclog.save_on(self.data_dir, True)
+            if w is not None:
+                w.start(path)
+                return Outcome(True, "이제부터 마크 서버에 새 에러가 생기면 알려 드릴게요 (지금까지 있던 에러는 빼고). 끄려면 \"마크 서버 에러 알림 그만\".")
+            return Outcome(True, "마크 서버 에러 알림을 켜 두었어요. 자비스가 알아서 살피기를 할 때부터 알려 드려요.")
+        try:
+            entries = mclog.parse(mclog.read_tail(path))
+        except OSError as e:
+            return Outcome(False, f"서버 로그를 못 읽었어요: {e}")
+        # 로그에는 플레이어 이름·채팅이 섞일 수 있어서 기억·학습 자료에 남기지 않음
+        return Outcome(True, mclog.summarize(entries), {"private": True})
 
     mc_ping_connect = None   # 시험용
 

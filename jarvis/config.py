@@ -150,6 +150,7 @@ class ConnectConfig:
     mc_game_port: int = 25565            # 접속 포트 (RCON 없이 켜져 있는지·접속자 수 볼 때)
     plugin_project: str = ""             # 마크 플러그인 프로젝트 폴더 (말로 폴더를 주면 그걸 기억해서 다음에 씀)
     mc_plugins_dir: str = ""             # 서버 plugins 폴더 (예: D:\\server\\plugins)
+    mc_server_dir: str = ""              # 마크 서버 폴더 (logs\\latest.log 를 읽음). 비우면 plugins 폴더의 위 폴더
     backup_dir: str = ""                 # 프로젝트 백업 zip 을 둘 폴더 (비우면 자비스 폴더 안 project_backups)
     record_archive_dir: str = ""         # 오래된 녹화를 옮길 폴더 (말로 폴더를 주면 그쪽)
     downloads_dir: str = ""              # "다운로드 끝나면 알려줘"에서 볼 폴더 (비우면 사용자 Downloads)
