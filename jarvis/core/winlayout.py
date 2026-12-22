@@ -64,6 +64,13 @@ class WinBackend:
         u.EnumWindows(cb, 0)
         return out
 
+    def focus(self, hwnd: int) -> bool:
+        """창을 앞으로. 내려가 있으면(IsIconic) 먼저 되살림(SW_RESTORE=9). SetForegroundWindow 는 윈도우가 막을 수 있음."""
+        h = self.w.HWND(hwnd)
+        if self.user32.IsIconic(h):
+            self.user32.ShowWindow(h, 9)
+        return bool(self.user32.SetForegroundWindow(h))
+
     def place(self, hwnd: int, p: list[int]) -> bool:
         wp = self.WP()
         wp.length = self.ct.sizeof(self.WP)
@@ -123,3 +130,21 @@ def plan(data_dir: Path, name: str, be) -> tuple[list[tuple[int, list[int], str]
 
 def names(data_dir: Path) -> list[str]:
     return sorted(load(data_dir))
+
+
+def find_windows(be, name: str) -> list[tuple[int, str, str]]:
+    """말한 이름(크롬, 메모장, 창 제목 일부)에 맞는 창 [(hwnd, exe, 제목)]."""
+    from jarvis.parts.control import resolve_app
+
+    n = name.strip().lower()
+    if not n:
+        return []
+    exe = resolve_app(name.strip()).lower()
+    exe = exe if exe.endswith(".exe") else exe + ".exe"
+    out = []
+    for hwnd, e, title, _ in be.list():
+        if e in _SKIP_EXE:
+            continue
+        if e == exe or n in title.lower() or (len(n) >= 3 and n in e):
+            out.append((hwnd, e, title))
+    return out

@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus",
 ]
 
 _UNDERSTAND = (
@@ -86,6 +86,8 @@ _UNDERSTAND = (
     'wol(다른 PC 원격으로 켜기): args {"op": "wake"|"add", "name": 이름, "mac": MAC 주소}. '
     'chzzk_channel(치지직 내 채널 팔로워 수·최근 팔로워·구독자): args {"op": "count"|"followers"|"subscribers"}. '
     'youtube_stats(내 유튜브 구독자 수·최근 영상 조회수): args {"op": "subs"|"videos"}. '
+    'recall(지난 대화 찾기: 어제·지난주에 정결 님이나 자비스가 한 말): args {"text": 정결 님 말 그대로}. '
+    'window_focus(열려 있는 창 하나를 앞으로 가져오기): args {"name": 창 이름이나 프로그램}. '
     'selflm_status(자비스 자체 모델이 얼마나 컸는지·어떤 일을 넘겨받았는지): args {}. '
     'zabbix(자빅스 서버 감시의 열린 문제 보기, 보기만 함): args {"op": "show"|"watch_on"|"watch_off", "min": 최소 심각도 0~5}. '
     'discord_post(정해 둔 디스코드 채널에 글 올리기, 늘 물어봄): args {"op": "announce"(방송 시작 알림)|"say", "message": 정결 님이 말한 글 그대로}. '

@@ -495,6 +495,8 @@ def mail_args(t: str) -> dict:
 
 
 def calendar_args(t: str) -> dict:
+    if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
+        return {"op": "conflicts", "text": t}
     if re.search(r"(다음|가장\s*가까운|제일\s*빠른|곧\s*있는)\s*(일정|약속|스케줄)", t) and not re.search(r"다음\s*(주|달|날)", t) \
             and not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제)", t):
         return {"op": "next", "text": t}
@@ -563,6 +565,17 @@ def rule_understand(text: str) -> dict:
         return out
     if m and re.search(r"할\s*일", t) and re.search(r"(넣|추가|등록|만들|로)", t):
         out.update(intent="mail", args={"op": "to_todo", "number": int(m.group(1))})
+        return out
+    if re.search(r"(뭐라고\s*(했|하더|말했)|무슨\s*(말|얘기|이야기)\s*(했|나눴|하더)|(얘기|이야기|말)\s*(했던|한)\s*(거|것|내용)|나눈\s*(대화|얘기)|대화\s*(기록|내용)\s*(찾|보여|알려))", t) \
+            and re.search(r"(\?|찾아|보여|알려|뭐였|더라|했지|했었지|했나|했어\?)", t) \
+            and not re.search(r"(메일|채팅|디스코드|카톡|문자|검색)", t):
+        out.update(intent="recall", args={"text": t})
+        return out
+    m = re.search(r"^(.+?)\s*(창|윈도우)\s*(을|를)?\s*(맨\s*앞(으로|에)?|앞으로|위로)\s*(가져|띄|올려|보여)", t) \
+        or re.search(r"^(.+?)\s*창\s*(으로|로)\s*(전환|넘어가|바꿔)", t) \
+        or re.search(r"^(.+?)\s*(으로|로)\s*(창\s*)?(전환|넘어가)\s*(해|하자|줘)", t)
+    if m and not re.search(r"(배치|모드|화면\s*보호기|언어|한영|키보드)", t):
+        out.update(intent="window_focus", args={"name": m.group(1).strip(" ,.")})
         return out
     if "루틴" in t:
         r = routine_args(t)

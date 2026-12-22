@@ -137,6 +137,13 @@ class EpisodicMemory:
         r = self.db.execute(f"SELECT {self._COLS} FROM episodes WHERE id=?", (episode_id,)).fetchone()
         return self._row(r) if r else None
 
+    def between(self, t0: float, t1: float, kinds: tuple = ("user", "assistant"), limit: int = 400) -> list[Episode]:
+        """t0 이상 t1 미만 일화 (오래된 순)."""
+        q = ",".join("?" * len(kinds))
+        rows = self.db.execute(f"SELECT {self._COLS} FROM episodes WHERE t>=? AND t<? AND kind IN ({q}) ORDER BY id LIMIT ?",
+                               (t0, t1, *kinds, limit)).fetchall()
+        return [self._row(r) for r in rows]
+
     def recent(self, n: int = 20, kind: str | None = None) -> list[Episode]:
         if kind:
             rows = self.db.execute(

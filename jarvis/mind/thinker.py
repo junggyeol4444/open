@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus",
 ]
 
 
@@ -68,6 +68,31 @@ def is_correction(text: str) -> bool:
     from jarvis.mind.understand import rule_understand
 
     return rule_understand(rest).get("intent") in ("chat", "feedback")   # '아니, 메일 보여줘' 같은 새 부탁은 평소대로
+
+
+def _dt_iso(s: str):
+    from datetime import datetime as dt_
+
+    return dt_.fromisoformat(s).replace(tzinfo=None)
+
+
+def _dt_now():
+    from datetime import datetime as dt_
+
+    return dt_.now()
+
+
+def overlaps(items: list[dict]) -> list[tuple[dict, dict]]:
+    """시간이 겹치는 일정 쌍 (하루 종일 일정은 뺌). 끝과 시작이 딱 맞닿은 건 안 겹침."""
+    evs = sorted((e for e in items if not e.get("all_day")), key=lambda e: e["start"])
+    out = []
+    for i, x in enumerate(evs):
+        xe = _dt_iso(x["end"])
+        for y in evs[i + 1:]:
+            if _dt_iso(y["start"]) >= xe:
+                break
+            out.append((x, y))
+    return out
 
 
 class Thinker:
@@ -689,7 +714,7 @@ class Thinker:
         end = day.replace(hour=en[0], minute=en[1]) if en and (en[0], en[1]) > st else start + td_(hours=1)
         loc = str(info.get("location") or "").strip()
         detail = f"메일 '{full['subject'][:40]}'에서 찾은 일정을 넣을까요?\n{start:%m-%d %H:%M}~{end:%H:%M} {title}" + (f" @{loc}" if loc else "") + f"\n근거: \"{ev[:100]}\""
-        if not self.gate.allow("calendar_add", detail):
+        if not self.gate.allow("calendar_add_from_mail", detail):   # 메일에서 뽑은 일정은 늘 묻기 (ASK)
             return Outcome(False, "알겠어요, 일정은 넣지 않았어요.")
         r = cal.call(op="add", title=title, start=start, end=end, account="")
         from jarvis.mind.when import ko_day
@@ -804,6 +829,23 @@ class Thinker:
         if not a.get("op"):
             a = {**calendar_args(text), **a}
         w = parse_when(text)
+        if a["op"] == "conflicts":
+            from datetime import timedelta as td_
+
+            start, end = day_range(w) if (w.day or w.range_start) else (_dt_now().replace(hour=0, minute=0, second=0, microsecond=0),
+                                                                        _dt_now().replace(hour=0, minute=0, second=0, microsecond=0) + td_(days=7))
+            r = hub.call(op="events", start=start, end=end)
+            pairs = overlaps(r["items"])
+            span = f"{start:%m-%d}~{(end - td_(days=1)):%m-%d}"
+            if not pairs:
+                return Outcome(True, f"{span} 겹치는 일정이 없어요." + (("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""))
+            from jarvis.mind.when import ko_day
+
+            lines = [f"{span} 겹치는 일정 {len(pairs)}쌍:"]
+            for x, y in pairs[:8]:
+                xs, ys = _dt_iso(x["start"]), _dt_iso(y["start"])
+                lines.append(f"- {ko_day(xs)} {xs:%H:%M}~{_dt_iso(x['end']):%H:%M} {x['title']} ↔ {ys:%H:%M}~{_dt_iso(y['end']):%H:%M} {y['title']}")
+            return Outcome(True, "\n".join(lines))
         if a["op"] == "next":
             from datetime import datetime as dt_, timedelta as td_
 
@@ -834,7 +876,17 @@ class Thinker:
             start = w.start or dt_.combine(w.day, tm_(9, 0))
             end = w.end or start + td_(hours=1)
             detail = f"일정 추가: {start:%m-%d %H:%M}~{end:%H:%M} {title}"
-            if not self.gate.allow("calendar_add", detail):
+            same = []
+            try:   # 같은 시간에 있는 일정을 같이 알림 (넣을지는 정결 님이 정함)
+                day0 = start.replace(hour=0, minute=0, second=0, microsecond=0)
+                same = [e for e in hub.call(op="events", start=day0, end=day0 + td_(days=1))["items"]
+                        if not e.get("all_day") and _dt_iso(e["start"]) < end and start < _dt_iso(e["end"])]
+                if same:
+                    detail += "\n같은 시간에 있는 일정: " + ", ".join(f"{_dt_iso(e['start']):%H:%M}~{_dt_iso(e['end']):%H:%M} {e['title']}" for e in same[:3])
+            except Exception as e:
+                log.info("겹치는 일정 확인 실패: %s", e)
+            # 평소엔 넣고 알리기만, 같은 시간에 다른 일정이 있으면 먼저 묻기
+            if not self.gate.allow("calendar_add_overlap" if same else "calendar_add", detail):
                 return Outcome(False, "알겠어요, 일정은 넣지 않았어요.")
             ev = hub.call(op="add", title=title, start=start, end=end, account=a.get("account", ""))
             from jarvis.mind.when import ko_day
@@ -1979,6 +2031,32 @@ class Thinker:
             return Outcome(False, f"치지직 채널 정보를 못 읽었어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
 
     youtube_stats_factory = None   # 시험용
+
+    def _do_window_focus(self, a, u, text) -> Outcome:
+        """'크롬 창 앞으로 가져와줘', '메모장으로 전환해줘'. 열려 있는 창만 (새로 켜지 않음)."""
+        from jarvis.core import winlayout
+
+        be = self.win_backend or winlayout.backend()
+        if be is None:
+            return Outcome(False, "창 바꾸기는 윈도우에서만 할 수 있어요.")
+        name = str(a.get("name") or "").strip()
+        wins = winlayout.find_windows(be, name)
+        if not wins:
+            return Outcome(False, f"열려 있는 '{name}' 창을 못 찾았어요. 켜려면 '{name} 열어줘'라고 해 주세요.")
+        if len(wins) > 1 and len({w[1] for w in wins}) > 1:
+            return Outcome(False, "여러 창이 맞아요. 제목으로 골라 주세요: " + ", ".join(f"'{w[2][:30]}'" for w in wins[:5]))
+        hwnd, exe, title = wins[0]
+        if not self.gate.allow("window_focus_change", f"'{title[:40]}' 창을 앞으로 가져오기"):
+            return Outcome(False, "알겠어요, 창을 바꾸지 않았어요.")
+        if not be.focus(hwnd):
+            return Outcome(False, f"'{title[:40]}' 창을 앞으로 못 가져왔어요. 윈도우가 다른 프로그램이 창을 바꾸는 걸 막았을 수 있어요 (작업 표시줄에서 깜빡일 수 있음).")
+        return Outcome(True, f"'{title[:40]}' 창을 앞으로 가져왔어요." + (f" (같은 프로그램 창이 {len(wins)}개라 첫 번째)" if len(wins) > 1 else ""))
+
+    def _do_recall(self, a, u, text) -> Outcome:
+        """'어제 내가 뭐라고 했지?': 기억에 남은 말 그대로 보여 줌 (요약·지어내기 없음)."""
+        from jarvis.mind.recall import find
+
+        return Outcome(True, find(self.memory, a.get("text") or text))
 
     def _do_selflm_status(self, a, u, text) -> Outcome:
         """'자체 모델 얼마나 컸어?': 크기, 배운 양, 일 종류별 Qwen3 와 같은 비율, 넘겨받은 일, 고쳐 주신 대화 수."""
