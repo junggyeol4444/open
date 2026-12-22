@@ -638,7 +638,63 @@ class Thinker:
             return Outcome(True, out)
         if op in ("send", "reply"):
             return self._mail_send(hub, a, text)
+        if op in ("to_calendar", "to_todo"):
+            return self._mail_to_plan(hub, op, int(a.get("number", 0)))
         return Outcome(False, "메일로 무엇을 할지 모르겠어요.")
+
+    def _mail_to_plan(self, hub, op: str, number: int) -> Outcome:
+        """'1번 메일 일정에 넣어줘' / '2번 메일 할 일로 만들어줘'.
+        메일에 실제로 적힌 날짜·시각만 쓴다 (언어 부품이 뽑은 근거 문장이 메일에 그대로 있어야 함). 일정은 넣기 전에 묻는다."""
+        from datetime import datetime as dt_, timedelta as td_
+
+        m = self._mail_pick(number)
+        if m is None:
+            return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+        full = hub.call(op="read", account=m["account"], uid=m["uid"])
+        body = f"제목: {full['subject']}\n{full['text'][:6000]}"
+        lang = self._part(Kind.LANGUAGE)
+        info: dict = {}
+        if lang is not None:
+            try:
+                info = lang.call(mode="json", private=self._mail_private(), content=body, text=(
+                    f"오늘은 {dt_.now():%Y-%m-%d}. 이 메일에서 정결 님이 할 일이나 가야 할 일정 하나를 뽑아라. "
+                    'JSON: {"title": 짧은 제목, "date": "YYYY-MM-DD" 또는 "", "start": "HH:MM" 또는 "", "end": "HH:MM" 또는 "", '
+                    '"location": 장소 또는 "", "evidence": 날짜·시각이 적힌 메일 문장을 그대로 복사}. 메일에 없는 날짜는 비워라.')) or {}
+            except Exception as e:
+                log.info("메일에서 일정 뽑기 실패: %s", e)
+        title = str(info.get("title") or full["subject"] or "메일 일").strip()[:60]
+        ev = re.sub(r"\s+", " ", str(info.get("evidence") or "")).strip()
+        grounded = bool(ev) and ev in re.sub(r"\s+", " ", body)
+        day = None
+        if grounded and re.match(r"\d{4}-\d{2}-\d{2}$", str(info.get("date") or "")):
+            try:
+                day = dt_.strptime(info["date"], "%Y-%m-%d")
+            except ValueError:
+                day = None
+        def hm(v):
+            mm = re.match(r"(\d{1,2}):(\d{2})$", str(v or ""))
+            return (int(mm.group(1)), int(mm.group(2))) if mm and int(mm.group(1)) < 24 else None
+        st, en = hm(info.get("start")), hm(info.get("end"))
+        if op == "to_todo":
+            due = day.replace(hour=st[0], minute=st[1]) if (day and st) else (day.replace(hour=23, minute=59) if day else None)
+            tid = self.memory.add_todo(title, due.timestamp() if due else None)
+            when = f" (기한 {due:%m월 %d일 %H:%M}, 메일: \"{ev[:60]}\")" if due else " (메일에 기한이 안 보여서 기한 없이)"
+            return Outcome(True, f"할 일 {tid}번으로 넣었어요: {title}{when}")
+        cal = self._part(Kind.CALENDAR)
+        if cal is None:
+            return Outcome(False, "연결된 캘린더가 없어요. `연결.bat`에서 캘린더를 추가해 주세요.")
+        if day is None or st is None:
+            return Outcome(False, f"'{full['subject']}' 메일에서 날짜와 시각을 확실히 찾지 못했어요. '내일 오후 3시 {title} 일정 추가해줘'처럼 말해 주세요.")
+        start = day.replace(hour=st[0], minute=st[1])
+        end = day.replace(hour=en[0], minute=en[1]) if en and (en[0], en[1]) > st else start + td_(hours=1)
+        loc = str(info.get("location") or "").strip()
+        detail = f"메일 '{full['subject'][:40]}'에서 찾은 일정을 넣을까요?\n{start:%m-%d %H:%M}~{end:%H:%M} {title}" + (f" @{loc}" if loc else "") + f"\n근거: \"{ev[:100]}\""
+        if not self.gate.allow("calendar_add", detail):
+            return Outcome(False, "알겠어요, 일정은 넣지 않았어요.")
+        r = cal.call(op="add", title=title, start=start, end=end, account="")
+        from jarvis.mind.when import ko_day
+
+        return Outcome(True, f"{r['account']}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
 
     def _mail_send(self, hub, a, text) -> Outcome:
         import re as re_
@@ -748,6 +804,22 @@ class Thinker:
         if not a.get("op"):
             a = {**calendar_args(text), **a}
         w = parse_when(text)
+        if a["op"] == "next":
+            from datetime import datetime as dt_, timedelta as td_
+
+            from jarvis.mind.when import ko_day
+
+            now = dt_.now()
+            r = hub.call(op="events", start=now, end=now + td_(days=60))
+            items = sorted(r["items"], key=lambda e: e["start"])
+            if not items:
+                return Outcome(not r["errors"], "앞으로 60일 안에 일정이 없어요." + (("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""))
+            e = items[0]
+            s = dt_.fromisoformat(e["start"]).replace(tzinfo=None)
+            mins = int((s - now).total_seconds() // 60)
+            left = "지금 진행 중" if mins < 0 else (f"{mins}분 뒤" if mins < 120 else (f"{mins // 60}시간 뒤" if mins < 2880 else f"{mins // 1440}일 뒤"))
+            when = ko_day(s) + (" 하루 종일" if e.get("all_day") else f" {s:%H:%M}")
+            return Outcome(True, f"다음 일정: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + f" ({left})")
         if a["op"] == "list":
             start, end = day_range(w)
             r = hub.call(op="events", start=start, end=end)
@@ -807,6 +879,14 @@ class Thinker:
             return Outcome(False, "연결된 스마트홈이 없어요. `연결.bat`(jarvis 연결)에서 Home Assistant, SmartThings, 휴, 투야 중 하나를 추가해 주세요.")
         if not a.get("op"):
             a = {**(home_args(text) or {"op": "list"}), **a}
+        if a["op"] == "state":   # '거실 불 켜져 있어?': 보기만 (켜거나 끄지 않음)
+            found, errors = hub.find(a.get("device", ""))
+            if not found:
+                return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요. '집 기기 목록 보여줘'로 이름을 확인해 주세요."
+                               + ("\n" + "; ".join(errors) if errors else ""))
+            ko = {"on": "켜짐", "off": "꺼짐", "locked": "잠김", "unlocked": "잠금 풀림", "open": "열림", "closed": "닫힘",
+                  "opening": "열리는 중", "closing": "닫히는 중", "unavailable": "연결 안 됨"}
+            return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}" for d in found[:5]))
         if a["op"] == "list":
             r = hub.call(op="devices")
             if not r["items"]:

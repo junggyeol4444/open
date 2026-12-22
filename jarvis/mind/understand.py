@@ -22,7 +22,7 @@ _CAL = re.compile(r"(일정|스케줄|약속|캘린더|달력)")
 _ADDR = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _HOME_ON = re.compile(r"(켜|틀어|열어|올려)")
 _HOME_OFF = re.compile(r"(꺼|끄|닫아|잠가|잠궈|멈춰)")
-_HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|해)\S*\s*$")
+_HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|해)\S*(\s*(줄래|줘요|줘|주세요|줄\s*수\s*있어)\S*)?\s*\??\s*$")
 
 
 _WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|덥|추워|춥)")
@@ -495,6 +495,9 @@ def mail_args(t: str) -> dict:
 
 
 def calendar_args(t: str) -> dict:
+    if re.search(r"(다음|가장\s*가까운|제일\s*빠른|곧\s*있는)\s*(일정|약속|스케줄)", t) and not re.search(r"다음\s*(주|달|날)", t) \
+            and not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제)", t):
+        return {"op": "next", "text": t}
     if re.search(r"(추가|잡아|넣어|등록|만들어|기록해|적어)", t):
         return {"op": "add", "text": t}
     if re.search(r"(취소|지워|삭제|빼\s*줘|없애)", t):
@@ -509,6 +512,12 @@ def home_args(t: str) -> dict | None:
     low = t.lower()
     if re.search(r"(기기|스마트홈|집\s*안)\s*(목록|상태|뭐|어때)", t):
         return {"op": "list"}
+    if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|몇\s*도|상태|어때|\?$", t) \
+            and not re.search(r"(줘|줄래|줄\s*수|주세요|주라|해라|하자|맞춰|바꿔|켜\s*봐|꺼\s*봐)", t):
+        if not any(w in low for ws in KIND_WORDS.values() for w in ws) or re.search(r"(그래픽|gpu|cpu|씨피유|컴퓨터|pc|피시|램|메모리|디스크|노트북)", low):
+            return None
+        dev = re.sub(r"(\s*(지금|혹시)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|몇\s*도\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
+        return {"op": "state", "device": dev}
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
     if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
         return None
@@ -547,6 +556,13 @@ def rule_understand(text: str) -> dict:
     m = _CODE.search(t)
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
+        return out
+    m = re.search(r"(\d+)\s*번\s*(메일|이메일)", t)
+    if m and re.search(r"(일정|캘린더|달력)", t) and re.search(r"(넣|추가|등록|잡아|만들)", t):
+        out.update(intent="mail", args={"op": "to_calendar", "number": int(m.group(1))})
+        return out
+    if m and re.search(r"할\s*일", t) and re.search(r"(넣|추가|등록|만들|로)", t):
+        out.update(intent="mail", args={"op": "to_todo", "number": int(m.group(1))})
         return out
     if "루틴" in t:
         r = routine_args(t)
