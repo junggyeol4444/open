@@ -304,6 +304,27 @@ class Wizard:
         finally:
             r.close()
 
+    def add_zabbix(self) -> None:
+        print("\n자빅스 웹 화면에서 사용자 > API 토큰 > API 토큰 만들기로 토큰을 만드세요 (보기만 할 거라 읽기 권한 사용자로 충분해요).")
+        print("주소는 jarvis.toml 의 [connect] zabbix_url (예: http://192.168.0.10/zabbix). 토큰은 이 PC 의 자격 증명 관리자에만 저장해요.")
+        url = self.cfg.connect.zabbix_url or _ask("연결 시험할 자빅스 주소 (저장은 jarvis.toml 에 직접)", "")
+        tok = getpass.getpass("API 토큰 - 화면에 안 보여요: ").strip()
+        if not tok:
+            return
+        self.store.set("zabbix:token", tok)
+        if not url:
+            print("토큰은 저장했어요. 주소를 jarvis.toml 의 [connect] zabbix_url 에 넣어 주세요.")
+            return
+        if not self.cfg.connect.zabbix_url:
+            print(f"jarvis.toml 의 [connect] zabbix_url = \"{url}\" 로 넣어야 자비스가 써요.")
+        from jarvis.remote.zabbix import Zabbix
+
+        try:
+            ps = Zabbix(url, tok).problems(0, limit=5)
+            print(f"연결 시험: 열린 문제 {len(ps)}개 이상 받아 왔어요.")
+        except Exception as e:
+            print(f"저장은 했지만 지금 붙지 못했어요: {e}")
+
     # --- 목록 -----------------------------------------------------------------
     def show(self) -> None:
         d = self.acc.load()
@@ -374,7 +395,8 @@ class Wizard:
                 "7": ("연결 시험 (모두 실제로 붙여 보기)", self.test_all), "8": ("OBS 방송 프로그램 연결", self.add_obs),
                 "9": ("치지직 방송 채팅 연결", self.add_chzzk), "10": ("디스코드 봇 연결 (새 메시지 알림)", self.add_discord),
                 "11": ("유튜브 라이브 채팅 (API 키)", self.add_youtube),
-                "12": ("마인크래프트 서버 (RCON)", self.add_minecraft)}
+                "12": ("마인크래프트 서버 (RCON)", self.add_minecraft),
+                "13": ("자빅스 서버 감시 (API 토큰)", self.add_zabbix)}
         while True:
             print("\n=== 자비스 연결 ===")
             for k, (t, _) in menu.items():

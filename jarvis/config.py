@@ -152,6 +152,8 @@ class ConnectConfig:
     mc_plugins_dir: str = ""             # 서버 plugins 폴더 (예: D:\\server\\plugins)
     mc_server_dir: str = ""              # 마크 서버 폴더 (logs\\latest.log 를 읽음). 비우면 plugins 폴더의 위 폴더
     mc_backup_dir: str = ""              # 마크 월드 백업 zip 을 둘 폴더 (비우면 자비스 폴더 안 mc_backups). 예전 백업은 지우지 않음
+    zabbix_url: str = ""                 # 자빅스 프런트엔드 주소 (예: http://192.168.0.10/zabbix). API 토큰은 `연결.bat` 13번
+    zabbix_alert_min: int = 4            # "자빅스 문제 생기면 알려줘"에서 알릴 심각도 (4 High, 5 Disaster)
     backup_dir: str = ""                 # 프로젝트 백업 zip 을 둘 폴더 (비우면 자비스 폴더 안 project_backups)
     record_archive_dir: str = ""         # 오래된 녹화를 옮길 폴더 (말로 폴더를 주면 그쪽)
     downloads_dir: str = ""              # "다운로드 끝나면 알려줘"에서 볼 폴더 (비우면 사용자 Downloads)

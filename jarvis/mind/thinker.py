@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix",
 ]
 
 
@@ -1848,6 +1848,47 @@ class Thinker:
             return Outcome(False, f"치지직 채널 정보를 못 읽었어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
 
     youtube_stats_factory = None   # 시험용
+
+    zabbix_factory = None   # 시험용
+
+    def _zabbix_client(self):
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.remote.zabbix import Zabbix
+
+        c = self.app.cfg.connect
+        tok = SecretStore(self.data_dir).get("zabbix:token")
+        if not c.zabbix_url or not tok:
+            return None
+        return (self.zabbix_factory or Zabbix)(c.zabbix_url, tok)
+
+    def _do_zabbix(self, a, u, text) -> Outcome:
+        """'자빅스 문제 보여줘', '자빅스 심각한 문제 생기면 알려줘'. 자빅스에서 아무것도 바꾸지 않음 (확인 처리도 안 함)."""
+        from jarvis.remote import zabbix as zb
+
+        c = self.app.cfg.connect
+        op = a.get("op") or "show"
+        lw = getattr(self.app, "livewatch", None)
+        w = getattr(lw, "zabbix", None)
+        if op == "watch_off":
+            zb.save_on(self.data_dir, False)
+            if w is not None:
+                w.stop()
+            return Outcome(True, "자빅스 알림을 껐어요.")
+        cl = self._zabbix_client()
+        if cl is None:
+            return Outcome(False, "자빅스 주소나 API 토큰이 없어요. 설정 `[connect] zabbix_url` 에 주소를 넣고 `연결.bat` 13번에서 토큰을 넣어 주세요.")
+        if op == "watch_on":
+            zb.save_on(self.data_dir, True)
+            sev = zb.SEVERITY[max(0, min(5, int(c.zabbix_alert_min)))]
+            if w is not None:
+                w.min_severity = int(c.zabbix_alert_min)
+                w.start()
+            return Outcome(True, f"자빅스에 {sev} 이상 문제가 새로 생기면 1~2분 안에 알려 드릴게요 (지금 열려 있는 건 빼고). 끄려면 \"자빅스 알림 그만\".")
+        try:
+            ps = cl.problems(int(a.get("min") or 0), limit=50)
+        except (OSError, RuntimeError, ValueError) as e:
+            return Outcome(False, f"자빅스에 붙지 못했어요 ({c.zabbix_url}): {e}")
+        return Outcome(True, zb.problems_text(ps))
 
     def _do_youtube_stats(self, a, u, text) -> Outcome:
         """'유튜브 구독자 몇 명이야', '최근 영상 조회수 알려줘' (공개 숫자, API 키)."""

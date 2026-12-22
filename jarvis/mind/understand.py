@@ -682,6 +682,16 @@ def rule_understand(text: str) -> dict:
         nick = nk.group(1).strip() if nk and not m and not re.search(r"(방금|아까|그|저|이|치지직|방송)$", nk.group(1).strip()) else ""
         out.update(intent="chzzk_chat", args={"op": "blind", "n": int(m.group(1)) if m else 0, "nick": nick})
         return out
+    if re.search(r"(자빅스|zabbix)", t, re.I):
+        if re.search(r"(알림|알려)", t) and re.search(r"(그만|끄|꺼|말아|하지\s*마|안\s*해도)", t):
+            out.update(intent="zabbix", args={"op": "watch_off"})
+        elif re.search(r"(생기면|뜨면|나면|올라오면)", t) and re.search(r"(알려|알림)", t) or re.search(r"알림\s*(켜|시작)", t):
+            out.update(intent="zabbix", args={"op": "watch_on"})
+        else:
+            sev = {"재해": 5, "disaster": 5, "심각": 4, "높음": 4, "high": 4, "보통": 3, "average": 3, "경고": 2, "warning": 2}
+            m = next((v for k, v in sev.items() if k in t.lower()), 0)
+            out.update(intent="zabbix", args={"op": "show", "min": m})
+        return out
     if re.search(r"(유튜브|유튭|youtube)", t, re.I) and re.search(r"(구독자|조회\s*수|조회수|영상\s*(통계|반응)|채널\s*(통계|정보|숫자))", t) \
             and not re.search(r"(채팅|슈퍼챗|썸네일|라이브\s*채팅)", t):
         out.update(intent="youtube_stats", args={"op": "videos" if re.search(r"(조회|영상)", t) else "subs"})

@@ -335,6 +335,14 @@ class LiveWatch:
         from jarvis.mind.followers import DailyFollowers
 
         self.followers = DailyFollowers(app)
+        from jarvis.remote import zabbix as zb
+
+        self.zabbix = zb.ProblemWatch(lambda: app.thinker._zabbix_client(), min_severity=int(getattr(app.cfg.connect, "zabbix_alert_min", 4)))
+        try:
+            if getattr(app.cfg.connect, "zabbix_url", "") and zb.load_on(app.cfg.data_dir):
+                self.zabbix.start()
+        except Exception as e:
+            log.info("자빅스 감시 시작 실패: %s", e)
         from jarvis.mind import mclog
 
         self.mclog = mclog.LogWatch()
@@ -371,6 +379,12 @@ class LiveWatch:
             self.followers.tick()
         except Exception as e:
             log.info("팔로워 수 기록 실패: %s", e)
+        try:   # 자빅스 새 문제 (1분마다)
+            m = self.zabbix.check()
+            if m:
+                self.notify(m)
+        except Exception as e:
+            log.info("자빅스 확인 실패: %s", e)
         try:   # 마크 서버 새 에러
             m = self.mclog.check()
             if m:
