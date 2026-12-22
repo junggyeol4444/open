@@ -73,15 +73,27 @@ class Proactive:
                 import logging
 
                 logging.getLogger(__name__).info("일정 확인 실패: %s", e)
-        if cc.notify_new_mail and reg.has(Kind.MAIL):
+        from jarvis.mind import mailvip
+
+        vips = mailvip.load(self.j.cfg.data_dir)
+        if (cc.notify_new_mail or vips) and reg.has(Kind.MAIL):
             try:
                 r = reg.get(Kind.MAIL).call(op="new_since_last")
                 items = r["items"]
-                if items:
+                vip_items = [m for m in items if mailvip.is_vip(str(m.get("sender", "")), vips)]
+                if items and cc.notify_new_mail:
                     self.j.thinker.last_mails = items
-                    lines = [f"{i}. {m['sender']} - {m['subject']}" for i, m in enumerate(items[:5], 1)]
+                    # 먼저 알릴 사람 메일을 맨 위에, ★ 표시
+                    items = vip_items + [m for m in items if m not in vip_items]
+                    lines = [f"{i}. {'★ ' if m in vip_items else ''}{m['sender']} - {m['subject']}" for i, m in enumerate(items[:5], 1)]
                     more = f"\n외 {len(items) - 5}통" if len(items) > 5 else ""
-                    out.append(Message(f"새 메일 {len(items)}통\n" + "\n".join(lines) + more, 0.8, "mail"))
+                    self.j.thinker.last_mails = items
+                    head = f"새 메일 {len(items)}통" + (f" (먼저 알릴 분 메일 {len(vip_items)}통)" if vip_items else "")
+                    out.append(Message(head + "\n" + "\n".join(lines) + more, 1.0 if vip_items else 0.8, "mail"))
+                elif vip_items:   # 새 메일 알림은 꺼 두셨어도 먼저 알릴 분 메일은
+                    self.j.thinker.last_mails = vip_items
+                    lines = [f"{i}. ★ {m['sender']} - {m['subject']}" for i, m in enumerate(vip_items[:5], 1)]
+                    out.append(Message(f"먼저 알릴 분 메일 {len(vip_items)}통\n" + "\n".join(lines), 1.0, "mail"))
             except Exception as e:
                 import logging
 

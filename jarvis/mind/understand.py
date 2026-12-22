@@ -478,6 +478,14 @@ def timer_args(t: str) -> dict:
 
 
 def mail_args(t: str) -> dict:
+    if re.search(r"(중요|먼저|바로)", t) and re.search(r"(보낸\s*사람|사람)\s*(목록|누구|보여)", t):
+        return {"op": "vip_list"}
+    m = re.search(r"^(.+?)\s*(한테서|에게서|에서|으로부터|한테|이|가)?\s*(온\s*)?(메일|이메일)\s*(이\s*|가\s*)?(오면|들어오면|도착하면)\s*(바로|먼저|꼭)?\s*(알려|말해)", t)
+    if m:
+        return {"op": "vip_add", "name": m.group(1).strip(" ,.")}
+    m = re.search(r"^(.+?)\s*(메일|이메일)\s*(알림|먼저\s*알리기|중요)\s*(에서)?\s*(빼|그만|꺼|지워|안\s*해)", t)
+    if m:
+        return {"op": "vip_remove", "name": m.group(1).strip(" ,.")}
     if re.search(r"(답장|회신)", t):
         m = re.search(r"(\d+)\s*번", t)
         return {"op": "reply", "number": int(m.group(1)) if m else 0, "text": t}
@@ -551,6 +559,30 @@ def topic_of(text: str) -> str:
     return ts[0] if ts else ""
 
 
+SHORTCUTS = [  # (말, 키, 이름) — 앞에 떠 있는 창에 누름
+    (r"저장", "ctrl+s", "저장"), (r"(실행\s*취소|되돌리기|방금\s*거\s*취소)", "ctrl+z", "실행 취소"),
+    (r"다시\s*실행", "ctrl+y", "다시 실행"), (r"(전체|모두)\s*선택", "ctrl+a", "전체 선택"),
+    (r"복사", "ctrl+c", "복사"), (r"붙여\s*넣기|붙여\s*넣어", "ctrl+v", "붙여넣기"), (r"잘라\s*내기|잘라\s*내", "ctrl+x", "잘라내기"),
+    (r"새\s*탭", "ctrl+t", "새 탭"), (r"탭\s*닫(기|아)?", "ctrl+w", "탭 닫기"), (r"새로\s*고침", "f5", "새로 고침"),
+    (r"찾기\s*창", "ctrl+f", "찾기 창"),
+]
+_SHORT_TAIL = r"\s*(줘|해|해\s*줘|해줘|해\s*주세요|눌러\s*줘|열어\s*줘|열어줘|해\s*봐|좀\s*해\s*줘)?\s*[.!]?$"
+
+
+def shortcut_args(t: str) -> dict | None:
+    """'저장해줘', '크롬에서 새 탭 열어줘'. 짧은 말만 (긴 말은 다른 뜻일 수 있어서)."""
+    m = re.match(r"^((?P<app>\S+)\s*(에서|창에서)\s*)?(이거\s*|지금\s*)?(?P<what>.+?)" + _SHORT_TAIL, t.strip())
+    if not m or len(t) > 30:
+        return None
+    what = m.group("what").strip()
+    if (m.group("app") or "") in ("화면", "여기", "거기", "브라우저에서"):   # '화면에서 저장 눌러줘'는 화면 보고 단추 누르기
+        return None
+    for pat, key, label in SHORTCUTS:
+        if re.fullmatch(pat + r"(\s*(하기|키))?", what):
+            return {"op": "shortcut", "key": key, "label": label, "app": (m.group("app") or "").strip()}
+    return None
+
+
 def rule_understand(text: str) -> dict:
     t = text.strip()
     out = {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}
@@ -576,6 +608,10 @@ def rule_understand(text: str) -> dict:
         or re.search(r"^(.+?)\s*(으로|로)\s*(창\s*)?(전환|넘어가)\s*(해|하자|줘)", t)
     if m and not re.search(r"(배치|모드|화면\s*보호기|언어|한영|키보드)", t):
         out.update(intent="window_focus", args={"name": m.group(1).strip(" ,.")})
+        return out
+    sc = shortcut_args(t)
+    if sc:
+        out.update(intent="act", args=sc)
         return out
     if "루틴" in t:
         r = routine_args(t)

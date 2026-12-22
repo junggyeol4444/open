@@ -95,6 +95,22 @@ def overlaps(items: list[dict]) -> list[tuple[dict, dict]]:
     return out
 
 
+_SELF = re.compile(r"^(나는|난|내가|저는|전|제가)\s|^(나|저)\s*(요즘|원래|보통|매일|항상)")
+_SELF_HINT = re.compile(r"(좋아해|좋아함|싫어해|싫어함|못\s*먹|안\s*먹|알레르기|매일|마다|항상|보통|주로|자주|원래|습관|취미|살아|다녀|일해|키워|타고\s*다)")
+
+
+def is_self_statement(text: str) -> bool:
+    """'난 매운 거 못 먹어', '나는 아침마다 커피 마셔' 같은 정결 님 자기 얘기 (물음·부탁은 아님)."""
+    t = text.strip()
+    if len(t) > 60 or re.search(r"(\?|뭐|어때|할까|해\s*줘|줘$|알려|찾아|보여|기억해)", t):
+        return False
+    return bool(_SELF.search(t)) and bool(_SELF_HINT.search(t))
+
+
+_YES = re.compile(r"^(응|어|네|예|그래|좋아|기억해|기억해\s*줘|ㅇㅇ|ㅇ|그래\s*줘|부탁해)\s*[.!~]?$")
+_NO = re.compile(r"^(아니|아니야|아뇨|됐어|괜찮아|하지\s*마|싫어|ㄴㄴ)\s*[.!~]?$")
+
+
 class Thinker:
     def __init__(
         self,
@@ -240,10 +256,24 @@ class Thinker:
         return "\n\n".join(outs)
 
     last_chat = None   # (정결 님 말, 자비스 대답, 시각): 바로 다음에 고쳐 주시면 다시 대답
+    pending_remember = None   # (기억할지 물어본 정결 님 말, 시각)
 
     def handle_one(self, text: str) -> str:
         self.last_input_time = time.time()
         self.wm.push("user", text, 0.7)
+        if self.pending_remember is not None:
+            said, t0 = self.pending_remember
+            self.pending_remember = None
+            if time.time() - t0 < 300:
+                if _YES.match(text.strip()):
+                    fact = f"[정결 님이 직접 말함] {said}"
+                    self.memory.add("user", text, meta={"intent": "remember_yes"})
+                    self.memory.add("fact", fact, meta={"fact": fact, "remember": True}, importance=1.0)
+                    self.memory.remember_fact(fact)
+                    return f"기억할게요: {said}"
+                if _NO.match(text.strip()):
+                    self.memory.add("user", text, meta={"intent": "remember_no"})
+                    return "알겠어요, 기억하지 않을게요."
         if self.last_chat and time.time() - self.last_chat[2] < 600 and is_correction(text):
             out = self._correct(text)
             if out is not None:
@@ -286,6 +316,10 @@ class Thinker:
         if not out.ok and action == "chat" and self.learner is not None:
             self.learner.want(u.get("topic") or goal)  # 답하지 못한 건 나중에 찾아서 배운다
         self.last_chat = (text, out.text, time.time()) if action == "chat" and out.ok and not private else None
+        if action == "chat" and out.ok and not private and is_self_statement(text) \
+                and not any(text.strip() in f for f in self.memory.facts(text, k=5)):
+            self.pending_remember = (text.strip(), time.time())
+            return out.text + "\n\n이 얘기 기억해 둘까요? ('응' 하시면 기억하고, '아니' 하시면 안 해요)"
         return out.text
 
     def _correct(self, note: str) -> str | None:
@@ -609,6 +643,8 @@ class Thinker:
         if op == "hotkey":
             ok = part.call(op="hotkey", key=a.get("key", ""))
             return Outcome(ok, f"{a.get('key')}를 눌렀어요." if ok else "멈춘 상태라 누르지 않았어요.")
+        if op == "shortcut":
+            return self._shortcut(part, a)
         if op == "scroll":
             ok = part.call(op="scroll", amount=int(a.get("amount", -5)))
             return Outcome(ok, "스크롤했어요." if ok else "멈춘 상태라 스크롤하지 않았어요.")
@@ -663,6 +699,21 @@ class Thinker:
             return Outcome(True, out)
         if op in ("send", "reply"):
             return self._mail_send(hub, a, text)
+        if op in ("vip_add", "vip_remove", "vip_list"):
+            from jarvis.mind import mailvip
+
+            d = self.data_dir
+            if op == "vip_list":
+                vs = mailvip.load(d)
+                return Outcome(True, ("새 메일이 오면 먼저 알릴 사람: " + ", ".join(vs)) if vs else "먼저 알릴 사람이 없어요. '김팀장 메일 오면 바로 알려줘'처럼 말해 주세요.")
+            name = str(a.get("name") or "").strip()
+            if not name:
+                return Outcome(False, "누구 메일인지 말해 주세요.")
+            if op == "vip_add":
+                mailvip.add(d, name)
+                note = "" if self.app.cfg.connect.notify_new_mail else " (새 메일 알림을 꺼 두셔도 이 사람 메일은 알려요)"
+                return Outcome(True, f"'{name}' 메일이 오면 바로 알려 드릴게요. 보낸 사람 이름이나 주소에 '{name}'이 들어가면 알려요.{note}")
+            return Outcome(True, f"'{name}' 을(를) 먼저 알릴 사람에서 뺐어요." if mailvip.remove(d, name) else f"'{name}' 은(는) 목록에 없어요.")
         if op in ("to_calendar", "to_todo"):
             return self._mail_to_plan(hub, op, int(a.get("number", 0)))
         return Outcome(False, "메일로 무엇을 할지 모르겠어요.")
@@ -2031,6 +2082,30 @@ class Thinker:
             return Outcome(False, f"치지직 채널 정보를 못 읽었어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
 
     youtube_stats_factory = None   # 시험용
+
+    fg_reader = None   # 시험용 (앞 창 읽기)
+
+    def _shortcut(self, part, a) -> Outcome:
+        """'저장해줘' -> 앞 창에 Ctrl+S. '크롬에서 새 탭 열어줘' -> 크롬 창을 앞으로 가져온 뒤.
+        자비스 채팅 창이 앞에 있으면 누르지 않음 (거기 누르면 소용없어서). 탭 닫기는 먼저 묻기."""
+        key, label, app = a["key"], a["label"], a.get("app", "")
+        if app:
+            got = self._do_window_focus({"name": app}, {}, "")
+            if not got.ok:
+                return got
+        read = self.fg_reader
+        if read is None:
+            from jarvis.core.foreground import foreground as read
+        fg = read() or {}
+        title = str(fg.get("title", ""))
+        if title.startswith("자비스") and not app:   # 채팅 창(index.html 제목 '자비스')에 누르면 소용없음
+            return Outcome(False, f"지금 앞에 자비스 채팅 창이 있어서 {label}을(를) 누르지 않았어요. 목소리로 말씀하시거나 "
+                                  f"'크롬에서 {label}해줘'처럼 창을 같이 말해 주세요.")
+        if key == "ctrl+w" and not self.gate.allow("close_tab", f"'{title[:40]}' 창의 탭을 닫을까요? (Ctrl+W)"):
+            return Outcome(False, "알겠어요, 탭을 닫지 않았어요.")
+        ok = part.call(op="hotkey" if "+" in key else "key", key=key)
+        where = f" ('{title[:40]}' 창)" if title else ""
+        return Outcome(ok, f"{key.upper().replace('CTRL', 'Ctrl')}({label})를 눌렀어요{where}." if ok else "멈춘 상태라 누르지 않았어요.")
 
     def _do_window_focus(self, a, u, text) -> Outcome:
         """'크롬 창 앞으로 가져와줘', '메모장으로 전환해줘'. 열려 있는 창만 (새로 켜지 않음)."""
