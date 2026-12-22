@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo",
 ]
 
 
@@ -139,6 +139,7 @@ class Thinker:
         from jarvis.mind.agent import BrowserAgent, ComputerAgent
 
         self.agent = ComputerAgent(registry, gate, memory, agent_max_steps)
+        self.agent.on_step = lambda line: self.gate.notify(line)   # 걸음마다 채팅 창에 알림
         self.browser_agent = BrowserAgent(registry, gate, memory, agent_max_steps)
         self.backups_dir = None  # app 이 정해 줌
         self.data_dir = None     # app 이 정해 줌 (배움 재료 창고)
@@ -845,6 +846,60 @@ class Thinker:
         return Outcome(True, f"{to} 에게 메일을 보냈어요. (제목: {subject or '(제목 없음)'})")
 
     # --- 일정 ------------------------------------------------------------
+    def _calendar_move(self, hub, a) -> Outcome:
+        """'내일 치과 일정 4시로 옮겨줘'. 늘 먼저 묻고 옮김. 길이는 그대로, 날을 말하지 않으면 원래 날 그대로."""
+        import re as re_
+        from datetime import datetime as dt_, timedelta as td_
+
+        from jarvis.mind.when import day_range, ko_day, parse_when
+
+        src, dst = str(a.get("src") or ""), str(a.get("dst") or "")
+        sw = parse_when(src)
+        if sw.day or sw.range_start:
+            start, end = day_range(sw)
+        else:   # 날을 말하지 않았으면 오늘부터 2주 안에서 찾음
+            start = _dt_now().replace(hour=0, minute=0, second=0, microsecond=0)
+            end = start + td_(days=14)
+        title = re_.sub(r"\s*(일정|약속|스케줄)\s*(을|를|은|는)?\s*$", "", self._event_title(src)).strip()
+        r = hub.call(op="events", start=start, end=end)
+        items = [e for e in r["items"] if not e.get("all_day")]
+        if sw.has_time:
+            items = [e for e in items if _dt_iso(e["start"]).strftime("%H:%M") == sw.start.strftime("%H:%M")]
+        cands = [e for e in items if title and (title in e["title"] or e["title"] in title)] if title else items
+        if not cands:
+            return Outcome(False, f"옮길 일정을 못 찾았어요 ({start:%m-%d}~{(end - td_(days=1)):%m-%d}, '{title or '제목 없음'}'). "
+                                  "하루 종일 일정이나 반복 일정은 옮기지 않아요.")
+        if len(cands) > 1:
+            return Outcome(False, "여러 개가 맞아요. 날짜나 제목을 더 자세히 말해 주세요.\n" + self._events_text(cands, start, end))
+        e = cands[0]
+        old_s, old_e = _dt_iso(e["start"]), _dt_iso(e["end"])
+        tw = parse_when(dst)
+        if not tw.has_time:
+            new_s = dt_.combine(tw.day, old_s.time()) if tw.day else None
+        elif re_.search(r"(오늘|내일|낼|모레|글피|주|요일|월|\d\s*일)", dst):
+            new_s = tw.start
+        else:
+            new_s = dt_.combine(old_s.date(), tw.start.time())
+        if new_s is None:
+            return Outcome(False, "몇 시로 옮길지 모르겠어요. '4시로 옮겨줘'처럼 말해 주세요.")
+        new_e = new_s + (old_e - old_s)
+        detail = (f"일정을 옮길까요? {e['title']} ({e['account']})\n"
+                  f"{ko_day(old_s)} {old_s:%H:%M}~{old_e:%H:%M} → {ko_day(new_s)} {new_s:%H:%M}~{new_e:%H:%M}")
+        try:
+            same = [x for x in hub.call(op="events", start=new_s.replace(hour=0, minute=0), end=new_s.replace(hour=0, minute=0) + td_(days=1))["items"]
+                    if x["id"] != e["id"] and not x.get("all_day") and _dt_iso(x["start"]) < new_e and new_s < _dt_iso(x["end"])]
+            if same:
+                detail += "\n그 시간에 있는 일정: " + ", ".join(f"{_dt_iso(x['start']):%H:%M}~{_dt_iso(x['end']):%H:%M} {x['title']}" for x in same[:3])
+        except Exception as ex:
+            log.info("겹치는 일정 확인 실패: %s", ex)
+        if not self.gate.allow("calendar_move", detail):
+            return Outcome(False, "알겠어요, 옮기지 않았어요.")
+        try:
+            hub.call(op="move", account=e["account"], event_id=e["id"], start=new_s, end=new_e)
+        except Exception as ex:
+            return Outcome(False, f"옮기지 못했어요: {ex}")
+        return Outcome(True, f"'{e['title']}' 일정을 {ko_day(new_s)} {new_s:%H:%M}~{new_e:%H:%M} 로 옮겼어요.")
+
     def _event_title(self, text: str) -> str:
         import re as re_
 
@@ -943,6 +998,8 @@ class Thinker:
             from jarvis.mind.when import ko_day
 
             return Outcome(True, f"{ev['account']}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
+        if a["op"] == "move":
+            return self._calendar_move(hub, a)
         if a["op"] == "delete":
             start, end = day_range(w)
             title = self._event_title(text)
@@ -2126,6 +2183,70 @@ class Thinker:
         if not be.focus(hwnd):
             return Outcome(False, f"'{title[:40]}' 창을 앞으로 못 가져왔어요. 윈도우가 다른 프로그램이 창을 바꾸는 걸 막았을 수 있어요 (작업 표시줄에서 깜빡일 수 있음).")
         return Outcome(True, f"'{title[:40]}' 창을 앞으로 가져왔어요." + (f" (같은 프로그램 창이 {len(wins)}개라 첫 번째)" if len(wins) > 1 else ""))
+
+    last_fact_list: list = []   # '나에 대해 뭐 기억해?'로 보여 준 (id, 글)
+
+    def _do_memory_view(self, a, u, text) -> Outcome:
+        """기억한 것을 번호와 함께 보여 줌 ('3번 기억 ~로 고쳐줘'로 고침)."""
+        from datetime import datetime as dt_
+
+        if a.get("fixed"):
+            rows = self.memory.fixed_facts(10)
+            if not rows:
+                return Outcome(True, "고친 기억이 없어요.")
+            return Outcome(True, "고친 기억 (예전 것은 지우지 않고 남겨 둠):\n" + "\n".join(
+                f"- {dt_.fromtimestamp(t):%m-%d %H:%M} '{old[:60]}' → '{new[:60]}'" for old, new, t in rows))
+        q = str(a.get("query") or "").strip()
+        rows = self.memory.fact_rows(q or None, 30)
+        if not rows:
+            return Outcome(True, f"'{q}' 에 대해 기억하는 게 없어요." if q else "아직 기억한 게 없어요. '~ 기억해줘'라고 말씀해 주시면 기억해요.")
+        self.last_fact_list = [(i, txt) for i, _t, txt in rows]
+        lines = [f"{'‘' + q + '’ 관련 ' if q else ''}기억하는 것 {len(rows)}개 (최근 것부터, 고치려면 '3번 기억 ~로 고쳐줘'):"]
+        lines += [f"{n}. {txt[:100]} ({dt_.fromtimestamp(t):%m-%d})" for n, (_i, t, txt) in enumerate(rows, 1)]
+        return Outcome(True, "\n".join(lines))
+
+    def _do_memory_fix(self, a, u, text) -> Outcome:
+        new = str(a.get("text") or "").strip()
+        if not new:
+            return Outcome(False, "무엇으로 고칠지 말씀해 주세요.")
+        if a.get("number"):
+            n = int(a["number"])
+            if not (1 <= n <= len(self.last_fact_list)):
+                return Outcome(False, "몇 번 기억인지 모르겠어요. 먼저 '나에 대해 뭐 기억해?'라고 해 주세요.")
+            fid, old = self.last_fact_list[n - 1]
+        else:
+            q = str(a.get("query") or "").strip()
+            rows = self.memory.fact_rows(q, 10) if q else []
+            if not rows:
+                return Outcome(False, f"'{q}' 이(가) 들어간 기억을 못 찾았어요. '나에 대해 뭐 기억해?'로 번호를 보고 고쳐 주세요.")
+            if len(rows) > 1:
+                self.last_fact_list = [(i, txt) for i, _t, txt in rows]
+                return Outcome(False, f"'{q}' 기억이 {len(rows)}개예요. 번호로 골라 주세요 ('2번 기억 ~로 고쳐줘'):\n"
+                               + "\n".join(f"{k}. {txt[:100]}" for k, (_i, _t, txt) in enumerate(rows, 1)))
+            fid, old = rows[0][0], rows[0][2]
+            new = f"[정결 님이 고쳐 줌] {q}: {new}" if q not in new else f"[정결 님이 고쳐 줌] {new}"
+        if not self.memory.fix_fact(fid, new):
+            return Outcome(False, "그 기억은 이미 고쳐졌거나 없어요. '나에 대해 뭐 기억해?'로 다시 봐 주세요.")
+        self.memory.add("fact", new, meta={"fact": new, "fixed_from": old}, importance=1.0)
+        self.last_fact_list = []
+        return Outcome(True, f"고쳤어요: '{old[:60]}' → '{new[:80]}' (예전 기억은 지우지 않고 '고쳐짐'으로 남겨 뒀어요)")
+
+    def _do_agent_redo(self, a, u, text) -> Outcome:
+        """'아까 한 거 다시 해줘': 마지막으로 끝까지 해낸 화면 조작의 목표와 걸음을 보여 주고, 다시 할지 묻는다.
+        걸음을 그대로 따라 누르지 않고, 지금 화면을 보면서 같은 목표를 다시 한다 (화면이 바뀌었을 수 있어서)."""
+        rec = self.memory.recent(1, kind="recipe")
+        if not rec:
+            return Outcome(False, "끝까지 해낸 화면 조작 기록이 아직 없어요.")
+        goal = rec[0].context
+        steps = list((rec[0].meta or {}).get("steps", []))
+        shown = "\n".join(steps[:12]) or "(걸음 기록 없음)"
+        if not self.gate.allow("computer_task_redo", f"아까 한 화면 조작 '{goal}' 을(를) 다시 할까요? 지난번 걸음:\n{shown}"):
+            return Outcome(False, "알겠어요, 다시 하지 않았어요.")
+        if self._part(Kind.LANGUAGE) is None:
+            return Outcome(False, "여러 걸음 화면 조작은 언어 부품(Ollama)이 켜져 있어야 해요.")
+        r = self.agent.run(goal)
+        body = "\n".join(r.steps) or "(한 일 없음)"
+        return Outcome(r.ok, f"'{goal}' 다시 했어요: {r.reason}\n{body}" if r.ok else f"'{goal}' 을(를) 다시 못 끝냈어요: {r.reason}\n{body}")
 
     def _do_recall(self, a, u, text) -> Outcome:
         """'어제 내가 뭐라고 했지?': 기억에 남은 말 그대로 보여 줌 (요약·지어내기 없음)."""

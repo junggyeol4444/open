@@ -142,6 +142,34 @@ class CalDavBackend(_Backend):
                 continue
         raise RuntimeError(f"{self.name}: 그 일정을 못 찾았어요")
 
+    def move(self, event_id: str, start: datetime, end: datetime) -> None:
+        """시각 옮기기: 일정의 DTSTART/DTEND 를 바꿔 save() (caldav 안내서의 edit_icalendar_instance 방식).
+        반복 일정은 하나만 옮길지 전체를 옮길지 정해야 해서 옮기지 않음."""
+        for cal in self._cals():
+            try:
+                ev = cal.event_by_uid(event_id)
+            except Exception:
+                continue
+
+            def _set(comp):
+                if comp.get("rrule") is not None or comp.get("recurrence-id") is not None:
+                    raise RuntimeError("반복 일정은 옮기지 않아요 (캘린더 앱에서 옮겨 주세요)")
+                for key, val in (("dtstart", start), ("dtend", end)):
+                    if key in comp:
+                        del comp[key]
+                    comp.add(key, val)
+                if "duration" in comp:
+                    del comp["duration"]
+
+            if hasattr(ev, "edit_icalendar_instance"):
+                with ev.edit_icalendar_instance() as ical:
+                    _set(next(c for c in ical.subcomponents if c.name == "VEVENT"))
+            else:   # caldav 1.x
+                _set(ev.icalendar_component)
+            ev.save()
+            return
+        raise RuntimeError(f"{self.name}: 그 일정을 못 찾았어요")
+
 
 class IcsBackend(_Backend):
     writable = False
@@ -197,6 +225,11 @@ class GoogleBackend(_Backend):
     def delete(self, event_id: str) -> None:
         _http_json(f"{self.BASE}{self._cal()}/events/{urllib.parse.quote(event_id, safe='')}", self._token(), "DELETE")
 
+    def move(self, event_id: str, start: datetime, end: datetime) -> None:
+        # Events: patch (PATCH .../calendars/calendarId/events/eventId), 보낸 칸만 바뀜
+        body = {"start": {"dateTime": start.isoformat()}, "end": {"dateTime": end.isoformat()}}
+        _http_json(f"{self.BASE}{self._cal()}/events/{urllib.parse.quote(event_id, safe='')}", self._token(), "PATCH", body)
+
 
 class MicrosoftBackend(_Backend):
     BASE = "https://graph.microsoft.com/v1.0/me"
@@ -229,6 +262,12 @@ class MicrosoftBackend(_Backend):
 
     def delete(self, event_id):
         _http_json(f"{self.BASE}/events/{urllib.parse.quote(event_id, safe='')}", self._token(), "DELETE")
+
+    def move(self, event_id, start, end):
+        # Update event (PATCH /me/events/{id}), Calendars.ReadWrite, 시각은 UTC 로 보냄
+        fmt = lambda d: {"dateTime": d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": "UTC"}
+        _http_json(f"{self.BASE}/events/{urllib.parse.quote(event_id, safe='')}", self._token(), "PATCH",
+                   {"start": fmt(start), "end": fmt(end)})
 
 
 BACKENDS = {"caldav": CalDavBackend, "ics": IcsBackend, "google": GoogleBackend, "microsoft": MicrosoftBackend}
@@ -287,6 +326,12 @@ class CalendarHub(Part):
                     b.delete(kw["event_id"])
                     return True
             raise RuntimeError("지울 수 있는 캘린더가 없어요")
+        if op == "move":
+            for b in self.backends(account):
+                if b.writable and hasattr(b, "move"):
+                    b.move(kw["event_id"], _local(kw["start"]), _local(kw["end"]))
+                    return True
+            raise RuntimeError("일정을 옮길 수 있는 캘린더가 없어요 (일정 주소는 보기만 돼요)")
         if op == "upcoming":
             # 먼저 알려 주기: minutes 안에 시작하는 일정 중 아직 안 알린 것
             now = datetime.now(LOCAL_TZ)

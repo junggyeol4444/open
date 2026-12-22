@@ -38,6 +38,14 @@ class ComputerAgent:
         self.gate = gate
         self.memory = memory
         self.max_steps = max_steps
+        self.on_step = None   # 걸음마다 진행을 알릴 곳 (채팅 창 알림)
+
+    def _tell(self, line: str) -> None:
+        if self.on_step is not None:
+            try:
+                self.on_step(line)
+            except Exception as e:
+                log.info("진행 알림 실패: %s", e)
 
     # --- 보기 ------------------------------------------------------------
     def observe(self) -> tuple[str, list]:
@@ -121,6 +129,7 @@ class ComputerAgent:
                 if not ok and rechecks < 2:
                     rechecks += 1
                     steps.append(f"{i + 1}. 다 했다고 봤는데 화면으로는 아직 아님: {no_why[:80]} -> 이어서")
+                    self._tell(f"[화면 조작] {steps[-1]}")
                     continue
                 if steps:
                     self.memory.add("recipe", goal, meta={"steps": steps[-12:]}, importance=0.6)
@@ -133,6 +142,7 @@ class ComputerAgent:
                 return AgentResult(False, steps, "같은 화면에서 같은 걸음을 세 번 되풀이해서 멈췄어요. 화면이 안 바뀌는 것 같아요.")
             ok, desc = self._step(hand, do, d, elements)
             steps.append(f"{i + 1}. {desc} -> {'성공' if ok else '실패'}")
+            self._tell(f"[화면 조작] {steps[-1]}")
             self.memory.add("action", f"[화면 조작] {goal} | {view[:300]}", f"agent_{do}", None,
                             1.0 if ok else 0.0, 0.0, 0.3, meta={"text": goal, "result": desc})
             if not ok and self.gate.stopped and not self.gate.allow("computer_task", f"하던 일 이어서 하기: {goal}"):

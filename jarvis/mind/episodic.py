@@ -58,6 +58,11 @@ CREATE TABLE IF NOT EXISTS long_term (
     source_episode INTEGER,
     uses INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS fact_fixes (
+    old_id INTEGER PRIMARY KEY,
+    new_text TEXT NOT NULL,
+    t REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS vectors (
     owner TEXT NOT NULL,
     ref_id INTEGER NOT NULL,
@@ -300,7 +305,7 @@ class EpisodicMemory:
             return False
 
     def facts(self, query: str | None = None, k: int = 5) -> list[str]:
-        rows = self.db.execute("SELECT id, text FROM long_term ORDER BY id DESC").fetchall()
+        rows = self.db.execute("SELECT id, text FROM long_term WHERE id NOT IN (SELECT old_id FROM fact_fixes) ORDER BY id DESC").fetchall()
         if query is None:
             return [t for _, t in rows[:k]]
         score = {i: overlap(query, t) for i, t in rows}
@@ -313,6 +318,33 @@ class EpisodicMemory:
             self.db.executemany("UPDATE long_term SET uses=uses+1 WHERE id=?", [(i,) for i, _ in hits])
             self.db.commit()
         return [t for _, t in hits]
+
+    def fact_rows(self, query: str | None = None, limit: int = 30) -> list[tuple[int, float, str]]:
+        """(id, 시각, 글) 고쳐서 바뀐 것은 뺌, 최근 것부터. query 가 있으면 그 말이 들어간 것만."""
+        sql = "SELECT id, t, text FROM long_term WHERE id NOT IN (SELECT old_id FROM fact_fixes)"
+        args: tuple = ()
+        if query:
+            sql += " AND text LIKE ?"
+            args = (f"%{query}%",)
+        return self.db.execute(sql + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
+
+    def fix_fact(self, old_id: int, new_text: str) -> bool:
+        """기억 고치기: 예전 기억은 지우지 않고 '고쳐짐' 표시만 하고(fact_fixes), 새 기억을 넣는다."""
+        new_text = new_text.strip()
+        row = self.db.execute("SELECT text FROM long_term WHERE id=? AND id NOT IN (SELECT old_id FROM fact_fixes)", (old_id,)).fetchone()
+        if row is None or not new_text:
+            return False
+        self.db.execute("INSERT OR REPLACE INTO fact_fixes(old_id,new_text,t) VALUES(?,?,?)", (old_id, new_text, time.time()))
+        self.db.commit()
+        if not self.remember_fact(new_text):   # 같은 글이 이미 있으면 그걸 씀
+            self.db.execute("DELETE FROM fact_fixes WHERE old_id IN (SELECT id FROM long_term WHERE text=?)", (new_text,))
+            self.db.commit()
+        return True
+
+    def fixed_facts(self, limit: int = 10) -> list[tuple[str, str, float]]:
+        """(예전 기억, 고친 기억, 고친 때) 최근 것부터."""
+        return self.db.execute("SELECT l.text, f.new_text, f.t FROM fact_fixes f JOIN long_term l ON l.id=f.old_id ORDER BY f.t DESC LIMIT ?",
+                               (limit,)).fetchall()
 
     def forget_fact(self, text_part: str) -> int:
         cur = self.db.execute("DELETE FROM long_term WHERE text LIKE ?", (f"%{text_part}%",))

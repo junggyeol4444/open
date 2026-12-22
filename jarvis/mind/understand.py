@@ -502,7 +502,24 @@ def mail_args(t: str) -> dict:
     return {"op": "recent", "unread_only": not re.search(r"(전부|다\s*보여|모든|최근)", t)}
 
 
+_MOVE_TO = re.compile(r"((?:(?:오늘|내일|낼|모레|글피|다음\s*주|담주|이번\s*주)\s*)?(?:[월화수목금토일]요일\s*)?(?:\d{1,2}\s*월\s*)?(?:\d{1,2}\s*일\s*)?"
+                      r"(?:오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?"
+                      r"|(?:오늘|내일|낼|모레|글피|다음\s*주\s*[월화수목금토일]요일|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일))"
+                      r"\s*(으로|로)\s*(옮겨|바꿔|변경|미뤄|당겨|옮기|이동)")
+
+
+def move_args(t: str) -> dict | None:
+    """'내일 치과 일정 4시로 옮겨줘' → 옮길 일정(앞부분)과 새 시각(뒷부분)."""
+    m = _MOVE_TO.search(t)
+    if not m or not re.search(r"(일정|약속|스케줄|회의|미팅)", t[:m.start()]):
+        return None
+    return {"op": "move", "text": t, "src": t[:m.start()].strip(), "dst": m.group(1).strip()}
+
+
 def calendar_args(t: str) -> dict:
+    mv = move_args(t)
+    if mv:
+        return mv
     if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
         return {"op": "conflicts", "text": t}
     if re.search(r"(다음|가장\s*가까운|제일\s*빠른|곧\s*있는)\s*(일정|약속|스케줄)", t) and not re.search(r"다음\s*(주|달|날)", t) \
@@ -597,6 +614,23 @@ def rule_understand(text: str) -> dict:
         return out
     if m and re.search(r"할\s*일", t) and re.search(r"(넣|추가|등록|만들|로)", t):
         out.update(intent="mail", args={"op": "to_todo", "number": int(m.group(1))})
+        return out
+    if re.search(r"(아까|방금|지난번|전에|저번에)\s*(한|했던|해\s*준|해준)\s*(거|것|일|화면\s*조작)\S*\s*(다시|한\s*번\s*더|또)", t):
+        out.update(intent="agent_redo", args={})
+        return out
+    m = re.search(r"(\d+)\s*번\s*기억\s*(을|를|은|는)?\s*[\"'“‘]?(.+?)[\"'”’]?\s*(으로|로|라고)\s*(고쳐|바꿔|수정)", t)
+    if m:
+        out.update(intent="memory_fix", args={"number": int(m.group(1)), "text": m.group(3).strip()})
+        return out
+    m = re.search(r"^(.+?)\s*(에\s*대한\s*|관련\s*)?기억\s*(을|를|은|는)?\s*[\"'“‘]?(.+?)[\"'”’]?\s*(으로|로|라고)\s*(고쳐|바꿔|수정)", t)
+    if m and not re.search(r"(메일|일정|파일)", m.group(1)):
+        out.update(intent="memory_fix", args={"query": m.group(1).strip(" ,."), "text": m.group(4).strip()})
+        return out
+    if re.search(r"((나|저|정결)\S*\s*(에\s*대해서?|에\s*관해서?|관련)\s*(뭐|뭘|무엇|어떤\s*걸|어떤\s*거|얼마나)?\s*(기억|알고|아는)"
+                 r"|기억(하는|한|하고\s*있는)\s*(거|것|게)\s*(보여|알려|뭐|다)|기억\s*(목록|리스트)|고친\s*기억|(관련|에\s*대한)\s*기억\s*(보여|알려|있어|뭐))", t):
+        m = re.search(r"^(.+?)\s*(에\s*대한|관련)\s*기억", t)
+        q = m.group(1).strip() if m and not re.search(r"^(나|저|정결)", m.group(1).strip()) else ""
+        out.update(intent="memory_view", args={"query": q, "fixed": bool(re.search(r"고친", t))})
         return out
     if re.search(r"(뭐라고\s*(했|하더|말했)|무슨\s*(말|얘기|이야기)\s*(했|나눴|하더)|(얘기|이야기|말)\s*(했던|한)\s*(거|것|내용)|나눈\s*(대화|얘기)|대화\s*(기록|내용)\s*(찾|보여|알려))", t) \
             and re.search(r"(\?|찾아|보여|알려|뭐였|더라|했지|했었지|했나|했어\?)", t) \
@@ -1061,6 +1095,9 @@ def rule_understand(text: str) -> dict:
         return out
     if _FILE.search(t) and re.search(r"(찾아|어디|있어\?|찾기)", t):
         out.update(intent="find_file", args=find_file_args(t))
+        return out
+    if move_args(t) and not re.search(r"(매일|매주|마다)", t):
+        out.update(intent="calendar", args=move_args(t))
         return out
     if _CAL.search(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=calendar_args(t))
