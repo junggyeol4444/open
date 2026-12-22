@@ -117,6 +117,14 @@ class Initiative:
                     lines.append(f"안 읽은 메일: {m['sender']} - {m['subject']} ({m['date']})")
             except Exception as e:
                 log.info("상황: 메일 못 읽음 %s", e)
+        self.todos_due = []   # (줄 번호, 기한, 할 일)
+        try:
+            for tid, ttext, due, _t in self.j.memory.todos()[:10]:
+                if due:
+                    lines.append(f"할 일(기한 {datetime.fromtimestamp(due):%m-%d %H:%M}): {ttext}")
+                    self.todos_due.append((len(lines), datetime.fromtimestamp(due), ttext))
+        except Exception as e:
+            log.info("상황: 할 일 못 봄 %s", e)
         for sid, kind, text, every, nxt in self.j.memory.schedules()[:5]:
             lines.append(f"예약: {every} {text} (다음 {datetime.fromtimestamp(nxt):%m-%d %H:%M})")
         facts = list(dict.fromkeys(self.j.memory.facts(None, k=12) + self.j.memory.facts("습관 추정", k=8)))
@@ -167,7 +175,7 @@ class Initiative:
         return out
 
     def rules(self, now: datetime) -> list[Idea]:
-        """언어 모델이 놓쳐도 꼭 말할 것: 3시간 안에 시작하는 일정 (종일 일정 제외).
+        """언어 모델이 놓쳐도 꼭 말할 것: 3시간 안에 시작하는 일정 (종일 일정 제외), 기한이 다가온·지난 할 일.
         15분 전 알림(connected_news)과 별개로, 준비할 시간이 있게 미리 말한다."""
         out = []
         for n, st, title, loc, all_day in getattr(self, "events", []):
@@ -178,6 +186,15 @@ class Initiative:
             left = (f"{h}시간 " if h else "") + (f"{m}분" if m else "")
             where = f" {loc}" if loc else ""
             out.append(Idea(f"{left.strip()} 뒤 {st:%H:%M}에{where} '{title}' 일정이 있어요.", "곧 시작하는 일정", [n], 0.8))
+        # 기한이 하루 안에 다가오거나 사흘 안에 지난 할 일 (같은 말은 24시간 안에 다시 안 함: filter)
+        for n, due, ttext in getattr(self, "todos_due", []):
+            hours = (due - now).total_seconds() / 3600
+            if 0 <= hours <= 24:
+                day = "오늘" if due.date() == now.date() else "내일"
+                out.append(Idea(f"'{ttext}' 할 일 기한이 {day} {due:%H:%M}이에요.", "기한이 다가온 할 일", [n], 0.75))
+            elif -72 <= hours < 0:
+                out.append(Idea(f"'{ttext}' 할 일 기한이 {due:%m월 %d일 %H:%M}로 지났어요. 끝냈으면 '할 일 끝냈어'라고 말씀해 주세요.",
+                                "기한이 지난 할 일", [n], 0.7))
         # 오늘 비·눈 소식이 있고, 오늘 밖에 나가는 일정(장소 있음)이 있으면 우산 말하기
         w = getattr(self, "weather", None)
         if w and w.get("wet") and any(loc and 0 <= (st - now).total_seconds() / 3600 <= 14 and not all_day

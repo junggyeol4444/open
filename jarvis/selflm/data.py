@@ -5,6 +5,8 @@
 - chat    : 질문 = "[chat]\\n" + 정결 님 말, 답 = 자비스 대답 (잘 된 것만)
 - web     : 질문 = "[read]\\n" + 제목, 답 = 본문 조각 (글 자체를 배우기)
 - demo    : 질문 = "[watch]\\n" + 화면 상태, 답 = 정결 님이 한 조작 (보고 배우기)
+- fix     : 질문 = "[chat]\\n" + 처음 질문, 답 = 고쳐 주신 뒤 다시 한 대답 (두 번 넣어 더 무겁게).
+            틀렸다고 하신 대답은 teacher·chat 에서 빼고 배운다.
 """
 
 from __future__ import annotations
@@ -32,15 +34,22 @@ def prompt_of(mode: str, text: str = "", content: str = "", context: str = "", l
 
 def examples(data_dir, limit_prompt: int = 700, limit_answer: int = 300):
     """(종류, 질문 bytes, 답 bytes) 를 하나씩."""
+    fixes = [r for r in read(data_dir, "fix") if r.get("user") and r.get("right")]
+    wrong = {(r.get("wrong") or "").strip() for r in fixes} - {""}
+    for r in fixes:
+        p = prompt_of("chat", r["user"], limit=limit_prompt)
+        a = r["right"].encode("utf-8")[:limit_answer]
+        yield "fix", p, a
+        yield "fix", p, a
     for r in read(data_dir, "teacher"):
         mode = r.get("mode", "")
         out = to_text(r.get("out", ""))
-        if not out:
+        if not out or (mode == "chat" and out.strip() in wrong):
             continue
         p = prompt_of(mode, r.get("text", ""), r.get("content", ""), r.get("context", ""), limit_prompt)
         yield mode, p, out.encode("utf-8")[:limit_answer]
     for r in read(data_dir, "chat"):
-        if r.get("user") and r.get("reply") and r.get("ok"):
+        if r.get("user") and r.get("reply") and r.get("ok") and r["reply"].strip() not in wrong:
             yield "chat_log", prompt_of("chat", r["user"], limit=limit_prompt), r["reply"].encode("utf-8")[:limit_answer]
     for r in read(data_dir, "web"):
         text = r.get("text", "")

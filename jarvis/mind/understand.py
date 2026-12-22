@@ -682,6 +682,10 @@ def rule_understand(text: str) -> dict:
         nick = nk.group(1).strip() if nk and not m and not re.search(r"(방금|아까|그|저|이|치지직|방송)$", nk.group(1).strip()) else ""
         out.update(intent="chzzk_chat", args={"op": "blind", "n": int(m.group(1)) if m else 0, "nick": nick})
         return out
+    if re.search(r"(자체\s*(언어\s*)?모델|selflm)", t, re.I) and not re.search(r"(만들어|코드|짜\s*줘)", t) \
+            or re.search(r"(너|자비스)\S*\s*(얼마나|많이|어디까지)\s*(컸|자랐|배웠|성장|똑똑해)", t):
+        out.update(intent="selflm_status", args={})
+        return out
     if re.search(r"(자빅스|zabbix)", t, re.I):
         if re.search(r"(알림|알려)", t) and re.search(r"(그만|끄|꺼|말아|하지\s*마|안\s*해도)", t):
             out.update(intent="zabbix", args={"op": "watch_off"})

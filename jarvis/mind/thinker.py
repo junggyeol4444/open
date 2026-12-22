@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status",
 ]
 
 
@@ -50,6 +50,24 @@ class Outcome:
     ok: bool
     text: str
     data: dict = field(default_factory=dict)
+
+
+_CORRECTION = re.compile(r"^\s*(아니(야|요|라|고|지)?\b|아니[,.]|그게\s*아니(라|고)|그거\s*말고|틀렸(어|어요|잖아)|아닌데|잘못\s*(알|말|대답))")
+
+
+def is_correction(text: str) -> bool:
+    """바로 앞 대답을 고쳐 주는 말인지. '아니야'처럼 짧은 건 고칠 내용이 없어서 아님(그건 그냥 지적)."""
+    t = text.strip()
+    if not _CORRECTION.search(t):
+        return False
+    rest = _CORRECTION.sub("", t, count=1).strip(" ,.!?~")
+    if re.match(r"(근데|그런데|그나저나|그건\s*그렇고)", rest):   # '아니 근데 ~' 는 말 돌리기
+        return False
+    if len(rest) < 4:
+        return False
+    from jarvis.mind.understand import rule_understand
+
+    return rule_understand(rest).get("intent") in ("chat", "feedback")   # '아니, 메일 보여줘' 같은 새 부탁은 평소대로
 
 
 class Thinker:
@@ -196,9 +214,15 @@ class Thinker:
             prev = r
         return "\n\n".join(outs)
 
+    last_chat = None   # (정결 님 말, 자비스 대답, 시각): 바로 다음에 고쳐 주시면 다시 대답
+
     def handle_one(self, text: str) -> str:
         self.last_input_time = time.time()
         self.wm.push("user", text, 0.7)
+        if self.last_chat and time.time() - self.last_chat[2] < 600 and is_correction(text):
+            out = self._correct(text)
+            if out is not None:
+                return out
         u = self.understand(text)
         self.memory.add("user", text, meta={"intent": u.get("intent"), "topic": u.get("topic")})
 
@@ -236,7 +260,34 @@ class Thinker:
             append(self.data_dir, "chat", {"user": text, "reply": out.text, "action": action, "ok": out.ok})
         if not out.ok and action == "chat" and self.learner is not None:
             self.learner.want(u.get("topic") or goal)  # 답하지 못한 건 나중에 찾아서 배운다
+        self.last_chat = (text, out.text, time.time()) if action == "chat" and out.ok and not private else None
         return out.text
+
+    def _correct(self, note: str) -> str | None:
+        """'아니, 그게 아니라 ~' : 바로 앞 대화 대답을 고쳐 주신 것. 고친 내용을 받아 처음 질문에 다시 대답하고,
+        (처음 질문 -> 고친 대답)을 배움 재료(fix)로 남긴다. 틀린 대답은 학습에서 빠진다 (selflm/data.py)."""
+        q, wrong, _ = self.last_chat
+        lang = self._part(Kind.LANGUAGE)
+        if lang is None:
+            return None
+        self._feedback(-1)   # 앞 대답은 틀린 걸로
+        ctx = (self._context_for_chat(q) + "\n\n[처음 질문]\n" + q + "\n[자비스가 한 대답(틀렸다고 하심)]\n" + wrong
+               + "\n[정결 님이 고쳐 주신 말]\n" + note)
+        try:
+            right = str(lang.call(mode="chat", text=q, context=ctx + "\n\n고쳐 주신 말을 받아들여 처음 질문에 다시 대답해. "
+                                  "틀렸던 점을 한 문장으로 인정하고, 고쳐 주신 말에 없는 사실은 지어내지 마."))
+        except Exception as e:
+            log.info("고쳐 대답하기 실패: %s", e)
+            return None
+        self.memory.add("user", note, meta={"intent": "correction"})
+        self.memory.add("assistant", right)
+        self.memory.add("fix", f"{q} -> {right}", meta={"question": q, "wrong": wrong[:500], "note": note}, importance=0.9)
+        if self.data_dir is not None:
+            from jarvis.mind.corpus import append
+
+            append(self.data_dir, "fix", {"user": q, "wrong": wrong, "note": note, "right": right})
+        self.last_chat = (q, right, time.time())
+        return right
 
     def choose(self, u: dict, context: str) -> tuple[str, float]:
         intent = u.get("intent", "chat")
@@ -1848,6 +1899,18 @@ class Thinker:
             return Outcome(False, f"치지직 채널 정보를 못 읽었어요: {e} (`연결.bat` 치지직에서 '{need}' 권한이 필요해요)")
 
     youtube_stats_factory = None   # 시험용
+
+    def _do_selflm_status(self, a, u, text) -> Outcome:
+        """'자체 모델 얼마나 컸어?': 크기, 배운 양, 일 종류별 Qwen3 와 같은 비율, 넘겨받은 일, 고쳐 주신 대화 수."""
+        rep = self.app.selflm_report() if hasattr(self.app, "selflm_report") else "자체 모델 상태를 못 읽었어요."
+        n_fix = 0
+        if self.data_dir is not None:
+            from jarvis.mind.corpus import read
+
+            n_fix = sum(1 for _ in read(self.data_dir, "fix"))
+        if n_fix:
+            rep += f"\n고쳐 주신 대화 {n_fix}개를 다음 학습 때 더 무겁게 배워요."
+        return Outcome(True, rep)
 
     zabbix_factory = None   # 시험용
 
