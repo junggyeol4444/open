@@ -870,6 +870,16 @@ def rule_understand(text: str) -> dict:
             body = next((g for g in (m.groups() if m else ()) if g), "")
             out.update(intent="memo", args={"op": "add", "text": body.strip(" .")})
         return out
+    if re.search(r"플러그인", t) and re.search(r"(플러그인\s*(목록|리스트|뭐\s*있|버전)|(설치|깔려|들어)\S*\s*(있는|된)\s*플러그인)", t):
+        out.update(intent="plugin", args={"op": "list"})
+        return out
+    if re.search(r"(plugin\.yml|플러그인\s*(설정|yml))", t, re.I) and re.search(r"(점검|확인|검사|봐|살펴|맞는지|틀린)", t):
+        m = find_path(t)
+        f = m.group(1) if m else ""
+        f = re.split(r"\s+(?:paper-)?plugin\.yml", f, flags=re.I)[0]
+        f = re.sub(r"\s+[가-힣].*$", "", f).strip()
+        out.update(intent="plugin", args={"op": "check", "folder": f})
+        return out
     if _PLUGIN.search(t):
         build = bool(re.search(r"(빌드|컴파일)", t))
         dep = bool(re.search(r"(올려|배포|적용|넣어|설치)", t))

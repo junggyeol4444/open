@@ -54,7 +54,7 @@ _UNDERSTAND = (
     'calc(계산·단위 바꾸기, 환율 제외): args {}. '
     'evening(하루 마무리: 끝낸 일·남은 일·내일 일정): args {}. '
     'organize(다운로드 폴더 종류별 정리, 옮기기만): args {"op": "downloads"|"undo", "older_days": 며칠 지난 것만}. '
-    'plugin(마크 플러그인 빌드·서버 plugins 폴더에 올리기): args {"op": "build"|"deploy"|"both", "folder": 프로젝트 폴더}. '
+    'plugin(마크 플러그인 빌드·서버 plugins 폴더에 올리기): args {"op": "build"|"deploy"|"both"|"check"|"list", "folder": 프로젝트 폴더}. check = plugin.yml 점검, list = 서버 플러그인 목록. '
     'screen_translate(화면 글자를 한국어로 번역): args {}. '
     'memo(메모 남기기·보기·찾기): args {"op": "add"|"list"|"find", "text": 글, "query": 찾을 말}. '
     'stream_prep(방송 전 점검: OBS·마이크·저장 공간·채팅 연결·오늘 일정): args {}. '

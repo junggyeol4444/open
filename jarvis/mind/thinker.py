@@ -2322,7 +2322,16 @@ class Thinker:
         from jarvis.mind import plugin as pl
 
         c = self.app.cfg.connect
+        if a.get("op") == "list":
+            from jarvis.mind import pluginyml
+
+            if not c.mc_plugins_dir:
+                return Outcome(False, "서버 plugins 폴더를 몰라요. 설정 `[connect] mc_plugins_dir` 에 넣어 주세요 (예: D:\\server\\plugins).")
+            return Outcome(True, pluginyml.server_plugins(P_(c.mc_plugins_dir)))
         folder = a.get("folder") or c.plugin_project
+        if folder and P_(folder).name.lower().endswith("plugin.yml") and "src" in P_(folder).parts:
+            parts = P_(folder).parts   # ...\프로젝트\src\main\resources\plugin.yml -> 프로젝트
+            folder = str(P_(*parts[: len(parts) - 1 - parts[::-1].index("src")]))
         if not folder:
             return Outcome(False, "어느 프로젝트 폴더인지 몰라요. 예: 'D:\\dev\\TowerCore 플러그인 빌드해줘' (한 번 말하면 기억해요)")
         proj = P_(folder)
@@ -2333,6 +2342,13 @@ class Thinker:
             self.memory.remember_fact(f"마크 플러그인 프로젝트 폴더: {proj}")
         lines = []
         op = a.get("op", "build")
+        if op == "check":
+            from jarvis.mind import pluginyml
+
+            kind, probs = pluginyml.check_project(proj)
+            if not probs:
+                return Outcome(True, f"{proj.name} 의 {kind} 를 봤는데 고칠 곳이 없어요 (꼭 있어야 하는 값, main 클래스 파일, getCommand 명령어 이름).")
+            return Outcome(True, f"{proj.name} 플러그인 설정에서 살펴볼 것 {len(probs)}개:\n" + "\n".join(f"- {p}" for p in probs))
         if op in ("build", "both"):
             cmd = pl.build_command(proj)
             if cmd is None:
@@ -2340,9 +2356,16 @@ class Thinker:
             if not self.gate.allow("run_command", f"{proj} 에서 `{' '.join(P_(cmd[0]).name if i == 0 else x for i, x in enumerate(cmd))}` 로 빌드할까요?"):
                 return Outcome(False, "알겠어요, 빌드하지 않았어요.")
             ok, log_ = pl.build(proj, cmd, run=self.plugin_run)
+            try:
+                from jarvis.mind import pluginyml
+
+                _, probs = pluginyml.check_project(proj)
+            except Exception:
+                probs = []
+            note = ("\nplugin.yml 에서 살펴볼 것: " + "; ".join(probs)) if probs else ""
             if not ok:
-                return Outcome(False, "빌드가 실패했어요:\n" + log_)
-            lines.append("빌드 성공.")
+                return Outcome(False, "빌드가 실패했어요:\n" + log_ + note)
+            lines.append("빌드 성공." + note)
         jar = pl.find_jar(proj)
         if jar is None:
             return Outcome(False, " ".join(lines) + " 만들어진 jar 를 build/libs 나 target 에서 못 찾았어요.")
