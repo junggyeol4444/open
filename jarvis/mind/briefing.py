@@ -1,6 +1,6 @@
 """상황 보고 ("자비스, 오늘 어때?" / 아침에 PC 를 처음 켰을 때 먼저).
 
-날씨, 오늘 남은 일정, 안 읽은 메일, 오늘 알림·예약, 어제 하다 만 일을 한 번에 모아 짧게 말한다.
+날씨, 오늘 남은 일정, 안 읽은 메일, 오늘 알림·예약, 서버(자빅스·마크 로그·월드 백업), 어제 하다 만 일을 한 번에 모아 짧게 말한다.
 부품이 없거나 실패한 칸은 빼고 말한다 (지어내지 않음).
 """
 
@@ -47,6 +47,13 @@ def gather(j, now: datetime | None = None) -> dict:
             got = []
         out["news"] += [(topic, n) for n in got]
     out["schedules"] = [s for s in j.memory.schedules() if s[4] <= end.timestamp()]
+    try:   # 자빅스·마크 서버 (설정한 것만)
+        from jarvis.mind.serverbrief import lines as server_lines
+
+        out["servers"] = server_lines(j, now)
+    except Exception as e:
+        log.info("보고: 서버 못 봄 %s", e)
+        out["servers"] = []
     since = (now - timedelta(days=1)).timestamp()
     for ep in j.memory.recent(60):
         if ep.kind == "action" and ep.t >= since and (ep.actual or 0) < 0.5 and ep.action not in ("chat", "feedback"):
@@ -92,6 +99,8 @@ def compose(g: dict) -> str:
         lines.append("- 남은 할 일: " + ", ".join(t[1] for t in g["todos"]) )
     if g.get("news"):
         lines.append("- 관심 뉴스: " + " / ".join(f"[{tp}] {n['title']}" for tp, n in g["news"][:4]))
+    for s in g.get("servers") or []:
+        lines.append("- " + s)
     if g["unfinished"]:
         uniq = list(dict.fromkeys(g["unfinished"]))[:3]
         lines.append("- 어제부터 제대로 못 끝낸 일: " + ", ".join(f"'{t[:40]}'" for t in uniq))

@@ -2345,6 +2345,24 @@ class Thinker:
             warn.append("치지직은 연결해 두셨는데 채팅 받기가 꺼져 있어요 (방송을 시작하면 자동으로 켜요)")
         if self.app.cfg.connect.youtube_channel_id and not store.get("youtube:key"):
             warn.append("유튜브 채널 ID 는 있는데 API 키가 없어요 (`연결.bat` 11번)")
+        c = self.app.cfg.connect
+        info = []
+        if c.mc_server_dir or c.mc_plugins_dir:   # 마크 서버를 쓰시는 경우만 (켜져 있는지만, 바꾸지 않음)
+            from jarvis.remote.mcping import status
+
+            try:
+                st = status(c.mc_host, int(c.mc_game_port), connect=self.mc_ping_connect)
+                ok.append(f"마크 서버 켜져 있음 (접속 {st['online']}/{st['max']}명, {st['version']})")
+            except (OSError, ValueError):
+                info.append(f"마크 서버({c.mc_host}:{c.mc_game_port})는 꺼져 있어요. 마크 방송이면 켜 주세요")
+        try:
+            from jarvis.mind.serverbrief import mclog_line, zabbix_line
+
+            for s in (mclog_line(self.app), zabbix_line(self.app)):
+                if s and not s.endswith("열린 문제 없어요"):
+                    info.append(s)
+        except Exception as e:
+            log.info("방송 준비: 서버 줄 실패 %s", e)
         lw = getattr(self.app, "livewatch", None)
         if lw is not None and lw.game.on:
             ok.append(f"게임 모드 켜져 있음 (자비스 그래픽 메모리 {self.app.guard.vram_limit / 1024:.1f}GB 까지)")
@@ -2352,7 +2370,7 @@ class Thinker:
         if up:
             ok.append("6시간 안 알림: " + ", ".join(f"{dt_.fromtimestamp(d):%H:%M} {t}" for d, t in up[:3]))
         head = "방송 준비 점검이에요. " + (f"확인할 것 {len(warn)}개." if warn else "문제 없어 보여요.")
-        return Outcome(True, "\n".join([head] + [f"⚠ {w}" for w in warn] + [f"✓ {o}" for o in ok]))
+        return Outcome(True, "\n".join([head] + [f"⚠ {w}" for w in warn] + [f"✓ {o}" for o in ok] + [f"· {x}" for x in info]))
 
     # --- 마크 플러그인 빌드·올리기 ------------------------------------------------
     plugin_run = None   # 시험용 (subprocess.run 대신)
