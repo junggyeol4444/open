@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 from pathlib import Path as _Path
 from dataclasses import dataclass, field
@@ -2532,6 +2533,8 @@ class Thinker:
         c = self.app.cfg.connect
         if a.get("op") in ("log", "logwatch_on", "logwatch_off"):
             return self._mc_log(a["op"], c, int(a.get("day") or 0))
+        if a.get("op") in ("backup", "backup_list"):
+            return self._mc_backup(a["op"], c)
         pw = SecretStore(self.data_dir).get("mc:rcon")
         if a.get("host") or (not pw and a.get("op") in ("status", "players")):
             out = self._mc_ping(a.get("host") or c.mc_host, a.get("port") or getattr(c, "mc_game_port", 25565))
@@ -2562,6 +2565,63 @@ class Thinker:
             return Outcome(False, f"마크 서버에 붙지 못했어요 ({c.mc_host}:{c.mc_port}): {e}")
         finally:
             r.close()
+
+    def _mc_backup(self, op: str, c) -> Outcome:
+        """마크 월드 백업. 만들기 전에 묻고, RCON 이 있으면 저장을 멈춘 채로 압축."""
+        from pathlib import Path as P_
+
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.mind import mcbackup, mclog
+
+        dest = P_(getattr(c, "mc_backup_dir", "") or P_(self.data_dir or ".") / "mc_backups")
+        if op == "backup_list":
+            return Outcome(True, mcbackup.backups_text(dest))
+        server = mclog.server_dir(c)
+        if server is None:
+            return Outcome(False, "마크 서버 폴더를 몰라요. 설정 `[connect] mc_server_dir` 에 서버 폴더를 넣어 주세요.")
+        dirs = mcbackup.world_dirs(server)
+        if not dirs:
+            return Outcome(False, f"{server} 에서 월드 폴더를 못 찾았어요 (server.properties 의 level-name).")
+        size = mcbackup.folder_size(dirs)
+        pw = SecretStore(self.data_dir).get("mc:rcon")
+        how = ("RCON 으로 서버 저장을 잠깐 멈추고(save-off, save-all flush) 압축한 뒤 다시 켤게요(save-on). "
+               if pw else "RCON 비밀번호가 없어서 저장을 멈추지 못해요. 서버가 켜져 있으면 저장 중이던 부분이 어긋날 수 있으니 서버를 끄고 하는 게 안전해요. ")
+        q = (f"마크 월드({', '.join(d.name for d in dirs)}, {size / 2**30:.2f}GB)를 {dest} 에 zip 으로 백업할까요? "
+             + how + "원본과 예전 백업은 그대로 둬요.")
+        if not self.gate.allow("mc_world_backup", q):
+            return Outcome(False, "알겠어요, 백업하지 않았어요.")
+
+        def run() -> str:
+            r = None
+            try:
+                if pw:
+                    from jarvis.remote.rcon import Rcon
+
+                    r = (self.rcon_factory or Rcon)(c.mc_host, c.mc_port, pw)
+                out, n, sz, skipped = mcbackup.make_backup(server, dest, rcon=r)
+                msg = f"마크 월드 백업을 만들었어요: {out.name} (파일 {n}개, 원래 {sz / 2**30:.2f}GB → {out.stat().st_size / 2**30:.2f}GB)."
+                if skipped:
+                    msg += f" 열려 있어서 못 넣은 파일 {len(skipped)}개: " + ", ".join(skipped[:3])
+                return msg
+            except mcbackup.SaveOnFailed as e:
+                done = f"백업은 {e.result[0].name} 로 만들었지만, " if getattr(e, "result", None) else "백업을 못 만들었고, "
+                return done + f"서버에 save-on 을 못 보냈어요 ({e}). 서버 콘솔에서 save-on 을 쳐 주세요. 안 하면 자동 저장이 꺼진 채예요."
+            except (OSError, RuntimeError) as e:
+                return f"마크 월드 백업을 못 했어요: {e}. 서버 자동 저장은 원래대로예요."
+            finally:
+                if r is not None:
+                    try:
+                        r.close()
+                    except Exception:
+                        pass
+
+        lw = getattr(self.app, "livewatch", None)
+        note = getattr(lw, "notify", None)
+        if note is not None and size > 200 * 2**20:   # 큰 월드는 뒤에서 하고 끝나면 알림
+            threading.Thread(target=lambda: note(run()), daemon=True, name="mc-backup").start()
+            return Outcome(True, f"마크 월드 백업을 시작했어요 ({size / 2**30:.2f}GB). 끝나면 알려 드릴게요.")
+        msg = run()
+        return Outcome(msg.startswith("마크 월드 백업을 만들었어요"), msg)
 
     def _mc_log(self, op: str, c, day: int = 0) -> Outcome:
         """마크 서버 logs/latest.log 읽기. 보기만 하고 아무것도 안 바꿈."""

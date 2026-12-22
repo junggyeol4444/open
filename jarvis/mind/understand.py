@@ -838,6 +838,12 @@ def rule_understand(text: str) -> dict:
     if _ACTIVITY.search(t):
         out.update(intent="activity", args={})
         return out
+    if re.search(r"(마크|마인크래프트|월드|맵)", t) and re.search(r"백업", t) and re.search(r"(마크|마인크래프트)\s*(서버\s*)?(월드|맵)?\s*백업|월드\s*백업|서버\s*(월드|맵)\s*백업", t):
+        listy = re.search(r"(목록|리스트|몇\s*개|있어|보여|언제)", t) and not re.search(r"(해\s*줘|떠\s*줘|만들어|해\s*놔|하자)", t)
+        past = re.search(r"(었|았|했|됐)(어|다|네|음)", t)   # '백업 만들었어요' 같은 말은 새로 만들지 않고 목록만
+        op = "backup_list" if listy or past else "backup"
+        out.update(intent="minecraft", args={"op": op})
+        return out
     if _BACKUP.search(t) and not re.search(r"녹화", t):
         m = find_path(t)
         out.update(intent="backup", args={"folder": m.group(1) if m else ""})
