@@ -40,7 +40,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post",
 ]
 
 
@@ -1887,6 +1887,51 @@ class Thinker:
             return Outcome(True, msg)
         except Exception as e:
             return Outcome(False, f"유튜브 채널 숫자를 못 읽었어요: {e}")
+
+    discord_sender = None   # 시험용
+
+    def _do_discord_post(self, a, u, text) -> Outcome:
+        """'디스코드에 방송 시작 알림 보내줘', '디스코드 공지에 "..." 올려줘'. 봇으로 정해 둔 채널에 올림.
+        남에게 보이는 글이라 늘 먼저 물어보고, @everyone 같은 부르기는 울리지 않게 보냄."""
+        from jarvis.connect.secrets import SecretStore
+        from jarvis.remote.discord_bot import send_message
+
+        c = self.app.cfg.connect
+        store = SecretStore(self.data_dir)
+        token = store.get("discord:token")
+        if not token:
+            return Outcome(False, "디스코드 봇이 연결돼 있지 않아요. `연결.bat` 에서 디스코드 봇 토큰을 넣어 주세요.")
+        ch = str(getattr(c, "discord_announce_channel", "") or "")
+        if not ch:
+            return Outcome(False, "알림을 올릴 디스코드 채널이 정해져 있지 않아요. 설정 [connect] discord_announce_channel 에 채널 ID 를 넣어 주세요.")
+        if a.get("op") == "announce":
+            title = ""
+            if store.get_json("chzzk:token"):
+                try:
+                    from jarvis.remote.chzzk import ChzzkAuth, LiveSetting
+
+                    ls = (self.live_setting_factory or (lambda: LiveSetting(ChzzkAuth(store))))()
+                    title = str(ls.get().get("defaultLiveTitle", "") or "")
+                except Exception as e:
+                    log.info("디스코드 알림: 방송 제목 못 읽음 %s", e)
+            links = "\n".join(str(x) for x in (getattr(c, "stream_links", None) or []))
+            tmpl = getattr(c, "discord_announce_text", "") or "🔴 방송 시작! {title}"
+            msg = tmpl.replace("{title}", title).replace("{links}", links).strip()
+            if links and "{links}" not in tmpl:
+                msg += "\n" + links
+        else:
+            msg = str(a.get("message") or "").strip()
+        if not msg:
+            return Outcome(False, "보낼 글이 비어 있어요.")
+        if not self.gate.allow("discord_send", f"디스코드 채널({ch})에 이 글을 올릴까요? (채널 사람들에게 보여요, @부르기는 울리지 않게 보내요)\n{msg}"):
+            return Outcome(False, "알겠어요, 올리지 않았어요.")
+        try:
+            (self.discord_sender or send_message)(token, ch, msg)
+        except ValueError as e:
+            return Outcome(False, str(e))
+        except Exception as e:
+            return Outcome(False, f"디스코드에 올리지 못했어요: {e} (봇에 그 채널 '메시지 보내기' 권한이 있는지 확인해 주세요)")
+        return Outcome(True, f"디스코드에 올렸어요:\n{msg}")
 
     # --- 치지직 방송 설정 · 원격 켜기 --------------------------------------------------
     live_setting_factory = None   # 시험용

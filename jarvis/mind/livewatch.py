@@ -203,7 +203,10 @@ class StreamAuto:
             except Exception as e:
                 on.append(f"유튜브 채팅(못 켬: {e})")
         what = ", ".join(on) if on else "켤 채팅 연결이 없어서 아무것도"
-        return f"방송 시작을 봤어요. {what} 받기를 켰어요. '지금 하이라이트'로 장면을 표시할 수 있어요."
+        msg = f"방송 시작을 봤어요. {what} 받기를 켰어요. '지금 하이라이트'로 장면을 표시할 수 있어요."
+        if getattr(app.cfg.connect, "discord_announce_channel", ""):
+            msg += " 디스코드에 알리려면 '디스코드에 방송 시작 알림 보내줘'라고 해 주세요 (보내기 전에 글을 보여 드려요)."
+        return msg
 
     def on_end(self) -> str:
         from jarvis.mind.streamreport import report_text, save_numbers, stream_numbers

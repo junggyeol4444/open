@@ -70,6 +70,7 @@ _WOL = re.compile(r"(원격\s*(으로)?\s*(켜|부팅)|wol|웨이크\s*온\s*랜
 _CHAT_SEND = re.compile(r"(채팅\s*(창|방)?\s*(에|으로|에다)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|쳐|올려|써)\s*줘?)")
 _CHAT_NOTICE = re.compile(r"(채팅\s*(창\s*)?공지|공지\s*(채팅|로\s*고정))\S*\s*(?:올려|등록|걸어|고정|해)\S*\s*(?:줘)?\s*[:：]?\s*(.*)$")
 _CHAT_SET = re.compile(r"(슬로우\s*모드|저속\s*모드|팔로워\s*(만|전용)|구독자\s*(만|전용)|매니저\s*(만|전용)|이모(티콘|지)\s*(만|모드)|채팅\s*설정|본인\s*인증)")
+_DISCORD_POST = re.compile(r"디스코드\S*\s*(공지\S*\s*)?(채널\S*\s*)?(에|에다|으로|로)?\s*")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
 _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
@@ -684,6 +685,15 @@ def rule_understand(text: str) -> dict:
         op = "subscribers" if "구독자" in t else ("followers" if re.search(r"(누구|최근|새로\s*팔로)", t) else "count")
         out.update(intent="chzzk_channel", args={"op": op})
         return out
+    if re.search(r"디스코드", t) and re.search(r"(보내|올려|알려|공지해|써)\s*줘?", t) and not re.search(r"(읽어|보여|확인|새\s*메시지|뭐\s*왔)", t):
+        if re.search(r"방송\s*(시작|켰|켠)\S*\s*(알림|공지)", t):
+            out.update(intent="discord_post", args={"op": "announce"})
+            return out
+        q = re.search(r"[\"'“‘](.+?)[\"'”’]", text)
+        m = q or re.search(r"디스코드\S*\s*(?:공지\S*\s*)?(?:채널\S*\s*)?(?:에|에다|으로|로)\s*(.+?)\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|올려|써)", t)
+        if m and m.group(1).strip():
+            out.update(intent="discord_post", args={"op": "say", "message": m.group(1).strip()})
+            return out
     m = _CHAT_NOTICE.search(t)
     if m:
         out.update(intent="chzzk_chat", args={"op": "notice", "message": m.group(4).strip(" '\"“”")})

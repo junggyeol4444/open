@@ -140,6 +140,9 @@ class ConnectConfig:
     obs_url: str = "ws://127.0.0.1:4455"  # OBS 도구 > WebSocket 서버 설정의 주소 (비밀번호는 `jarvis 연결`에서, 자격 증명 관리자에 저장)
     discord_channels: list = field(default_factory=list)  # 새 메시지를 알릴 디스코드 채널 ID들 (봇 DM·정결 님 부르기는 늘 알림)
     discord_user_id: str = ""            # 정결 님 디스코드 사용자 ID (이 사람을 부른 메시지를 알림)
+    discord_announce_channel: str = ""   # 방송 시작 알림을 올릴 디스코드 채널 ID (올리기 전에 늘 물어봄)
+    discord_announce_text: str = "🔴 방송 시작! {title}"   # 알림 글 틀. {title} = 치지직 방송 제목, {links} = 아래 주소들
+    stream_links: list = field(default_factory=list)       # 알림에 넣을 내 방송 주소 (정결 님이 직접 적은 것만)
     chzzk_read_aloud: bool = False       # 치지직 채팅을 소리 내어 읽기 ("채팅 읽어줘"로 켜고 "채팅 그만 읽어"로 끔)
     chzzk_read_donations: bool = False   # 치지직 후원을 소리 내어 읽기 ("후원 읽어줘"로 켬). 알림은 늘 띄움
     mc_host: str = "127.0.0.1"           # 마인크래프트 서버 RCON 주소 (비밀번호는 `연결.bat` 12번)

@@ -25,7 +25,8 @@ def gather(j, now: datetime | None = None) -> dict:
             log.info("보고: 날씨 못 봄 %s", e)
     if reg.has(Kind.CALENDAR):
         try:
-            end = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            # 오늘 끝까지, 밤늦게는 앞으로 6시간까지 (밤 11시 반에 0시 반 일정이 빠지지 않게)
+            end = max(now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1), now + timedelta(hours=6))
             out["events"] = reg.get(Kind.CALENDAR).call(op="events", start=now, end=end)["items"]
         except Exception as e:
             log.info("보고: 일정 못 봄 %s", e)
@@ -67,8 +68,10 @@ def compose(g: dict) -> str:
             items = []
             for e in evs[:5]:
                 s = datetime.fromisoformat(e["start"])
-                items.append(("종일 " if e.get("all_day") else f"{s:%H:%M} ") + e["title"] + (f" @{e['location']}" if e.get("location") else ""))
-            lines.append(f"- 오늘 남은 일정 {len(evs)}개: " + ", ".join(items))
+                day = "" if s.date() <= now.date() else "내일 "
+                items.append(day + ("종일 " if e.get("all_day") else f"{s:%H:%M} ") + e["title"] + (f" @{e['location']}" if e.get("location") else ""))
+            head = "오늘 남은 일정" if all(datetime.fromisoformat(e["start"]).date() <= now.date() for e in evs) else "다가오는 일정"
+            lines.append(f"- {head} {len(evs)}개: " + ", ".join(items))
         else:
             lines.append("- 오늘 남은 일정은 없어요.")
     if g["mails"] is not None:
