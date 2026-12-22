@@ -98,11 +98,12 @@ _UNDERSTAND = (
 
 _DECIDE = (
     "너는 자비스의 손을 움직이는 번역기다. 목표와 지금 화면 요소 목록을 보고 다음 한 걸음만 JSON 하나로 답해라.\n"
-    '{"do": "click"|"click_target"|"type"|"key"|"hotkey"|"scroll"|"open_app"|"open_url"|"wait"|"done"|"fail", '
-    '"number": 누를 요소 번호, "target": 번호 목록이 없을 때 누를 것의 설명(예: 시작 버튼), "text": 입력할 글, '
+    '{"do": "click"|"click_target"|"type_into"|"type"|"key"|"hotkey"|"scroll"|"open_app"|"open_url"|"wait"|"done"|"fail", '
+    '"number": 누를 요소 번호(type_into 는 입력할 칸 번호), "target": 번호 목록이 없을 때 누를 것의 설명(예: 시작 버튼), "text": 입력할 글, "submit": type_into 뒤 Enter 여부, '
     '"key": 누를 키(enter 등) 또는 단축키(ctrl+c 등), '
     '"amount": 스크롤 칸 수(아래는 음수), "app": 열 프로그램 이름, "url": 열 주소, "why": 이유 한 줄}\n'
-    "목표를 이미 이뤘으면 done, 할 수 없으면 fail. 목록에 없는 번호는 쓰지 마라. 번호 목록이 없으면 click_target 을 써라."
+    "목표를 이미 이뤘으면 done, 할 수 없으면 fail. 목록에 없는 번호는 쓰지 마라. 번호 목록이 없으면 click_target 을 써라. "
+    "글을 넣을 때는 type_into 로 칸 번호를 같이 줘라. 같은 걸음이 화면을 안 바꾸면 다른 방법을 써라."
 )
 
 _BROWSE = (

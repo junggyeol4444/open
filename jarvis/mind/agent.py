@@ -10,6 +10,9 @@
 4. 하기: 마우스·키보드로 실행한다.
 5. 기다리기: 화면이 멈출 때까지 기다린다 (바뀐 화면 비교, Freefall 방식).
 사용자가 마우스를 움직이면 바로 멈춘다.
+6. 같은 화면에서 같은 걸음을 3번 되풀이하면 헛돌고 있는 거라 멈추고 알려 준다.
+7. '다 했다'(done)고 하면 지금 화면으로 정말 됐는지 한 번 더 확인하고(check), 아니면 이어서 한다 (두 번까지).
+8. 끝까지 해낸 일은 걸음을 '방법'으로 기억해 두고, 다음에 비슷한 일을 할 때 참고로 보여 준다 (그대로 따라 하지는 않음).
 """
 
 from __future__ import annotations
@@ -70,6 +73,30 @@ class ComputerAgent:
         return "(화면 요소를 읽을 수 없음)", []
 
     # --- 고리 ------------------------------------------------------------
+    def recipe_for(self, goal: str) -> list[str]:
+        """전에 끝까지 해낸 비슷한 일의 걸음 (가장 비슷한 것 하나)."""
+        from jarvis.selflm.handoff import char_f
+
+        best, steps = 0.0, []
+        try:
+            for ep in self.memory.recent(200, kind="recipe"):
+                s = char_f(goal, ep.context)
+                if s > best:
+                    best, steps = s, list((ep.meta or {}).get("steps", []))
+        except Exception as e:
+            log.info("방법 찾기 실패: %s", e)
+        return steps if best >= 0.6 else []
+
+    def _verify(self, lang, goal: str, view: str) -> tuple[bool, str]:
+        try:
+            r = lang.call(mode="check", text=goal, content=view)
+        except Exception as e:
+            log.info("다 했는지 확인 못 함: %s", e)
+            return True, ""
+        if not isinstance(r, dict):
+            return True, ""
+        return bool(r.get("ok", True)), str(r.get("why", ""))
+
     def run(self, goal: str) -> AgentResult:
         from jarvis.parts.screen import ScreenWatcher
 
@@ -77,18 +104,33 @@ class ComputerAgent:
         hand = self.reg.get(Kind.ACT)
         hand.gate = self.gate
         steps: list[str] = []
+        recipe = self.recipe_for(goal)
+        hint = ("\n\n전에 비슷한 일을 끝까지 했던 걸음 (참고만, 화면이 다르면 따르지 마):\n" + "\n".join(recipe[:12])) if recipe else ""
+        recent: list[tuple] = []
+        rechecks = 0
         for i in range(self.max_steps):
             if self.gate.stopped and not self.gate.allow("computer_task", f"하던 일 이어서 하기: {goal}"):
                 return AgentResult(False, steps, "마우스를 잡으셔서 멈췄어요.")
             view, elements = self.observe()
             history = "\n".join(steps[-6:]) or "(없음)"
-            d = lang.call(mode="decide", text=goal, context=f"{view}\n\n지금까지 한 일:\n{history}")
+            d = lang.call(mode="decide", text=goal, context=f"{view}\n\n지금까지 한 일:\n{history}{hint}")
             do = str(d.get("do", "fail"))
             why = str(d.get("why", ""))
             if do == "done":
+                ok, no_why = self._verify(lang, goal, view)
+                if not ok and rechecks < 2:
+                    rechecks += 1
+                    steps.append(f"{i + 1}. 다 했다고 봤는데 화면으로는 아직 아님: {no_why[:80]} -> 이어서")
+                    continue
+                if steps:
+                    self.memory.add("recipe", goal, meta={"steps": steps[-12:]}, importance=0.6)
                 return AgentResult(True, steps, why or "목표를 이뤘어요.")
             if do == "fail":
                 return AgentResult(False, steps, why or "할 수 없다고 판단했어요.")
+            sig = (hash(view), do, str(d.get("number", "")), str(d.get("target", "")), str(d.get("text", "")), str(d.get("key", "")))
+            recent.append(sig)
+            if len(recent) >= 3 and len(set(recent[-3:])) == 1:
+                return AgentResult(False, steps, "같은 화면에서 같은 걸음을 세 번 되풀이해서 멈췄어요. 화면이 안 바뀌는 것 같아요.")
             ok, desc = self._step(hand, do, d, elements)
             steps.append(f"{i + 1}. {desc} -> {'성공' if ok else '실패'}")
             self.memory.add("action", f"[화면 조작] {goal} | {view[:300]}", f"agent_{do}", None,
@@ -111,6 +153,22 @@ class ComputerAgent:
                 return False, desc + " (허락 안 됨)"
             x, y = el.center
             return hand.call(op=do, x=x, y=y), desc
+        if do == "type_into":   # 칸을 눌러 고른 뒤 입력 (입력할 곳을 안 누르고 치는 실수 막기)
+            n = int(d.get("number") or 0)
+            el = next((e for e in elements if e.number == n), None)
+            if el is None:
+                return False, f"{n}번 요소가 없음"
+            text = str(d.get("text", ""))
+            desc = f"{n}번 '{el.name}' 칸에 '{text[:60]}' 입력" + (" 후 Enter" if d.get("submit") else "")
+            if not self.gate.allow("click", desc) or not self.gate.allow("type_text", desc):
+                return False, desc + " (허락 안 됨)"
+            x, y = el.center
+            if not hand.call(op="click", x=x, y=y):
+                return False, desc
+            ok = hand.call(op="type", text=text)
+            if ok and d.get("submit"):
+                ok = hand.call(op="key", key="enter")
+            return ok, desc
         if do == "type":
             text = str(d.get("text", ""))
             desc = f"'{text[:60]}' 입력"
