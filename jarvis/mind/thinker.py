@@ -436,6 +436,10 @@ class Thinker:
         t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))
         if re.fullmatch(r"(다시|한\s*번\s*더|또)\s*(해|해\s*줘|해줘|해\s*봐)|(그거|그것|방금\s*(한\s*)?거)\s*(다시|한\s*번\s*더)(\s*(해|해\s*줘|해줘|해\s*봐))?", t):
             return prev   # '다시 해', '그거 다시', '방금 한 거 다시 해': 앞 명령 그대로 (묻는 일은 다시 물음)
+        mo = re.fullmatch(r"(\d{1,2}|첫|두|세|네|다섯)\s*(번째|번\s*째|번)\s*(거|것|꺼)?\s*(도)?\s*(읽어|읽어\s*줘|읽어줘|열어|열어줘|보여\s*줘|보여줘)", t)
+        if intent == "mail" and mo:   # 메일 목록·읽기 바로 뒤 '두 번째 거 읽어'
+            n = {"첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5}.get(mo.group(1)) or int(mo.group(1))
+            return f"{n}번 메일 읽어줘"
         if intent == "mail" and re.fullmatch(r"(그거|그것|그\s*메일|이거|이\s*메일|방금\s*거)\s*(을|를)?\s*(좀\s*)?(요약|요약해\S*|정리해\S*|세\s*줄로\S*)", t):
             return "방금 메일 요약해줘"
         if intent == "calendar" and args.get("word"):   # '팀 회의 언제야' 다음 '그거 30분 미뤄줘', '거기 몇 시에 끝나'
@@ -2119,7 +2123,7 @@ class Thinker:
             if a.get("word"):   # '내일 일정 중에 회의만 보여줘'
                 r = {**r, "items": [e for e in r["items"] if a["word"] in e["title"]]}
                 if not r["items"] and not r["errors"]:
-                    return Outcome(True, f"'{a['word']}'이(가) 들어간 일정이 없어요.")
+                    return Outcome(True, f"{start:%m-%d}에 '{a['word']}'이(가) 들어간 일정이 없어요.")
             err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             return Outcome(not (r["errors"] and not r["items"]), self._events_text(r["items"], start, end) + err)
         if a["op"] == "add":

@@ -387,6 +387,9 @@ def todo_args(t: str) -> dict:
     if re.search(r"(급한|먼저\s*해야|기한\s*(가까운|빠른|임박))", t):
         return {"op": "urgent"}
     dm = re.search(r"((?:오늘|내일|모레|이번\s*주|다음\s*주)?\s*(?:[월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일))\s*까지\s*(로|으로)?\s*(바꿔|해|미뤄|옮겨|변경)?\S*\s*$", t)
+    lead = re.match(r"^할\s*일\s*(에|목록에)?\s*(추가해\S*|추가|넣어\S*|등록\S*)\s*[:：]?\s*(.+)$", t.strip())
+    if lead:   # '할 일 추가 내일까지 보고서': 앞에 '할 일 추가'가 오면 넣기 (전에는 '할 일 추가'라는 할 일의 기한을 바꾸려 했음)
+        return {"op": "add", "text": lead.group(3).strip(" .,")}
     if dm and (m or re.search(r"할\s*일", t)):   # '2번 할 일 내일까지', '보고서 할 일 금요일까지로 바꿔'
         name = re.sub(r"\s*(할\s*일|을|를|은|는)\s*$", "", t[:dm.start()].strip())
         name = re.sub(r"^\d+\s*번\s*", "", name).strip()
@@ -1885,8 +1888,8 @@ def rule_understand(text: str) -> dict:
         dm = re.search(r"(\d+)\s*번\s*메모", t)
         if re.search(r"(지워|삭제|빼|없애)", t):   # 지우지 않고 '뺀 메모'로 표시
             out.update(intent="memo", args={"op": "drop", "number": int(dm.group(1)) if dm else 0, "all": bool(re.search(r"(다|전부|모두)", t))})
-        elif re.search(r"(보여|목록|뭐\s*있)", t):
-            out.update(intent="memo", args={"op": "list"})
+        elif re.search(r"(보여|목록|뭐\s*있|뭐였|뭐야|뭐\s*썼|뭐\s*적었)", t) and not m:
+            out.update(intent="memo", args={"op": "list"})  # 방금 메모 뭐였지
         elif re.search(r"(찾아|검색)", t):
             q = re.sub(r"(메모에서|메모\s*(찾아|검색)\S*|찾아\S*|좀)", " ", t).strip()
             out.update(intent="memo", args={"op": "find", "query": re.sub(r"\s+", " ", q)})
@@ -1960,6 +1963,25 @@ def rule_understand(text: str) -> dict:
         return out
     if re.fullmatch(r"(퇴근|퇴근\s*시간)\S*\s*(까지\s*)?(얼마나|몇\s*시간|몇\s*분)\s*남았(어|지|나)|몇\s*시에\s*퇴근(이야|하지|해)?|(내\s*)?퇴근\s*시간\s*(이\s*)?(언제야|몇\s*시야)", s):
         out.update(intent="worktime", args={})   # 기억한 퇴근 시간으로만 셈 (모르면 모른다고)
+        return out
+    m = re.fullmatch(r"((?:이번\s*주|다음\s*주)?\s*(?:오늘|내일|모레|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일)\s*까지)\s+(.{1,30}?)\s*(추가|추가해|추가해줘|넣어줘)", s)
+    if m and not re.search(r"(일정|약속|회의|캘린더|메모|할\s*일)", m.group(2)):   # '내일까지 보고서 쓰기 추가': 기한 있는 할 일
+        out.update(intent="todo", args={"op": "add", "text": f"{m.group(1)} {m.group(2)}"})
+        return out
+    if re.fullmatch(r"(방금|아까|마지막)\s*(에\s*)?(한\s*|쓴\s*|적은\s*)?메모\s*(뭐였지|뭐였어|뭐야|보여\s*줘|보여줘)", s):
+        out.update(intent="memo", args={"op": "list"})   # 전에는 '무엇을 메모할지' 물었음
+        return out
+    m = re.fullmatch(r"((?:오늘|내일|모레|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(?:오전|오후|아침|점심|저녁|밤)?\s*(?:\d{1,2}\s*시)?)\s*(에)?\s*(.{0,12}?)\s*(있어|있나|있니|있나요|잡혀\s*있어|있었나)\s*\??", s)
+    if m and m.group(1).strip() and not re.search(r"(할\s*일|메일|비|눈|택배|수\s*$|올\s*수|갈\s*수|오실|가능)", m.group(3)):   # '내일 3시 회의 있어?'
+        wd = re.sub(r"\s*(이|가|은|는|도|좀)$", "", m.group(3).strip())
+        args = {"op": "list", "text": s}
+        if wd and not re.fullmatch(r"(일정|약속|스케줄|뭐|뭔가|무슨\s*일|일)", wd):
+            args["word"] = wd   # '내일 3시 회의 있어?': 회의가 든 일정만
+        out.update(intent="calendar", args=args)
+        return out
+    m = re.fullmatch(r"((?:오늘|내일|모레|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(?:오전|오후|아침|점심|저녁|밤)?\s*\d{1,2}\s*시(?:\s*반|\s*\d{1,2}\s*분)?)\s*(에)?\s+(.{1,20}?(약속|예약|회의|미팅|모임|저녁\s*약속|점심\s*약속|진료))", s)
+    if m:   # '모레 저녁 7시 친구 약속': 넣을지 물어봄 (전에는 그 시간 일정 찾기로 갔음)
+        out.update(intent="calendar", args={"op": "add", "text": s + " 넣어줘"})
         return out
     if re.fullmatch(r"(내일|모레)\s*뭐\s*해야\s*(돼|해|하지|되지)", s):
         out.update(intent="calendar", args={"op": "list", "text": s.split()[0] + " 일정"})
