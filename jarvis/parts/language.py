@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help",
 ]
 
 _UNDERSTAND = (
@@ -91,6 +91,7 @@ _UNDERSTAND = (
     'memory_restore(잊은 기억 다시 살리기): args {"number": 잊은 기억 목록 번호}. '
     'style(앞으로의 대답 말투 정하기): args {"length": "short"|"long", "speech": "banmal"|"jondae", "show": 보기, "reset": 기본으로}. '
     'window_snap(창 하나 최대화·최소화·원래대로·왼쪽 반·오른쪽 반): args {"how": "max"|"min"|"restore"|"left"|"right"|"top"|"bottom", "name": 창 이름(비우면 앞 창)}. '
+    'help(자비스가 할 수 있는 말 목록 보여 주기): args {}. '
     'snooze(바로 앞에 울린 알림을 N분 뒤에 다시): args {"minutes": 분}. '
     'repeat(바로 앞 대답을 다시 보여 주기): args {}. '
     'screen_locate(화면에서 단추·메뉴가 어디 있는지 알려 주기만, 누르지 않음): args {"name": 찾을 이름}. '

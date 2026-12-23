@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help",
 ]
 
 
@@ -595,6 +595,11 @@ class Thinker:
         except Exception as e:
             return Outcome(False, f"화면 밝기를 못 바꿨어요 ({e}). 모니터는 모니터 메뉴에서 DDC/CI 가 켜져 있어야 해요.")
         return Outcome(True, "화면 밝기를 바꿨어요: " + ", ".join(f"{o}% → {n}%" for o, n in zip(cur, new)))
+
+    def _do_help(self, a, u, text) -> Outcome:
+        from jarvis.commands import HELP
+
+        return Outcome(True, "이런 걸 할 수 있어요 (말로 하시면 돼요):\n" + HELP)
 
     def _do_snooze(self, a, u, text) -> Outcome:
         """'알림 미뤄줘', '방금 알림 10분 뒤에 다시 알려줘': 바로 앞에 울린 알림(1시간 안)을 그대로 다시 예약."""
@@ -1272,9 +1277,26 @@ class Thinker:
             left = "지금 진행 중" if mins < 0 else (f"{mins}분 뒤" if mins < 120 else (f"{mins // 60}시간 뒤" if mins < 2880 else f"{mins // 1440}일 뒤"))
             when = ko_day(s) + (" 하루 종일" if e.get("all_day") else f" {s:%H:%M}")
             return Outcome(True, f"다음 일정: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + f" ({left})")
+        if a["op"] == "count":
+            from jarvis.mind.when import ko_day
+
+            start, end = day_range(w)
+            r = hub.call(op="events", start=start, end=end)
+            word = str(a.get("word") or "")
+            items = [e for e in r["items"] if not word or word in e["title"]]
+            from datetime import timedelta as td_
+
+            span = ko_day(start) if (end - start).days <= 1 else f"{ko_day(start)}~{ko_day(end - td_(days=1))}"
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            head = f"{span} " + (f"'{word}' 들어간 " if word else "") + f"일정 {len(items)}개예요."
+            return Outcome(not (r["errors"] and not r["items"]), head + ("\n" + self._events_text(items, start, end) if items else "") + err)
         if a["op"] == "list":
             start, end = day_range(w)
             r = hub.call(op="events", start=start, end=end)
+            if a.get("word"):   # '내일 일정 중에 회의만 보여줘'
+                r = {**r, "items": [e for e in r["items"] if a["word"] in e["title"]]}
+                if not r["items"] and not r["errors"]:
+                    return Outcome(True, f"'{a['word']}'이(가) 들어간 일정이 없어요.")
             err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             return Outcome(not (r["errors"] and not r["items"]), self._events_text(r["items"], start, end) + err)
         if a["op"] == "add":
@@ -2652,6 +2674,9 @@ class Thinker:
                 f"- {dt_.fromtimestamp(t):%m-%d %H:%M} '{old[:60]}' → '{new[:60]}'" for old, new, t in rows))
         q = str(a.get("query") or "").strip()
         rows = self.memory.fact_rows(q or None, 30)
+        if q and not rows:   # 글자가 그대로 안 들어 있으면 비슷한 기억으로 ('좋아하는 음식' → '떡볶이를 좋아해')
+            near = set(self.memory.facts(q, k=5))
+            rows = [r for r in self.memory.fact_rows(None, 1000) if r[2] in near]
         if not rows:
             return Outcome(True, f"'{q}' 에 대해 기억하는 게 없어요." if q else "아직 기억한 게 없어요. '~ 기억해줘'라고 말씀해 주시면 기억해요.")
         self.last_fact_list = [(i, txt) for i, _t, txt in rows]
@@ -3774,11 +3799,17 @@ class Thinker:
             return Outcome(True, f"{ko_day(w.start)} {w.start:%H:%M}에 알람을 맞췄어요 ({left_text(due - now)} 뒤).")
         rows = self.memory.pending_reminders()
         if op == "list":
-            if not rows:
-                return Outcome(True, "맞춰 둔 타이머·알람이 없어요.")
-            lines = [f"타이머·알람 {len(rows)}개"]
+            from jarvis.mind.schedule import describe
+
+            sch = self.memory.schedules()   # '30분마다', '매일 9시', '30분 뒤에 거실 불' 같은 예약도 같이
+            if not rows and not sch:
+                return Outcome(True, "맞춰 둔 타이머·알람·예약이 없어요.")
+            lines = [f"타이머·알람 {len(rows)}개"] if rows else ["타이머·알람 없음"]
             for i, (_, due, txt) in enumerate(rows, 1):
                 lines.append(f"{i}. {dt_.fromtimestamp(due):%m-%d %H:%M:%S} ({left_text(due - now)} 남음) {txt}")
+            if sch:
+                lines.append(f"예약 {len(sch)}개 (끄려면 /예약취소 번호)")
+                lines += [f"- 예약 {sid}번: {describe(every)} '{text}'" + (" (알림)" if kind == "remind" else "") for sid, kind, text, every, _ in sch]
             return Outcome(True, "\n".join(lines))
         if op == "cancel":
             if not rows:

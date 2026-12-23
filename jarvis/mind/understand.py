@@ -550,6 +550,14 @@ def calendar_args(t: str) -> dict:
     if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
         return {"op": "conflicts", "text": t}
     if not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제|옮겨)", t):
+        m = re.search(r"(?:일정\s*(?:중에|중|에서)\s*)?(\S+?)\s*(?:일정)?\s*만\s*(보여|알려|골라)", t)
+        if m and m.group(1) not in ("일정", "오늘", "내일", "이번", "주"):
+            return {"op": "list", "word": m.group(1).strip(), "text": t}
+        m = re.search(r"(\S+?)\s*(?:일정|약속)?\s*(몇\s*개|몇\s*번|몇\s*건|몇\s*개나|얼마나\s*있)", t)
+        if m:
+            w = m.group(1).strip()
+            stop = re.fullmatch(r"(일정|약속|스케줄|주|오늘|내일|낼|모레|이번|다음|담주|이번주|다음주|\S*요일|\d+\s*일)", w)
+            return {"op": "count", "word": "" if stop else w, "text": t}
         if re.search(r"(첫|처음|맨\s*처음|제일\s*처음)\s*(번째\s*)?(일정|약속|스케줄|회의)", t):
             return {"op": "first", "text": t}
         if re.search(r"(마지막|맨\s*끝)\s*(일정|약속|스케줄|회의)|일정\S*\s*(끝나는|마치는)\s*(시간|때)|일정\S*\s*(언제|몇\s*시에?)\s*(끝나|끝|마쳐)", t):
@@ -738,6 +746,16 @@ def rule_understand(text: str) -> dict:
         mins = (int(n.group(1)) * (60 if n.group(2) == "시간" else 1)) if n else 10
         out.update(intent="snooze", args={"minutes": mins})
         return out
+    if re.search(r"(알림|알람|예약|리마인더|타이머)\S*\s*(뭐\s*있|목록|리스트|보여|몇\s*개|있어\?|있나|남았)", t) \
+            and not re.search(r"(미뤄|미루|꺼|끄|그만|취소|지워|추가|맞춰|설정)", t) \
+            and not re.search(r"(메일|자빅스|마크|서버|방송|채팅|디스코드|일정|팔로워|구독)", t):
+        out.update(intent="timer", args={"op": "list"})
+        return out
+    if re.fullmatch(r"(도움말|도와줘\?|사용법|명령어\s*(목록|뭐\s*있어)?|(뭐|뭘)\s*(할\s*줄\s*알아|할\s*수\s*있어))[.?!]?", t.strip()) \
+            or re.search(r"(너|넌|자비스)\S*\s*(뭐|뭘|무엇을?|어떤\s*(거|것|걸))\s*(할\s*수\s*있|할\s*줄\s*알|해\s*줄\s*수\s*있)", t) \
+            or re.search(r"(할\s*수\s*있는|할\s*줄\s*아는)\s*(거|것|게|일|기능)\S*\s*(뭐|알려|보여|목록)", t):
+        out.update(intent="help", args={})
+        return out
     sa = snap_args(t)
     if sa is not None:
         out.update(intent="window_snap", args=sa)
@@ -861,6 +879,17 @@ def rule_understand(text: str) -> dict:
         if op:
             out.update(intent="window_layout", args={"op": op, "name": nm})
             return out
+    if re.search(r"기억\s*(해|하니|하나|하고\s*있어|나|났어|나니|하지)\s*\?|기억\s*(하니|하나|나니|나\??)$", t.strip()) \
+            or (re.search(r"기억해", t) and re.search(r"(뭐|뭘|언제|어디|무슨|누구|어떤|했는지|인지)", t) and t.strip().endswith("?")):
+        # '오늘 뭐 했는지 기억해?' 는 물음 → 저장하지 않고 찾아서 답함
+        if re.search(r"(오늘|어제)\S*\s*(내가\s*)?(뭐|뭘|무슨\s*일)\s*(했|했는지)", t):
+            out.update(intent="activity", args={})
+        elif (mm := re.match(r"^(내가|제가|내|나의|제|저의|우리)?\s*(.{1,20}?)\s*(은|는|이|가|을|를)?\s*기억\s*(해|하니|하나|하고\s*있어|하지)\s*\??$", t.strip())) \
+                and not re.search(r"(뭐|뭘|언제|어디|무슨|누구|어떤|했|한|얘기|말)", mm.group(2)):
+            out.update(intent="memory_view", args={"query": mm.group(2), "fixed": False})   # '내 생일 기억해?'
+        else:
+            out.update(intent="recall", args={"text": t})
+        return out
     if "기억해" in t:
         fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
         out.update(intent="remember", args={"fact": fact})
@@ -1249,6 +1278,9 @@ def rule_understand(text: str) -> dict:
     if m and not re.search(r"(매일|매주|마다)", t):   # '회의 30분 전에 알려줘': 그 일정만 따로
         n = int(m.group(2)) * (60 if m.group(3) == "시간" else 1)
         out.update(intent="calendar", args={"op": "remind_before", "minutes": n, "src": m.group(1).strip(), "text": t})
+        return out
+    if re.search(r"(회의|미팅|약속)\S*\s*(몇\s*개|몇\s*번|몇\s*건)", t) and re.search(r"(오늘|내일|모레|이번\s*주|다음\s*주|담주|요일|\d+\s*일)", t):
+        out.update(intent="calendar", args=calendar_args(t))
         return out
     if move_args(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=move_args(t))
