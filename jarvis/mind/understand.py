@@ -65,7 +65,7 @@ _SNIP_SAVE = re.compile(r"(상용구|자주\s*쓰는\s*(문구|말)|문구)\s*(�
 _SNIP_USE = re.compile(r"^(.+?)\s*(문구|상용구)?\s*(좀\s*)?(붙여\s*넣어|붙여넣어|입력해|쳐\s*줘|복사해\s*줘)")
 _CHARCOUNT = re.compile(r"(글자\s*수|글자수|몇\s*(글자|자))\S*\s*(좀\s*)?(세|알려|몇|뭐|돼|야|\?)")
 _WORLDTIME = re.compile(r"(지금\s*몇\s*시|시간\s*(알려|뭐|어때|몇)|몇\s*시(야|예요|에요|지|냐|인지)|시간으로|시차)")
-_LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이틀|카테고리|태그)")
+_LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이틀|카테고리|태그)|^카테고리\s*(를|을)?\s*\S+\s*(으로|로)\s*(바꿔|변경)")
 _WOL = re.compile(r"(원격\s*(으로)?\s*(켜|부팅)|wol|웨이크\s*온\s*랜|(PC|피씨|컴퓨터|컴|서버)\s*(좀\s*)?(원격으로\s*)?켜\s*줘)", re.I)
 _CHAT_SEND = re.compile(r"(채팅\s*(창|방)?\s*(에|으로|에다)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|쳐|올려|써)\s*줘?)")
 _CHAT_NOTICE = re.compile(r"(채팅\s*(창\s*)?공지|공지\s*(채팅|로\s*고정))\S*\s*(?:올려|등록|걸어|고정|해)\S*\s*(?:줘)?\s*[:：]?\s*(.*)$")
@@ -150,7 +150,7 @@ def find_path(t: str, file: bool = False):
 _ORGANIZE = re.compile(r"(다운로드|내려받은|받은\s*파일)\S*\s*(폴더\S*)?\s*(정리|치워|분류)|정리\s*되돌려|정리한\s*거\s*되돌")
 _EVENING = re.compile(r"(하루\s*(정리|마무리|요약|결산)|오늘\s*하루\s*어땠)")
 _FOCUS = re.compile(r"(뽀모도로|집중\s*(모드|시간|타이머|시작|그만|끝|몇|남)|\d+\s*분\s*(동안\s*)?집중)")
-_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트)|오늘\s*방송\s*어땠)")
+_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트|통계)|오늘\s*방송\s*(어땠|몇\s*시간|얼마나))")
 _MC = re.compile(r"((마크|마인크래프트)\s*서버|rcon)", re.I)
 _GAME = re.compile(r"(게임\s*모드|이건\s*게임|이거\s*게임|게임\s*(중|하는\s*중)\s*(아니|이야|이에요))")
 _OVERLAY = re.compile(r"(구석\s*(자비스\s*)?표시|화면\s*위\s*(자비스\s*)?표시|자비스\s*표시|오버레이)")
@@ -533,6 +533,17 @@ def minecraft_args(t: str) -> dict:
     m = re.search(r"[\"'“‘](.+?)[\"'”’]\s*(?:라고|이라고)?\s*(?:말해|공지|알려|보내)", t)
     if m:
         return {"op": "command", "cmd": "say " + m.group(1).strip()}
+    m = re.search(r"(공지|메시지|말)\s*(을|를)?\s*(좀\s*)?(보내|해|띄워)\s*(줘)?\s*[:：]?\s*(.{2,80})$", t)
+    if m:   # '서버에 공지 보내 곧 재시작': /say (보내기 전에 물음)
+        return {"op": "command", "cmd": "say " + m.group(6).strip()}
+    if re.search(r"(재시작|재부팅|리부트|껐다\s*켜|다시\s*켜)", t):
+        return {"op": "notyet", "say": "마크 서버 재시작은 아직 못 해요 (서버를 다시 켜는 실행 파일을 몰라요). 서버 창에서 직접 해 주세요."}
+    if re.search(r"(서버)\s*(을|를|좀)?\s*(꺼|끄|종료|내려|stop)", t, re.I):
+        return {"op": "notyet", "say": "마크 서버 끄기는 자비스가 하지 않아요 (접속한 사람이 튕겨요). 서버 창에서 직접 stop 해 주세요."}
+    if re.search(r"서버\s*(을|를|좀)?\s*(켜|열어|실행|시작|돌려)", t):
+        return {"op": "notyet", "say": "마크 서버 켜기는 아직 못 해요 (서버 실행 파일 위치를 몰라요). 서버를 켠 뒤 '마크 서버 상태'라고 해 주세요."}
+    if re.search(r"플러그인\s*(을|를)?\s*(다시\s*불러|리로드|reload)", t, re.I):
+        return {"op": "notyet", "say": "플러그인 다시 불러오기는 아직 못 해요. 서버를 직접 재시작해 주세요."}
     m = re.search(r"명령(?:어)?\s*[:：]?\s*(.+?)\s*(?:보내|실행|쳐|입력|해\s*줘)", t)
     if m:
         return {"op": "command", "cmd": m.group(1).strip()}
@@ -1735,8 +1746,11 @@ def rule_understand(text: str) -> dict:
         m = re.search(r"(제목|타이틀|카테고리|태그)\S*\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|변경|설정|해\s*줘|정해)", t)
         what = re.search(r"(제목|타이틀|카테고리|태그)", t).group(1)
         key = {"제목": "title", "타이틀": "title", "카테고리": "category", "태그": "tags"}[what]
+        m2 = re.search(r"(제목|타이틀|카테고리|태그)\s*(을|를)?\s*(좀\s*)?(바꿔\s*줘|바꿔줘|바꿔|변경해\s*줘|변경해줘)\s*[:：]?\s*[\"'“‘]?(.+?)[\"'”’]?\s*(으로|로)?$", t)
         if m:
             out.update(intent="live_setting", args={"op": "set", "field": key, "value": m.group(2).strip()})
+        elif m2:   # '방송 제목 바꿔줘 오늘은 마크': 바꿀 말이 뒤에 (바꾸기 전에 물음)
+            out.update(intent="live_setting", args={"op": "set", "field": key, "value": m2.group(5).strip()})
         else:
             out.update(intent="live_setting", args={"op": "get"})
         return out
@@ -2047,8 +2061,14 @@ def rule_understand(text: str) -> dict:
     if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(몇\s*명|얼마|몇)", t):
         out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
         return out
-    if _MC.search(t) or re.match(r"^(마크|마인크래프트)\s*(서버\s*)?(의\s*)?(날씨|시간)", t):
-        out.update(intent="minecraft", args=minecraft_args(t))
+    if _MC.search(t) or re.match(r"^(마크|마인크래프트)\s*(서버\s*)?(의\s*)?(날씨|시간)", t) \
+            or re.fullmatch(r"(서버\s*(에|에는)?\s*)?(누구\s*(있어|들어와\s*있어|접속했어)|접속자\s*(몇\s*명|누구|있어)?\S*)\s*\??", t.strip()) \
+            or re.match(r"^플러그인\s*(을|를)?\s*(다시\s*불러|리로드)", t):
+        ma = minecraft_args(t)
+        if ma.get("op") == "notyet":
+            out.update(intent="notyet", args={"say": ma["say"]})
+        else:
+            out.update(intent="minecraft", args=ma)
         return out
     if _GAME.search(t):
         out.update(intent="game", args=game_args(t))
