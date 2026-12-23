@@ -182,8 +182,35 @@ class InputController(Part):
         return True
 
 
+def _win_installed(exe: str) -> bool:
+    """PATH 에 있거나 App Paths(HKCU·HKLM SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths) 에 등록된 프로그램인지."""
+    import shutil
+
+    if shutil.which(exe) or shutil.which(exe + ".exe"):
+        return True
+    try:
+        import winreg
+    except ImportError:
+        return False
+    key = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + (exe if exe.lower().endswith(".exe") else exe + ".exe")
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            winreg.CloseKey(winreg.OpenKey(hive, key))
+            return True
+        except OSError:
+            continue
+    return False
+
+
 def open_app(name: str) -> None:
     target = resolve_app(name)
+    if sys.platform == "win32" and target != name.strip() and re.fullmatch(r"[A-Za-z0-9_\-]+", target) and not _win_installed(target):
+        names = [name] + [k for k, v in APP_ALIASES.items() if v == target and k != name] + [target]   # '카톡' -> '카카오톡'
+        lnk = next((p for p in (find_start_menu(n) for n in names) if p), None)   # 별명은 있는데 PATH·App Paths 에 없음: 시작 메뉴에서
+        if lnk:
+            os.startfile(lnk)   # noqa: S606 - 시작 메뉴 바로 가기만
+            return
+        raise FileNotFoundError(f"'{name}' 프로그램이 이 PC에 깔려 있지 않은 것 같아요")
     if sys.platform == "win32" and target == name.strip() and not re.search(r"[\\/:.]", target):
         lnk = find_start_menu(name)   # 별명에 없는 이름은 시작 메뉴 바로 가기에서 ('노션', '멜론')
         if lnk:
