@@ -1614,7 +1614,7 @@ class Thinker:
 
         src = str(a.get("src") or "")
         n = int(a.get("minutes") or 0)
-        if not (1 <= n <= 7 * 24 * 60):
+        if not (0 <= n <= 7 * 24 * 60):
             return Outcome(False, "몇 분 전에 알려 드릴지 말씀해 주세요.")
         sw = parse_when(src)
         if sw.day or sw.range_start:
@@ -1640,6 +1640,8 @@ class Thinker:
             return Outcome(False, f"'{e['title']}'은(는) {ko_day(s)} {s:%H:%M} 시작이라 그만큼 전은 이미 지났어요.")
         span = f"{n // 60}시간" if n % 60 == 0 else f"{n}분"
         self.memory.add_reminder(due.timestamp(), f"{span} 뒤 '{e['title']}' 시작 ({s:%H:%M})")
+        if n == 0:
+            return Outcome(True, f"'{e['title']}'이(가) 시작하는 {ko_day(s)} {s:%H:%M}에 알려 드릴게요.")
         return Outcome(True, f"'{e['title']}' ({ko_day(s)} {s:%H:%M}) {span} 전인 {ko_day(due)} {due:%H:%M}에 알려 드릴게요.")
 
     def _calendar_move(self, hub, a) -> Outcome:
@@ -1671,7 +1673,9 @@ class Thinker:
         e = cands[0]
         old_s, old_e = _dt_iso(e["start"]), _dt_iso(e["end"])
         tw = parse_when(dst)
-        if not tw.has_time:
+        if a.get("delta_min"):   # '1시간 뒤로 미뤄줘'
+            new_s = old_s + td_(minutes=int(a["delta_min"]))
+        elif not tw.has_time:
             new_s = dt_.combine(tw.day, old_s.time()) if tw.day else None
         elif re_.search(r"(오늘|내일|낼|모레|글피|주|요일|월|\d\s*일)", dst):
             new_s = tw.start
@@ -1745,6 +1749,25 @@ class Thinker:
         w = parse_when(text)
         if w.unknown_name and not (w.day or w.range_start):
             return Outcome(False, f"'{w.unknown_name}'은 음력 날이라 날짜를 셀 꾸러미(korean-lunar-calendar)가 있어야 해요. 날짜로 말해 주세요 (예: 2월 7일 일정).")
+        if a["op"] == "after_events":
+            from datetime import datetime as dt_, timedelta as td_
+
+            from jarvis.mind.understand import rule_understand as ru_
+
+            cmd = str(a.get("cmd", ""))
+            u2 = ru_(cmd)
+            if u2["intent"] != "home" or u2["args"].get("op") != "act":
+                return Outcome(False, "일정이 끝난 뒤에 할 수 있는 건 지금은 집 기기 켜고 끄기만이에요. 예: '오늘 일정 끝나면 불 꺼줘'")
+            d0 = _dt_now().replace(hour=0, minute=0, second=0, microsecond=0)
+            items = [e for e in hub.call(op="events", start=d0, end=d0 + td_(days=1))["items"]
+                     if not e.get("all_day") and (not a.get("word") or a["word"] in e["title"])]
+            if not items:
+                return Outcome(False, "오늘 남은 일정이 없어서 언제 할지 모르겠어요.")
+            last = max(items, key=lambda e: _dt_iso(e["end"]))
+            end = _dt_iso(last["end"])
+            if end <= _dt_now():
+                return Outcome(False, f"오늘 마지막 일정('{last['title']}')은 {end:%H:%M}에 이미 끝났어요.")
+            return self._do_home({**u2["args"], "command": cmd, "at_ts": end.timestamp()}, u2, cmd)
         if a["op"] == "busy_days":   # '이번 주 바쁜 날 언제야': 날마다 일정 시간을 더해 봄 (하루 종일 일정은 개수만)
             from datetime import timedelta as td_
 

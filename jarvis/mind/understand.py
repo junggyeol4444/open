@@ -636,6 +636,10 @@ _MOVE_TO = re.compile(r"((?:(?:오늘|내일|낼|모레|글피|다음\s*주|담�
 
 def move_args(t: str) -> dict | None:
     """'내일 치과 일정 4시로 옮겨줘' → 옮길 일정(앞부분)과 새 시각(뒷부분)."""
+    m = re.search(r"(\d{1,3})\s*(시간|분)\s*(만\s*)?(뒤로|늦게|미뤄|앞으로|일찍|당겨)\s*(미뤄|옮겨|당겨|바꿔|해)?\S*\s*$", t)
+    if m and re.search(r"(일정|약속|스케줄|회의|미팅|진료|치과|병원|수업|면접)", t[:m.start()]):   # '치과 일정 1시간 뒤로 미뤄줘'
+        n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
+        return {"op": "move", "text": t, "src": t[:m.start()].strip(), "dst": "", "delta_min": -n if re.search(r"(앞으로|일찍|당겨)", m.group(4)) else n}
     m = _MOVE_TO.search(t)
     if not m or not re.search(r"(일정|약속|스케줄|회의|미팅)", t[:m.start()]):
         return None
@@ -1804,6 +1808,14 @@ def rule_understand(text: str) -> dict:
         return out
     if _FILE.search(t) and re.search(r"(찾아|어디|있어\?|찾기)", t):
         out.update(intent="find_file", args=find_file_args(t))
+        return out
+    m = re.match(r"^(오늘\s*)?(일정|회의|미팅|수업)\s*(이|가|들)?\s*(다\s*)?(끝나면|끝나고\s*나면|끝난\s*뒤에?)\s+(.+)$", t.strip())
+    if m:   # '오늘 일정 끝나면 불 꺼줘': 오늘 마지막 일정이 끝나는 시각에 그 일을 예약
+        out.update(intent="calendar", args={"op": "after_events", "word": "" if m.group(2) == "일정" else m.group(2), "cmd": m.group(6).strip(), "text": t})
+        return out
+    m = re.search(r"^(.+?)\s*(시작하면|시작할\s*때|시작\s*전에)\s*(알려|알림|말해)", t)
+    if m and re.search(r"(일정|약속|회의|미팅|진료|치과|수업|면접|방송)", m.group(1)) and not re.search(r"(매일|매주|마다|방송)", t):
+        out.update(intent="calendar", args={"op": "remind_before", "minutes": 0, "src": m.group(1).strip(), "text": t})
         return out
     m = re.search(r"^(.+?)\s*(\d{1,3})\s*(분|시간)\s*전에\s*(미리\s*)?(알려|알림|말해|깨워)", t)
     if m and not re.search(r"(매일|매주|마다)", t):   # '회의 30분 전에 알려줘': 그 일정만 따로
