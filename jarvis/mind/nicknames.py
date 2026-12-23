@@ -22,6 +22,11 @@ def parse(t: str) -> dict | None:
     m = re.match(r"^(.+?)\s*(?:이?라는|이라고\s*한|라고\s*한)?\s*별명\s*(?:은|을|를)?\s*(빼|지워|없애|삭제|취소|그만)", s)
     if m:
         return {"op": "remove", "alias": m.group(1).strip(" '\"")}
+    m = re.match(r"^(.+?)\s*(?:의\s*)?이름\s*(?:을|를)\s*['\"“]?(.+?)['\"”]?\s*(?:으로|로|이?라고)\s*(바꿔|바꿔\s*줘|바꿔줘|해\s*줘|할게|하자)", s)
+    if m:   # '거실 불 이름을 큰 불로 바꿔': 기기 이름은 그대로 두고 별명으로 (자비스 안에서만)
+        target, alias = m.group(1).strip(" '\""), m.group(2).strip(" '\"")
+        if target not in _ME and alias not in _ME and 1 <= len(alias) <= 15 and 1 <= len(target) <= 30 and alias != target:
+            return {"op": "set", "alias": alias, "target": target}
     m = re.match(r"^(?:앞으로|이제부터|이제는|이제)?\s*(.+?)\s*(?:을|를)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고|으로|로)\s*"
                  r"(부를게|부를께|부르자|부를\s*거야|부를래|할게|할께|부를\s*테니까?\s*알아\s*둬|불러\s*줘|불러)", s)
     if m:

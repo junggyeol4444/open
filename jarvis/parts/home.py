@@ -41,9 +41,10 @@ KIND_WORDS = {
     "media": ("티비", "tv", "텔레비전", "스피커"),
     "vacuum": ("청소기", "로봇청소기"),
     "lock": ("도어락", "현관", "잠금", "자물쇠"),
+    "valve": ("가스", "밸브", "수도"),
 }
 RISKY_WORDS = re.compile(r"(도어락|현관|잠금|자물쇠|가스|보일러|히터|난로|전기레인지|인덕션|오븐|차고|대문|경보|금고|lock|garage|gas|heater|oven|alarm)", re.I)
-RISKY_KINDS = {"lock", "alarm"}
+RISKY_KINDS = {"lock", "alarm", "valve"}
 
 
 @dataclass
@@ -92,7 +93,8 @@ class _Backend:
 class HomeAssistant(_Backend):
     DOMAIN_KIND = {"light": "light", "switch": "switch", "fan": "fan", "climate": "climate", "cover": "cover",
                    "media_player": "media", "vacuum": "vacuum", "lock": "lock", "alarm_control_panel": "alarm",
-                   "input_boolean": "switch", "scene": "scene", "script": "script", "humidifier": "switch", "water_heater": "climate"}
+                   "input_boolean": "switch", "scene": "scene", "script": "script", "humidifier": "switch", "water_heater": "climate",
+                   "valve": "valve"}
 
     def _h(self):
         return {"Authorization": f"Bearer {self.secret()}"}
@@ -123,6 +125,8 @@ class HomeAssistant(_Backend):
                 svc = "unlock" if action == "on" else "lock"
             elif dom == "cover":
                 svc = "open_cover" if action == "on" else "close_cover"
+            elif dom == "valve":   # valve.open_valve / close_valve (가스·수도 밸브)
+                svc = "open_valve" if action == "on" else "close_valve"
             elif dom == "vacuum":   # vacuum 에는 켜기·끄기 대신 start / return_to_base
                 svc = "start" if action == "on" else "return_to_base"
             elif dom in ("scene", "script"):
@@ -135,6 +139,8 @@ class HomeAssistant(_Backend):
             dom, svc, data["brightness_step_pct"] = "light", "turn_on", max(-100, min(100, int(value)))
         elif action == "temperature":
             dom, svc, data["temperature"] = "climate", "set_temperature", float(value)
+        elif action in ("volume_up", "volume_down"):   # media_player.volume_up / volume_down
+            dom, svc = "media_player", action
         elif action == "hvac_mode":   # climate.set_hvac_mode: off, heat, cool, heat_cool, auto, dry, fan_only
             if str(value) not in ("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"):
                 raise UnsupportedStep(f"모르는 에어컨 모드: {value}")
@@ -282,6 +288,14 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", "", s.lower())
 
 
+_TYPE_WORDS = {   # 같은 종류(climate 등) 안에서도 서로 다른 기기
+    "에어컨": ("에어컨", "에어콘", "aircon", "airconditioner"), "보일러": ("보일러", "boiler"), "히터": ("히터", "난로", "heater"),
+    "가습기": ("가습기", "humidifier"), "제습기": ("제습기", "dehumidifier"), "공기청정기": ("공기청정기", "청정기", "purifier"),
+    "선풍기": ("선풍기", "서큘레이터", "circulator"), "청소기": ("청소기", "vacuum"), "티비": ("티비", "tv", "텔레비전"),
+    "스피커": ("스피커", "speaker"), "커튼": ("커튼", "curtain"), "블라인드": ("블라인드", "blind"), "가스": ("가스", "gas"),
+}
+
+
 def match(devices: list[Device], said: str) -> list[Device]:
     """'거실 불', '에어컨', '침대 옆 스탠드' 같은 말과 맞는 기기들. 이름이 겹치면 가장 많이 겹치는 것들."""
     s = _norm(said)
@@ -308,6 +322,13 @@ def match(devices: list[Device], said: str) -> list[Device]:
             scored.append((score, d))
     if not scored:
         return []
+    said_types = [ws for w0, ws in _TYPE_WORDS.items() if any(w in s for w in ws)]
+    if said_types:   # '보일러 켜줘'가 에어컨을 켜지 않게: 이름에 다른 기기 종류 말이 있으면 뺌
+        mine = set(w for ws in said_types for w in ws)
+        others = set(w for ws in _TYPE_WORDS.values() for w in ws) - mine
+        scored = [(sc, d) for sc, d in scored if any(w in _norm(d.name) for w in mine) or not any(w in _norm(d.name) for w in others)]
+        if not scored:
+            return []
     best = max(sc for sc, _ in scored)
     return [d for sc, d in scored if sc >= best - 0.01]
 

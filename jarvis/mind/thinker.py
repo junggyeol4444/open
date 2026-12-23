@@ -273,7 +273,13 @@ class Thinker:
         lang = self._part(Kind.LANGUAGE)
         return split_with_lang(text, lang) if lang is not None else []
 
+    _SECRET = re.compile(r"(비밀\s*번호|비번|암호|패스워드|password|pin\s*번호|핀\s*번호|카드\s*번호|계좌\s*번호|주민\s*(등록)?\s*번호|otp|인증\s*번호)", re.I)
+
     def handle(self, text: str) -> str:
+        if self._SECRET.search(text) and re.search(r"(기억|저장|적어|메모|외워|남겨)", text):
+            # 비밀은 기억·대화 기록에 남기지 않음 (비밀 보관함에만)
+            return ("비밀번호 같은 비밀은 기억에 남기지 않아요 (이 말도 기록하지 않았어요). "
+                    "연결.bat 의 비밀 보관함에 넣으시거나, 비밀번호 관리 프로그램을 써 주세요.")
         steps = self.plan_steps(text)
         if len(steps) < 2:
             return self.handle_one(text)
@@ -349,7 +355,7 @@ class Thinker:
             dev = str(args["device"])
             kinds = [w for ws in KIND_WORDS.values() for w in ws]
             m = re.fullmatch(r"(.{1,10}?)\s*(도|두)", t)
-            if m and dev in prev and not re.search(r"\d", m.group(1)):   # '안방도': 같은 것을 다른 기기에
+            if m and dev in prev and not re.search(r"\d", m.group(1)) and not re.search(r"(온|습|각|정|속|농|강|밝기)$", m.group(1).strip()):   # '안방도': 같은 것을 다른 기기에
                 other = m.group(1).strip()
                 kind = next((w for w in sorted(kinds, key=len, reverse=True) if dev.endswith(w)), "")
                 if kind and not any(w in other for w in kinds):
@@ -919,6 +925,26 @@ class Thinker:
         return Outcome(True, f"다시 기억할게요: {txt[:100]}")
 
     def _do_remind(self, a, u, text) -> Outcome:
+        if a.get("at_text"):   # 시각을 말한 알림. 시각 없이 날만 말하면 정해 둔 때(아침 8시 등)로 하고 그렇다고 말함
+            from datetime import datetime as dt_
+
+            from jarvis.mind.when import ko_day, parse_when
+
+            w = parse_when(str(a["at_text"]), dt_.now())
+            note = ""
+            if w.has_time and w.start is not None:
+                due = w.start
+            elif w.day is not None:
+                part = next(((k, h) for k, h in (("새벽", 6), ("아침", 8), ("오전", 9), ("점심", 12), ("낮", 13), ("오후", 15), ("저녁", 18), ("밤", 21))
+                             if k in str(a["at_text"])), ("", 9))
+                due = dt_.combine(w.day, dt_.min.time()).replace(hour=part[1])
+                note = f" (시각을 안 말씀하셔서 {part[0] or ''}{' ' if part[0] else ''}{part[1]}시로 했어요. 바꾸려면 시각을 같이 말해 주세요)"
+            else:
+                return Outcome(False, "언제 알려 드릴지 모르겠어요. 예: '저녁 8시에 약 먹으라고 알려줘'")
+            if due.timestamp() <= time.time():
+                return Outcome(False, f"{ko_day(due)} {due:%H:%M}은 이미 지났어요. 다른 시각으로 말씀해 주세요.")
+            self.memory.add_reminder(due.timestamp(), str(a.get("text") or "알림"))
+            return Outcome(True, f"{ko_day(due)} {due:%H:%M}에 알려 드릴게요: {a.get('text')}{note}")
         minutes = float(a.get("minutes", 0))
         if minutes <= 0:
             return Outcome(False, "몇 분 뒤에 알려 드릴지 말씀해 주세요.")
@@ -2088,6 +2114,16 @@ class Thinker:
             return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}{temps(d)}" for d in found[:5]))
         if a["op"] == "history":
             return self._home_history(hub, a)
+        if a["op"] == "presence":
+            return Outcome(False, "집에 사람이 있는지 없는지는 자비스가 알 수 없어서, '나가면 ~', '아무도 없을 때 ~'는 못 해요. "
+                                  "'매일 밤 11시에 불 다 꺼줘'처럼 시각으로 예약할 수는 있어요.")
+        if a["op"] == "temps":
+            r = hub.call(op="devices")
+            rows = [d for d in r["items"] if (d.get("extra") or {}).get("current_temperature") is not None]
+            if not rows:
+                return Outcome(False, "실내 온도를 알려 주는 기기가 없어요 (홈어시스턴트 에어컨·온도 센서가 있어야 해요).")
+            return Outcome(True, "\n".join(f"{d['name']}: 지금 실내 {d['extra']['current_temperature']}도"
+                                           + (f", 맞춘 온도 {d['extra']['temperature']}도" if d['extra'].get("temperature") is not None else "") for d in rows))
         if a["op"] == "list":
             r = hub.call(op="devices")
             if not r["items"]:
@@ -2156,6 +2192,7 @@ class Thinker:
                             "brightness_step": (f"밝기 {'+' if _n > 0 else ''}{value}%", f"밝기를 {abs(_n)}% {'올렸어요' if _n > 0 else '내렸어요'}"),
                             "temp_step": (f"온도 {'+' if _n > 0 else ''}{value}도", f"온도를 {abs(_n)}도 {'올렸어요' if _n > 0 else '내렸어요'}"),
                             "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요"),
+                            "volume_up": ("소리 키우기", "소리를 키웠어요"), "volume_down": ("소리 줄이기", "소리를 줄였어요"),
                             "hvac_mode": (f"{_MODE_KO.get(str(value), value)} 모드", f"{_MODE_KO.get(str(value), value)} 모드로 바꿨어요"),
                             "color": (f"색 {value}", f"색을 바꿨어요 ({value})"),
                             "color_temp": ("따뜻한 색" if _n < 4000 else "차가운 색", f"{'따뜻한' if _n < 4000 else '차가운'} 색({value}K)으로 바꿨어요")}.get(action, (action, action))
@@ -2257,7 +2294,8 @@ class Thinker:
         due = next_due(sch["every"])
         sid = self.memory.add_schedule(sch["kind"], sch["text"], sch["every"], due)
         what = "알려 드릴게요" if sch["kind"] == "remind" else "할게요"
-        return Outcome(True, f"{describe(sch['every'])}에 '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기)")
+        when = describe(sch["every"])
+        return Outcome(True, f"{when}{'' if when.endswith('마다') else '에'} '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기)")
 
     def _do_code_project(self, a, u, text) -> Outcome:
         from jarvis.mind.project import ProjectCoder
@@ -4626,10 +4664,24 @@ class Thinker:
                 lines.append(f"예약 {len(sch)}개 (끄려면 /예약취소 번호)")
                 lines += [f"- 예약 {sid}번: {describe(every)} '{text}'" + (" (알림)" if kind == "remind" else "") for sid, kind, text, every, _ in sch]
             return Outcome(True, "\n".join(lines))
+        if op == "left":
+            label = str(a.get("label", ""))
+            hit = [r for r in rows if label and label in r[2]]
+            if not hit:
+                return Outcome(False, f"'{label}' 타이머가 없어요 (이미 울렸거나 안 맞췄어요).")
+            rid, due, txt = min(hit, key=lambda r: r[1])
+            return Outcome(True, f"'{label}'은(는) 아직이에요. {left_text(due - now)} 남았어요 ({dt_.fromtimestamp(due):%H:%M:%S}에 울려요).")
         if op == "cancel":
             if not rows:
                 return Outcome(False, "끌 타이머·알람이 없어요.")
             n = int(a.get("number", 0) or 0)
+            kind_word = "" if re.search(r"(알림|전부|모든\s*거)", text) else ("타이머" if "타이머" in text else ("알람" if re.search(r"(알람|모닝콜)", text) else ""))
+            if kind_word:   # '타이머 다 꺼'는 타이머만, '알람 다 꺼'는 타이머가 아닌 것만 (전에는 알림까지 다 껐음)
+                rows = [r for r in rows if ("타이머" in r[2]) == (kind_word == "타이머")] or ([] if a.get("all") else rows)
+                if not rows:
+                    return Outcome(False, f"끌 {kind_word}가 없어요.")
+            if re.search(r"(방금|마지막|아까)\s*(맞춘|넣은|한|만든)?\s*(거|것|알림|알람|타이머)", text) and not n:
+                rows = [max(rows, key=lambda r: r[0])]   # '방금 알림 취소': 가장 최근에 맞춘 것
             if a.get("all"):
                 pick = rows
                 if len(rows) > 1 and not self.gate.allow("reminder_cancel_all", f"타이머·알람·알림 {len(rows)}개를 모두 끌까요? ({', '.join(t for _, _, t in rows[:3])}{' 등' if len(rows) > 3 else ''})"):

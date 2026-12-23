@@ -776,7 +776,10 @@ def fact_statement(t: str) -> tuple[str, str] | None:
     s = re.sub(r"^(아니|아냐|아니야)\s*[,.]?\s*", "", t.strip().rstrip(".!~ "))
     if "?" in t or len(s) > 50:
         return None
-    m = re.match(r"^((?:내|제|나의|저의|우리)\s+\S.{0,14}|(?:내가|제가)\s+\S.{0,14})\s*(은|는)\s+(.{1,30}?)\s*(이야|야|예요|에요|이에요|입니다|임|이거든|거든|이라고|라고)$", s)
+    m = re.match(r"^((?:내|제|나의|저의|우리)\s+\S.{0,14}|(?:내가|제가)\s+\S.{0,14}"
+                 r"|(?:엄마|아빠|어머니|아버지|누나|언니|형|오빠|동생|남동생|여동생|할머니|할아버지|아내|남편|와이프|여친|남친|여자\s*친구|남자\s*친구)\s*\S.{0,10})"
+                 r"\s*(은|는)\s+(.{1,30}?)\s*(이야|야|예요|에요|이에요|입니다|임|이거든|거든|이라고|라고)$", s) \
+        or re.match(r"^((?:(?:내|제)\s+|(?:엄마|아빠|어머니|아버지|누나|언니|형|오빠|동생|아내|남편|와이프|여친|남친)\s*)\S{1,8}(?:\s\S{1,6})?)\s*(은|는)\s+(\d{1,2}\s*월\s*\d{1,2}\s*일|\d[\d\-가-힣 ]{2,15})()$", s)
     if not m or re.search(r"(뭐|뭘|어디|언제|누구|몇|어때|어떤|무슨)", m.group(3)):
         return None
     return m.group(1).strip(), s
@@ -956,11 +959,12 @@ def home_args(t: str) -> dict | None:
         return {"op": "list", "on_only": True}   # '집에 켜진 거 뭐야', '지금 켜져 있는 기기 뭐 있어'
     if re.search(r"(기기|스마트홈|집\s*안)\s*(목록|상태|뭐|어때)", t):
         return {"op": "list"}
-    if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|(잠겼|켜졌|꺼졌|열렸|닫혔)(어|나|니|지|는지)\s*\??$|몇\s*도|밝기\s*(몇|얼마)|상태|어때|\?$", t) \
+    if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|(잠겼|켜졌|꺼졌|열렸|닫혔|잠갔|껐|켰|닫았|열었)(어|나|니|지|는지)\s*\??$|몇\s*도|밝기\s*(몇|얼마)|상태|어때|\?$", t) \
             and not re.search(r"(줘|줄래|줄\s*수|주세요|주라|해라|하자|맞춰|바꿔|켜\s*봐|꺼\s*봐)", t):
         if not any(w in low for ws in KIND_WORDS.values() for w in ws) or re.search(r"(그래픽|gpu|cpu|씨피유|컴퓨터|pc|피시|램|메모리|디스크|노트북)", low):
             return None
-        dev = re.sub(r"(\s*(지금|혹시|잘)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|(잠겼|켜졌|꺼졌|열렸|닫혔)\S*|몇\s*도\S*(\s*(돼|되어|맞춰져|맞춰|설정돼)\s*\S*)?|밝기\s*(몇|얼마)\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
+        dev = re.sub(r"(\s*(지금|혹시|잘)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|(잠겼|켜졌|꺼졌|열렸|닫혔|잠갔|껐|켰|닫았|열었)\S*|몇\s*도\S*(\s*(돼|되어|맞춰져|맞춰|설정돼)\s*\S*)?|밝기\s*(몇|얼마)\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?")
+        dev = re.sub(r"\s*(은|는|이|가|을|를)$", "", dev) if len(dev) > 2 else dev   # 끝 토씨만 ('가스'의 '가'는 그대로)
         return {"op": "state", "device": dev}
     if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|밝게|어둡게)", t):
         return None   # 화면 밝기는 PC 쪽 (system brightness)
@@ -993,6 +997,14 @@ def home_args(t: str) -> dict | None:
             name = {"빨간": "red", "빨강": "red", "파란": "blue", "파랑": "blue", "초록": "green", "녹색": "green", "노란": "yellow",
                     "노랑": "yellow", "보라": "purple", "주황": "orange", "분홍": "pink", "핑크": "pink", "하얀": "white", "흰": "white", "하양": "white"}[cm.group(1)]
             return {"op": "act", "device": dev, "action": "color", "value": name}
+    if re.fullmatch(r"(지금\s*)?(집|집\s*안|실내|방|거실|안방)\s*(의\s*)?(온도|기온)\s*(는|가)?\s*(몇\s*도\S*|어때\S*|얼마\S*|알려\S*)?\s*\??", t.strip()):
+        return {"op": "temps"}   # '집 안 온도': 에어컨·온도계가 알려 주는 실내 온도
+    m = re.search(r"(소리|볼륨|음량)\s*(좀\s*)?(키워|올려|높여|크게|줄여|내려|낮춰|작게)\S*\s*$", t)
+    if m and re.search(r"(스피커|티비|tv|텔레비전)", low):   # '거실 스피커 볼륨 올려': 집 기기 소리
+        dev = re.sub(r"\s*(의|을|를)?\s*$", "", t[:m.start()].strip()).strip(" ,.")
+        return {"op": "act", "device": dev, "action": "volume_up" if re.search(r"(키워|올려|높여|크게)", m.group(3)) else "volume_down", "value": None}
+    if re.search(r"(아무도\s*없(을|으면)|집에\s*(아무도\s*)?없으면|나가면|외출하면|들어오면|집에\s*오면|도착하면)", t) and re.search(r"(켜|꺼|끄|열어|닫아|잠가)", t):
+        return {"op": "presence"}   # 집에 누가 있는지 아는 기기가 없어서 못 함
     m = re.search(r"(냉방|난방|제습|송풍|자동)\s*(모드)?\s*(으로|로)?\s*(바꿔|돌려|해|틀어|켜|맞춰|변경)?\S*\s*$", t)
     if m and any(w in low for w in _KW2["climate"]) and not re.search(r"(\?|있어|있니|중이)", t[m.end() - 2:] + t[-2:]):
         dev = re.sub(r"\s*(을|를|은|는|좀)\s*$", "", t[:m.start()].strip()).strip(" ,.") or "에어컨"
@@ -1650,6 +1662,10 @@ def rule_understand(text: str) -> dict:
         m = re.search(r"(\d+)\s*번", t)
         out.update(intent="timer", args={"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))})
         return out
+    m = re.match(r"^(.{1,10}?)\s*(은|는|이|가)?\s*(다\s*됐어|다\s*됐나|얼마나\s*남았어|몇\s*분\s*남았어|언제\s*돼|아직이야)\s*\??$", t.strip())
+    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림)", m.group(1)):
+        out.update(intent="timer", args={"op": "left", "label": m.group(1).strip()})   # '라면 다 됐어?': 그 이름 타이머 남은 시간
+        return out
     if _TIMER.search(t) and not _CAL.search(t):
         out.update(intent="timer", args=timer_args(t))
         return out
@@ -1659,6 +1675,19 @@ def rule_understand(text: str) -> dict:
         what = _MIN.sub("", t).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
+    m = re.search(r"^(.+?)\s*(이?라고|하라고|으라고|라고)\s*(좀\s*)?(알려|말해|해)\s*(줘|주세요|줄래)\s*$", t) \
+        or re.search(r"^(.+?)\s+(알려|말해)\s*(줘|주세요|줄래)\s*$", t)
+    if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후))", t):
+        from jarvis.mind.when import parse_when
+
+        w = parse_when(t)
+        if w.day is not None or w.has_time:   # '저녁 8시에 약 먹으라고 해줘', '금요일에 보고서 내라고 알려줘'
+            what = re.sub(r"(오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일|"
+                          r"오전|오후|아침|저녁|밤|새벽|낮|점심|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|쯤|에는|에)\s*", " ", m.group(1))
+            what = re.sub(r"\s+", " ", what).strip(" .,")
+            said = m.group(2) if m.group(2) and m.group(2).endswith("라고") else ""
+            out.update(intent="remind", args={"at_text": t, "text": f"{what}{said} 하셨어요" if what and said else (what or "알림")})
+            return out
     if _SELECT.search(t):
         out.update(intent="selection", args={"task": t})
         return out
