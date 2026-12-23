@@ -602,6 +602,14 @@ _WSNAP = [("max", r"(최대화|크게\s*(해|키워|만들어|띄워)|전체\s*�
 
 
 _KEYS = [  # (말, 키, 이름) — 앞 창에 누름 (자비스 채팅 창이면 안 누름)
+    # 윈도우 돋보기: 켜기·확대 Win + '+', 축소 Win + '-', 끄기 Win + Esc (마이크로소프트 도움말)
+    (r"(돋보기|화면\s*확대(경|기)?)\s*(를|을|좀)?\s*(꺼|끄|닫아|종료)|확대\s*(그만|끝|꺼)", "win+esc", "돋보기 끄기"),
+    (r"(돋보기\s*(를|을|좀)?\s*(켜|열어|실행|띄워)|화면\s*(좀\s*)?(확대|크게\s*(보여|키워))|돋보기\s*(더\s*)?(확대|크게))", "win+oem_plus", "돋보기 확대"),
+    (r"(화면\s*(좀\s*)?(축소|작게\s*(보여|줄여))|돋보기\s*(좀\s*)?(축소|작게))", "win+oem_minus", "돋보기 축소"),
+    # 브라우저 글자 크기: Ctrl + '+', Ctrl + '-', Ctrl + 0 (크롬 도움말)
+    (r"(글자|글씨|페이지)\s*(크기\s*)?(를|을|좀)?\s*(원래대로|원래\s*크기|기본\s*크기)", "ctrl+0", "글자 원래 크기"),
+    (r"(글자|글씨|페이지)\s*(크기\s*)?(를|을|좀)?\s*(더\s*)?(크게|키워|확대)", "ctrl+oem_plus", "글자 크게"),
+    (r"(글자|글씨|페이지)\s*(크기\s*)?(를|을|좀)?\s*(더\s*)?(작게|줄여|축소)", "ctrl+oem_minus", "글자 작게"),
     (r"(엔터|enter)\s*(키)?\s*(눌러|쳐|좀\s*쳐)", "enter", "엔터"), (r"(esc|이에스씨|이스케이프)\s*(키)?\s*(눌러|쳐)", "esc", "Esc"),
     (r"탭\s*키\s*(눌러|쳐)|^탭\s*(눌러|쳐)", "tab", "탭"), (r"(스페이스|스페이스\s*바)\s*(키)?\s*(눌러|쳐)", "space", "스페이스"),
     (r"(백스페이스|백\s*스페이스)\s*(키)?\s*(눌러|쳐)", "backspace", "백스페이스"),
@@ -617,7 +625,7 @@ _KEYS = [  # (말, 키, 이름) — 앞 창에 누름 (자비스 채팅 창이�
 def key_args(t: str) -> dict | None:
     """'엔터 쳐줘', 'esc 눌러줘', '뒤로 가기', '페이지 맨 위로'. 짧은 말만."""
     s = t.strip()
-    if len(s) > 24 or re.search(r"(일정|메일|알림|파일|폴더|기억|창\s|채팅)", s):
+    if len(s) > 24 or re.search(r"(일정|메일|알림|파일|폴더|기억|창\s|채팅|읽어|알려|번역|찾아)", s):
         return None
     m = re.match(r"^((?P<app>\S+)\s*(에서|창에서)\s*)?(?P<rest>.+)$", s)
     app = (m.group("app") or "") if m else ""
@@ -687,11 +695,46 @@ def locate_args(t: str) -> dict | None:
     return {"name": what} if what else None
 
 
+def home_undo_args(t: str) -> dict | None:
+    """'방금 켠 거 다시 꺼줘', '방금 한 거 되돌려줘', '되돌려줘': 자비스가 방금 켜거나 끈 기기 하나만 반대로."""
+    s = t.strip().rstrip(".!?~ ")
+    if re.fullmatch(r"(그거\s*)?(다시\s*)?되돌려\s*(줘|줄래|주세요)?|방금\s*(거|그거)\s*(되돌려|취소)\S*", s):
+        return {"op": "undo", "expect": ""}
+    m = re.match(r"^(방금|아까|조금\s*전에)\s*(자비스가\s*|네가\s*)?(켠|끈|한|틀어\s*놓은|열어\s*놓은|잠근)\s*(?P<noun>.{0,20}?)\s*(을|를|은|는)?\s*(좀\s*)?"
+                 r"(다시\s*(꺼|켜|열어|닫아)|되돌려|원래대로|취소)", s)
+    if not m:
+        return None
+    did = m.group(3)
+    expect = "on" if did.startswith(("켠", "틀어", "열어")) else ("off" if did in ("끈", "잠근") else "")
+    noun = m.group("noun").strip()
+    noun = "" if re.fullmatch(r"(거|것|기기|그거|그것|일)?", noun) else noun
+    return {"op": "undo", "expect": expect, "device": noun}
+
+
+_IF_STATE = re.compile(r"^(?P<dev>.+?)\s*(?:이|가)?\s*(?:지금\s*)?(?P<st>켜져|꺼져|열려|닫혀|잠겨)\s*(?:있|있으)\S*?(?:면|으면)\s*,?\s*(?P<rest>.+)$")
+
+
 def home_args(t: str) -> dict | None:
     """'거실 불 꺼줘', '에어컨 24도로 맞춰', '스탠드 밝기 30%' 같은 말."""
     from jarvis.parts.home import KIND_WORDS
 
     low = t.lower()
+    ua = home_undo_args(t)
+    if ua is not None:
+        return ua
+    m = _IF_STATE.match(t.strip())
+    if m:   # '에어컨 꺼져 있으면 켜줘': 상태를 먼저 보고 맞을 때만 (전에는 '꺼져'를 보고 끄라는 말로 알아들었음)
+        rest = m.group("rest")
+        if _HOME_OFF.search(rest):
+            action = "off"
+        elif _HOME_ON.search(rest):
+            action = "on"
+        else:
+            return None
+        st = {"켜져": "on", "꺼져": "off", "열려": "on", "닫혀": "off", "잠겨": "locked"}[m.group("st")]
+        dev = m.group("dev").strip(" ,.은는이가")
+        if dev and any(w in dev.lower() for ws in KIND_WORDS.values() for w in ws):
+            return {"op": "act", "device": dev, "action": action, "value": None, "if_state": st}
     hm = re.search(r"(언제\s*(켰|껐|켜졌|꺼졌|켜진|꺼진|열었|닫았|열렸|닫혔|잠갔|잠겼|틀었|켠|끈)"
                    r"|몇\s*시간\s*(동안|이나|째)?\s*(켜져|꺼져|틀어져|열려|켜\s*놨|틀어\s*놨)"
                    r"|얼마나\s*(오래|오랫동안)?\s*(켜져|틀어져|열려|켜\s*놨|틀어\s*놨))", t)
@@ -842,6 +885,11 @@ def rule_understand(text: str) -> dict:
     if sa is not None:
         out.update(intent="window_snap", args=sa)
         return out
+    if re.search(r"(자주|많이|주로|제일\s*많이|가장\s*많이)\s*(시키|시킨|시켰|부탁|쓰는|쓴|썼|하는\s*부탁|찾는)", t) \
+            and re.search(r"(뭐|뭘|무슨|어떤|알려|보여)", t) and re.search(r"(나|내가|제가|저)", t) \
+            and not re.search(r"(음식|노래|영화|게임|사람|단어|말)", t):
+        out.update(intent="usage_stats", args={"days": 30 if re.search(r"(한\s*달|이번\s*달|30일)", t) else 7})
+        return out
     from jarvis.mind.nicknames import parse as nick_parse
 
     nk = nick_parse(t)
@@ -883,7 +931,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="memory_view", args={"query": q, "fixed": bool(re.search(r"고친", t))})
         return out
     if re.search(r"(뭐라고\s*(했|하더|말했)|무슨\s*(말|얘기|이야기)\s*(했|나눴|하더)|(얘기|이야기|말)\s*(했던|한)\s*(거|것|내용)|나눈\s*(대화|얘기)|대화\s*(기록|내용)\s*(찾|보여|알려))", t) \
-            and re.search(r"(\?|찾아|보여|알려|뭐였|더라|했지|했었지|했나|했어\?)", t) \
+            and re.search(r"(\?|찾아|보여|알려|뭐였|더라|했지|했었지|했나|했어\?|했어$|했었어$|나눴어$|나눴지$)", t) \
             and not re.search(r"(메일|채팅|디스코드|카톡|문자|검색)", t):
         out.update(intent="recall", args={"text": t})
         return out
@@ -1394,6 +1442,10 @@ def rule_understand(text: str) -> dict:
     h = home_args(t)
     if h is not None:
         out.update(intent="home", args=h)
+        return out
+    ua = home_undo_args(t)
+    if ua is not None:
+        out.update(intent="home", args=ua)
         return out
     sy = system_args(t)
     if sy is not None:

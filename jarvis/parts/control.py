@@ -26,6 +26,7 @@ APP_ALIASES = {
     "vs코드": "code", "vs 코드": "code", "비주얼 스튜디오 코드": "code", "인텔리제이": "idea64", "스포티파이": "spotify",
 }
 
+_VK = {"oem_plus": 0xBB, "oem_minus": 0xBD}
 _KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", "스페이스": "space",
                 "백스페이스": "backspace", "delete": "delete", "control": "ctrl", "컨트롤": "ctrl",
                 "알트": "alt", "시프트": "shift", "윈도우": "cmd", "win": "cmd"}
@@ -61,6 +62,7 @@ class InputController(Part):
         self.keyboard = keyboard.Controller()
         self._Button = mouse.Button
         self._Key = keyboard.Key
+        self._KeyCode = keyboard.KeyCode
 
         def on_move(x, y):
             from jarvis.core.activity import ACTIVITY
@@ -80,6 +82,8 @@ class InputController(Part):
 
     def _key(self, name: str):
         n = _KEY_ALIASES.get(name.strip().lower(), name.strip().lower())
+        if n in _VK:   # '+'·'-' 글자 대신 키 자체 (윈도우 VK_OEM_PLUS 0xBB, VK_OEM_MINUS 0xBD)
+            return self._KeyCode.from_vk(_VK[n])
         if len(n) == 1:
             return n
         return getattr(self._Key, n, n)

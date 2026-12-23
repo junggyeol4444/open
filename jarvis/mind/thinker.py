@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats",
 ]
 
 
@@ -346,6 +346,7 @@ class Thinker:
         self.last_chat = (text, out.text, time.time()) if action == "chat" and out.ok and not private else None
         if action != "repeat":
             self.last_reply = (out.text, private)
+        self.last_action_name = action   # '방금 한 거 되돌려줘'가 바로 앞 일이 집 기기였는지 볼 때
         if action == "chat" and out.ok and not private and is_self_statement(text) \
                 and not any(text.strip() in f for f in self.memory.facts(text, k=5)):
             self.pending_remember = (text.strip(), time.time())
@@ -642,6 +643,12 @@ class Thinker:
             return Outcome(False, "다시 말씀드릴 앞 대답이 없어요.")
         said, private = self.last_reply
         return Outcome(True, said, {"private": True} if private else {})
+
+    def _do_usage_stats(self, a, u, text) -> Outcome:
+        """'요즘 나 뭐 많이 시켰어': 종류와 횟수만 (말 내용은 보여 주지 않음)."""
+        from jarvis.mind.usage import report
+
+        return Outcome(True, report(self.memory.db, int(a.get("days") or 7)))
 
     def _do_nickname(self, a, u, text) -> Outcome:
         """'앞으로 거실 불을 큰 불이라고 부를게', '별명 뭐 있어', '큰 불 별명 빼줘'. 빼도 지우지 않고 표시만."""
@@ -1531,6 +1538,8 @@ class Thinker:
             return Outcome(False, "연결된 스마트홈이 없어요. `연결.bat`(jarvis 연결)에서 Home Assistant, SmartThings, 휴, 투야 중 하나를 추가해 주세요.")
         if not a.get("op"):
             a = {**(home_args(text) or {"op": "list"}), **a}
+        if a["op"] == "undo":
+            return self._home_undo(hub, a)
         if a["op"] == "state":   # '거실 불 켜져 있어?': 보기만 (켜거나 끄지 않음)
             found, errors = hub.find(a.get("device", ""))
             if not found:
@@ -1560,10 +1569,25 @@ class Thinker:
                            + ("\n" + "; ".join(errors) if errors else ""))
         if a.get("delay_min"):
             return self._home_later(a, found)
-        if len(found) > 1 and not any(w in text for w in ("다", "전부", "모두", "모든")):
+        if len(found) > 1 and not re.search(r"((^|\s)다(\s|$)|전부|모두|모든)", text):   # '다시'의 '다'는 아님
             return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))
         action, value = a.get("action", "on"), a.get("value")
         done, ok = [], True
+        cond = a.get("if_state")
+        if cond:   # '에어컨 꺼져 있으면 켜줘': 상태가 말한 대로일 때만
+            ko = {"on": "켜져", "off": "꺼져", "locked": "잠겨"}
+            keep = []
+            for d in found:
+                st = str(d.state or "").lower()
+                hit = st == cond or (cond == "off" and st in ("off", "closed", "unlocked")) or (cond == "on" and st in ("on", "open"))
+                if not st or st == "unavailable":
+                    done.append(f"{d.name}: 상태를 몰라서 하지 않았어요")
+                    ok = False
+                elif hit:
+                    keep.append(d)
+                else:
+                    done.append(f"{d.name}: {ko.get(cond, cond)} 있지 않아서 그대로 뒀어요")
+            found = keep
         for d in found:
             if d.kind == "lock":
                 say, did = {"on": ("잠금 풀기", "잠금을 풀었어요"), "off": ("잠그기", "잠갔어요")}.get(action, (action, action))
@@ -1588,7 +1612,45 @@ class Thinker:
                 ok = False
                 continue
             done.append(f"{d.name}: {did}")
+            if action in ("on", "off"):
+                self.last_home = (time.time(), asdict(d), action, str(d.state or "").lower())
         return Outcome(ok, "\n".join(done))
+
+    last_home = None    # (시각, 기기, 한 조작 on/off, 하기 전 상태)
+    last_action_name = None
+
+    def _home_undo(self, hub, a) -> Outcome:
+        """자비스가 30분 안에 켜거나 끈 기기 하나만 반대로 (전 상태가 on/off 면 그 상태로). 늘 평소 안전 장치를 거침."""
+        lh = self.last_home
+        if lh is None or time.time() - lh[0] > 1800:
+            return Outcome(False, "되돌릴 게 없어요. 되돌리기는 자비스가 30분 안에 켜거나 끈 집 기기 하나만 할 수 있어요.")
+        t0, dev, did, before = lh
+        expect = a.get("expect") or ""
+        if not expect and self.last_action_name != "home":
+            return Outcome(False, f"바로 앞에 한 일은 집 기기가 아니라서 되돌리지 않았어요. 집 기기라면 '방금 켠 {dev['name']} 다시 꺼줘'처럼 말해 주세요.")
+        if expect and expect != did:
+            return Outcome(False, f"방금 자비스가 한 건 {dev['name']} {'켜기' if did == 'on' else '끄기'}예요. 그래서 그대로 뒀어요.")
+        said = str(a.get("device") or "").strip()
+        if said:   # '방금 켠 불 다시 꺼줘': 말한 기기가 방금 그 기기일 때만
+            from jarvis.parts.home import Device as _Dev, match
+
+            if not match([_Dev(**dev)], said):
+                return Outcome(False, f"방금 자비스가 켜거나 끈 건 {dev['name']}이라서 '{said}'은(는) 그대로 뒀어요. "
+                                      f"'{said}'을(를) 바꾸려면 '{said} 꺼줘'처럼 말해 주세요.")
+        back = before if before in ("on", "off") and before != did else ("off" if did == "on" else "on")
+        from jarvis.parts.home import Device
+
+        d = Device(**dev)
+        word = ("잠금 풀기" if back == "on" else "잠그기") if d.kind == "lock" else (("열기" if back == "on" else "닫기") if d.kind == "cover" else ("켜기" if back == "on" else "끄기"))
+        if not self.gate.allow("home_risky" if d.risky else "home", f"{d.name} {word} (되돌리기)"):
+            return Outcome(False, f"{d.name}: 하지 않았어요")
+        try:
+            hub.call(op="act", device=dev, action=back, value=None)
+        except ValueError as e:
+            return Outcome(False, f"{d.name}: 못 했어요 ({e})")
+        self.last_home = None   # 같은 걸 두 번 되돌리지 않음
+        mins = max(1, int((time.time() - t0) // 60))
+        return Outcome(True, f"{d.name}: {mins}분 전에 한 {'켜기' if did == 'on' else '끄기'}를 되돌렸어요 ({word}).")
 
     def _do_computer_task(self, a, u, text) -> Outcome:
         if self._part(Kind.LANGUAGE) is None:
@@ -2674,14 +2736,18 @@ class Thinker:
             from jarvis.core.foreground import foreground as read
         fg = read() or {}
         title = str(fg.get("title", ""))
-        if title.startswith("자비스") and not app:   # 채팅 창(index.html 제목 '자비스')에 누르면 소용없음
+        if title.startswith("자비스") and not app and not key.startswith("win+"):   # 채팅 창에 누르면 소용없음 (윈도우 키 조합은 창과 상관없음)
             return Outcome(False, f"지금 앞에 자비스 채팅 창이 있어서 {label}을(를) 누르지 않았어요. 목소리로 말씀하시거나 "
                                   f"'크롬에서 {label}해줘'처럼 창을 같이 말해 주세요.")
         if key == "ctrl+w" and not self.gate.allow("close_tab", f"'{title[:40]}' 창의 탭을 닫을까요? (Ctrl+W)"):
             return Outcome(False, "알겠어요, 탭을 닫지 않았어요.")
         ok = part.call(op="hotkey" if "+" in key else "key", key=key)
         where = f" ('{title[:40]}' 창)" if title else ""
-        return Outcome(ok, f"{key.upper().replace('CTRL', 'Ctrl')}({label})를 눌렀어요{where}." if ok else "멈춘 상태라 누르지 않았어요.")
+        shown = "+".join({"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift", "win": "Win", "oem_plus": "'+'", "oem_minus": "'-'"}.get(k, k.upper())
+                         for k in key.split("+"))
+        if key.startswith("win+"):
+            where = ""
+        return Outcome(ok, f"{shown}({label})를 눌렀어요{where}." if ok else "멈춘 상태라 누르지 않았어요.")
 
     def _do_window_snap(self, a, u, text) -> Outcome:
         """'이 창 최대화해줘', '크롬 창 왼쪽 반으로'. 열려 있는 창만, 창을 닫지 않음."""
