@@ -196,7 +196,7 @@ def find_processes(target: str) -> list[str]:
     for p in psutil.process_iter(["name"]):
         n = (p.info.get("name") or "")
         nl = n.lower()
-        if nl == want_base or (len(target) >= 2 and target.lower() in nl):
+        if nl == want_base or (len(target) >= 3 and target.isascii() and target.lower() in nl):   # 'co' 가 code·conhost 를 다 잡지 않게
             found.add(n)
     return sorted(found)
 
