@@ -581,6 +581,51 @@ _WSNAP = [("max", r"(최대화|크게\s*(해|키워|만들어|띄워)|전체\s*�
          ("top", r"(위쪽|위)\s*(반|절반)"), ("bottom", r"(아래쪽|아래)\s*(반|절반)")]
 
 
+_KEYS = [  # (말, 키, 이름) — 앞 창에 누름 (자비스 채팅 창이면 안 누름)
+    (r"(엔터|enter)\s*(키)?\s*(눌러|쳐|좀\s*쳐)", "enter", "엔터"), (r"(esc|이에스씨|이스케이프)\s*(키)?\s*(눌러|쳐)", "esc", "Esc"),
+    (r"탭\s*키\s*(눌러|쳐)|^탭\s*(눌러|쳐)", "tab", "탭"), (r"(스페이스|스페이스\s*바)\s*(키)?\s*(눌러|쳐)", "space", "스페이스"),
+    (r"(백스페이스|백\s*스페이스)\s*(키)?\s*(눌러|쳐)", "backspace", "백스페이스"),
+    (r"^(화면\s*|페이지\s*|브라우저\s*)?뒤로\s*(가기|가\s*줘|가줘|가)", "alt+left", "뒤로 가기"),
+    (r"^(화면\s*|페이지\s*|브라우저\s*)?앞으로\s*(가기|가\s*줘|가줘)", "alt+right", "앞으로 가기"),
+    (r"^(페이지\s*|문서\s*|화면\s*)?맨\s*(위|처음)\s*(로|으로)", "ctrl+home", "맨 위로"), (r"^(페이지\s*|문서\s*|화면\s*)?맨\s*(아래|끝|밑)\s*(로|으로)", "ctrl+end", "맨 아래로"),
+    (r"(페이지\s*다운|한\s*페이지\s*(내려|아래로))", "page_down", "한 페이지 아래"), (r"(페이지\s*업|한\s*페이지\s*(올려|위로))", "page_up", "한 페이지 위"),
+    (r"(위|위쪽)\s*(화살표|방향키)\s*(눌러|쳐)?", "up", "위 화살표"), (r"(아래|아래쪽)\s*(화살표|방향키)\s*(눌러|쳐)?", "down", "아래 화살표"),
+    (r"(왼쪽)\s*(화살표|방향키)\s*(눌러|쳐)?", "left", "왼쪽 화살표"), (r"(오른쪽)\s*(화살표|방향키)\s*(눌러|쳐)?", "right", "오른쪽 화살표"),
+]
+
+
+def key_args(t: str) -> dict | None:
+    """'엔터 쳐줘', 'esc 눌러줘', '뒤로 가기', '페이지 맨 위로'. 짧은 말만."""
+    s = t.strip()
+    if len(s) > 24 or re.search(r"(일정|메일|알림|파일|폴더|기억|창\s|채팅)", s):
+        return None
+    m = re.match(r"^((?P<app>\S+)\s*(에서|창에서)\s*)?(?P<rest>.+)$", s)
+    app = (m.group("app") or "") if m else ""
+    rest = m.group("rest") if m else s
+    if app in ("화면", "여기", "페이지", "브라우저"):
+        app, rest = "", s
+    for pat, key, label in _KEYS:
+        if re.search(pat, rest, re.I):
+            return {"op": "shortcut", "key": key, "label": label, "app": app}
+    return None
+
+
+def number_act_args(t: str) -> dict | None:
+    """'화면 봐줘'로 보여 준 번호로 바로 하기."""
+    s = t.strip()
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(칸|입력\s*칸)?\s*(에|에다|에다가)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(이?라고\s*)?(써|쓰|입력|쳐|치)\S*\s*(엔터|enter)?", s, re.I)
+    if m:
+        text = re.sub(r"\s*(치고|쓰고|입력하고)$", "", m.group(5)).strip()
+        submit = bool(m.group(8) or re.search(r"(엔터|enter)", s, re.I))
+        return {"op": "type_into", "number": int(m.group(2)), "text": text, "submit": submit}
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(을|를|에|에서)?\s*(두\s*번\s*(눌러|클릭)|더블\s*클릭|오른쪽\s*(으로\s*)?(클릭|눌러)|우\s*클릭|오른\s*클릭|눌러|클릭)", s)
+    if m:
+        how = m.group(4)
+        op = "double_click" if re.search(r"(두\s*번|더블)", how) else ("right_click" if re.search(r"(오른|우\s*클)", how) else "click")
+        return {"op": op, "number": int(m.group(2))}
+    return None
+
+
 def snap_args(t: str) -> dict | None:
     """'이 창 최대화해줘', '크롬 창 왼쪽 반으로', '메모장 창 최소화'. 창이라는 말이 있어야 함."""
     m = re.search(r"^(.*?)\s*창\s*(을|를|은|는)?\s*", t)
@@ -719,6 +764,10 @@ def rule_understand(text: str) -> dict:
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
         return out
+    na = number_act_args(t)
+    if na is not None:   # '3번 두 번 눌러줘', '3번 칸에 안녕 써줘', '화면에서 2번 눌러줘': 보여 준 번호로 바로
+        out.update(intent="act", args=na)
+        return out
     m = re.search(r"(\d+)\s*번\s*(메일|이메일)", t)
     if m and re.search(r"(일정|캘린더|달력)", t) and re.search(r"(넣|추가|등록|잡아|만들)", t):
         out.update(intent="mail", args={"op": "to_calendar", "number": int(m.group(1))})
@@ -755,6 +804,10 @@ def rule_understand(text: str) -> dict:
             or re.search(r"(너|넌|자비스)\S*\s*(뭐|뭘|무엇을?|어떤\s*(거|것|걸))\s*(할\s*수\s*있|할\s*줄\s*알|해\s*줄\s*수\s*있)", t) \
             or re.search(r"(할\s*수\s*있는|할\s*줄\s*아는)\s*(거|것|게|일|기능)\S*\s*(뭐|알려|보여|목록)", t):
         out.update(intent="help", args={})
+        return out
+    ka = key_args(t)
+    if ka is not None:
+        out.update(intent="act", args=ka)
         return out
     sa = snap_args(t)
     if sa is not None:
@@ -1281,6 +1334,10 @@ def rule_understand(text: str) -> dict:
         return out
     if re.search(r"(회의|미팅|약속)\S*\s*(몇\s*개|몇\s*번|몇\s*건)", t) and re.search(r"(오늘|내일|모레|이번\s*주|다음\s*주|담주|요일|\d+\s*일)", t):
         out.update(intent="calendar", args=calendar_args(t))
+        return out
+    if re.search(r"(주말|이번\s*달|다음\s*달|이달|크리스마스|성탄절|설날|추석|새해)\S*\s*(에|엔|에는)?\s*(뭐|무슨\s*(일|약속|일정))\s*(있|해|하)", t) \
+            and not re.search(r"(날씨|방송|게임|영화|할\s*거|먹|하지|할까|하면)", t):
+        out.update(intent="calendar", args={"op": "list", "text": t})
         return out
     if move_args(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=move_args(t))

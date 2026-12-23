@@ -22,6 +22,7 @@ class When:
     end: datetime | None = None
     range_start: date | None = None  # '이번 주' 처럼 기간을 말했으면
     range_end: date | None = None    # (끝 날 다음 날)
+    unknown_name: str = ""           # '설날' 처럼 이름은 알아들었지만 날짜를 못 셈 (음력 꾸러미 없음)
 
     @property
     def has_time(self) -> bool:
@@ -59,16 +60,25 @@ def parse_when(text: str, now: datetime | None = None) -> When:
     w = When()
     t = text.replace(" ", "")
 
-    # 기간
-    if re.search(r"(이번|금)주", t) and not re.search(r"(이번|금)주[월화수목금토일]요일", t):
+    # 기간 ('이번 주말'은 '이번 주'보다 먼저 봄)
+    if "주말" in t and not re.search(r"(다음주|담주|차주)주?말", t):
+        sat = today + timedelta(days=(5 - today.weekday()) % 7)
+        w.range_start, w.range_end = sat, sat + timedelta(days=2)
+    elif re.search(r"(다음주|담주|차주)말", t):
+        sat = today + timedelta(days=(5 - today.weekday()) % 7 + 7)
+        w.range_start, w.range_end = sat, sat + timedelta(days=2)
+    elif re.search(r"(이번\s*달|(?<![가-힣])이\s*달(?!리|려|라)|이번\s*월)", text):
+        first = today.replace(day=1)
+        w.range_start, w.range_end = first, (first.replace(year=first.year + 1, month=1) if first.month == 12 else first.replace(month=first.month + 1))
+    elif re.search(r"((?<![가-힣])(다음|담)\s*달(?!리|려|라)|다음\s*월)", text):
+        first = (today.replace(year=today.year + 1, month=1, day=1) if today.month == 12 else today.replace(month=today.month + 1, day=1))
+        w.range_start, w.range_end = first, (first.replace(year=first.year + 1, month=1) if first.month == 12 else first.replace(month=first.month + 1))
+    elif re.search(r"(이번|금)주", t) and not re.search(r"(이번|금)주[월화수목금토일]요일", t):
         mon = today - timedelta(days=today.weekday())
         w.range_start, w.range_end = today, mon + timedelta(days=7)
     elif re.search(r"다음주|담주|차주", t) and not re.search(r"(다음주|담주|차주)[월화수목금토일]요일", t):
         mon = today - timedelta(days=today.weekday()) + timedelta(days=7)
         w.range_start, w.range_end = mon, mon + timedelta(days=7)
-    elif "주말" in t:
-        sat = today + timedelta(days=(5 - today.weekday()) % 7)
-        w.range_start, w.range_end = sat, sat + timedelta(days=2)
 
     # 날
     for k, d in _DAY.items():
@@ -88,6 +98,25 @@ def parse_when(text: str, now: datetime | None = None) -> When:
             if d < today.day:
                 mo, y = (1, y + 1) if mo == 12 else (mo + 1, y)
             w.day = date(y, mo, d)
+    if not w.day and not w.range_start:   # '크리스마스', '설날' 처럼 이름 붙은 날 (날짜 계산의 목록)
+        from jarvis.mind.datecalc import LUNAR, NAMED, lunar_to_solar
+
+        for name, (mo, d) in sorted(NAMED.items(), key=lambda x: -len(x[0])):
+            if name in t:
+                cand = date(today.year, mo, d)
+                w.day = cand if cand >= today else date(today.year + 1, mo, d)
+                break
+        else:
+            for name, (mo, d) in sorted(LUNAR.items(), key=lambda x: -len(x[0])):
+                if name in t and len(name) >= 2:
+                    for y in (today.year - 1, today.year, today.year + 1):
+                        sol = lunar_to_solar(y, mo, d)
+                        if sol is not None and sol >= today:
+                            w.day = sol
+                            break
+                    if w.day is None:
+                        w.unknown_name = name
+                    break
     m = re.search(r"(이번주|금주|다음주|담주|차주|다다음주)?([월화수목금토일])요일", t)
     if m:
         base = today - timedelta(days=today.weekday())

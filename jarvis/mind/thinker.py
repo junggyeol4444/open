@@ -801,14 +801,24 @@ class Thinker:
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
         part.gate = self.gate
-        if a.get("op") == "click":
+        if a.get("op") in ("click", "double_click", "right_click", "type_into"):
             n = int(a.get("number", 0))
             el = next((e for e in self.last_elements if e.number == n), None)
             if el is None:
                 return Outcome(False, f"{n}번 요소를 못 찾았어요. 먼저 '화면 봐줘'라고 해 주세요.")
             x, y = el.center
-            ok = part.call(op="click", x=x, y=y)
-            return Outcome(ok, f"{n}번({el.name})을 눌렀어요." if ok else "멈춘 상태라 누르지 않았어요.")
+            op = a["op"]
+            if op == "type_into":   # 칸을 누르고 쓰기 (엔터는 말했을 때만)
+                txt = str(a.get("text", ""))
+                if not txt:
+                    return Outcome(False, "무엇을 쓸지 말씀해 주세요.")
+                ok = part.call(op="click", x=x, y=y) and part.call(op="type", text=txt)
+                if ok and a.get("submit"):
+                    ok = part.call(op="key", key="enter")
+                return Outcome(ok, f"{n}번({el.name}) 칸에 '{txt[:40]}'을(를) 썼어요" + (" (엔터까지)" if a.get("submit") else "") + "." if ok else "멈춘 상태라 쓰지 않았어요.")
+            ok = part.call(op=op, x=x, y=y)
+            word = {"click": "눌렀어요", "double_click": "두 번 눌렀어요", "right_click": "오른쪽 단추로 눌렀어요"}[op]
+            return Outcome(ok, f"{n}번({el.name})을 {word}." if ok else "멈춘 상태라 누르지 않았어요.")
         op = a.get("op")
         if op == "type":
             ok = part.call(op="type", text=a.get("text", ""))
@@ -1244,6 +1254,8 @@ class Thinker:
         if not a.get("op"):
             a = {**calendar_args(text), **a}
         w = parse_when(text)
+        if w.unknown_name and not (w.day or w.range_start):
+            return Outcome(False, f"'{w.unknown_name}'은 음력 날이라 날짜를 셀 꾸러미(korean-lunar-calendar)가 있어야 해요. 날짜로 말해 주세요 (예: 2월 7일 일정).")
         if a["op"] == "conflicts":
             from datetime import timedelta as td_
 

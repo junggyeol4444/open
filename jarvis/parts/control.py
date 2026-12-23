@@ -101,6 +101,10 @@ class InputController(Part):
             elif op == "double_click":
                 self.mouse.position = (int(x), int(y))
                 self.mouse.click(self._Button.left, 2)
+            elif op == "right_click":
+                self.mouse.position = (int(x), int(y))
+                time.sleep(0.05)
+                self.mouse.click(self._Button.right, 1)
             elif op == "type":
                 self.keyboard.type(text)
             elif op == "key":
