@@ -110,7 +110,16 @@ def is_self_statement(text: str) -> bool:
 def _small_talk(text: str) -> str:
     """언어 부품(Qwen)이 꺼져 있을 때도 짧은 인사·이름 물음에는 답함."""
     t = re.sub(r"^(자비스|jarvis)\s*[,야아]?\s*", "", text.strip(), flags=re.I).rstrip(".!?~ ")
+    if not t or re.fullmatch(r"(야|저기|저기요|있잖아|여보세요|hey|hi)", t, re.I):
+        return "네, 정결 님. 말씀하세요."
     table = [
+        (r"^(hello|hi there|good morning)$", "안녕하세요, 정결 님."),
+        (r"^(thanks|thank you|thx)$", "천만에요."),
+        (r"^(stop|cancel|never\s*mind|quiet)$", "네, 알겠어요."),
+        (r"^(응|ㅇㅇ|어|그래|좋아|오케이|ok|okay|ㅇㅋ)$", "네."),
+        (r"^(아니|ㄴㄴ|아냐|싫어|no|nope)$", "알겠어요."),
+        (r"^(ㅋ{2,}|ㅎ{2,}|하하+|헤헤|lol)$", "ㅎㅎ"),
+        (r"^(음+|흠+|글쎄|어\.\.+|음\.\.+)$", "천천히 말씀하세요."),
         (r"(너|넌|니)\s*(이름|누구|뭐야|정체)|이름이\s*뭐", "저는 자비스예요. 정결 님 PC에서 돌아가는 비서예요."),
         (r"^(잘\s*자|굿\s*나잇|좋은\s*밤|자러\s*갈게)", "안녕히 주무세요, 정결 님."),
         (r"^(미안|미안해|죄송)", "괜찮아요."),
@@ -309,6 +318,8 @@ class Thinker:
     _SECRET = re.compile(r"(비밀\s*번호|비번|암호|패스워드|password|pin\s*번호|핀\s*번호|카드\s*번호|계좌\s*번호|주민\s*(등록)?\s*번호|otp|인증\s*번호)", re.I)
 
     def handle(self, text: str) -> str:
+        if not str(text or "").strip():   # 빈 말은 기록하지 않고 답만
+            return "네, 정결 님. 말씀하세요."
         if self._SECRET.search(text) and (re.search(r"(기억|저장|적어|메모|외워|남겨)", text)
                                           or re.search(r"(비밀\s*번호|비번|암호|패스워드|password|pin|핀\s*번호|카드\s*번호|계좌\s*번호|otp|인증\s*번호)\s*(은|는|이|가|:)\s*\S+", text, re.I)):
             # 비밀은 기억·대화 기록에 남기지 않음 (비밀 보관함에만)

@@ -1237,8 +1237,36 @@ def korean_numbers(t: str) -> str:
     return t
 
 
+_EN_THING = {"light": "불", "lights": "불", "the light": "불", "the lights": "불", "ac": "에어컨", "air conditioner": "에어컨", "aircon": "에어컨",
+             "fan": "선풍기", "tv": "티비", "chrome": "크롬", "notepad": "메모장", "calculator": "계산기", "music": "음악", "youtube": "유튜브"}
+
+
+def _english(t: str) -> str:
+    """자주 쓰는 영어 명령만 한국어로 ('turn on the light', 'open chrome', 'what time is it'). 언어 부품 없이도 되게."""
+    s = t.strip().lower().rstrip(".!? ")
+    if not re.fullmatch(r"[a-z0-9 ,'\-]+", s):
+        return t
+    m = re.fullmatch(r"(?:please\s+)?turn\s+(on|off)\s+(?:the\s+)?(.+?)(?:\s+please)?", s) or re.fullmatch(r"(?:please\s+)?turn\s+(?:the\s+)?(.+?)\s+(on|off)", s)
+    if m:
+        on_off, thing = (m.group(1), m.group(2)) if m.group(1) in ("on", "off") else (m.group(2), m.group(1))
+        thing = _EN_THING.get(thing, thing)
+        return f"{thing} {'켜줘' if on_off == 'on' else '꺼줘'}"
+    m = re.fullmatch(r"(?:please\s+)?(open|launch|start|close)\s+(?:the\s+)?(.+)", s)
+    if m and m.group(2) in _EN_THING:
+        return f"{_EN_THING[m.group(2)]} {'닫아줘' if m.group(1) == 'close' else '열어줘'}"
+    if re.fullmatch(r"what(?:'s| is)?\s+(?:the\s+)?time(?:\s+is\s+it)?(?:\s+now)?|what time is it", s):
+        return "지금 몇 시야"
+    m = re.fullmatch(r"set\s+(?:a\s+)?timer\s+(?:for\s+)?(\d{1,3})\s*(minutes?|mins?|seconds?|secs?|hours?)", s)
+    if m:
+        return f"{m.group(1)}{'분' if m.group(2).startswith('m') else '초' if m.group(2).startswith('s') else '시간'} 타이머"
+    if re.fullmatch(r"(?:what's\s+the\s+|how's\s+the\s+)?weather(?:\s+today)?", s):
+        return "오늘 날씨"
+    return t
+
+
 def _casual(t: str) -> str:
     """줄임말·말끝 바꾸기 ('크롬 꺼주셈', '오늘 머해', '볼륨업'). 따옴표나 쓰기 말이 있으면 손대지 않음 (쓸 글이 바뀌지 않게)."""
+    t = _english(t)
     if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
         return t
     t = korean_numbers(t)
