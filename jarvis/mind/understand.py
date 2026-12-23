@@ -1270,6 +1270,8 @@ def _casual(t: str) -> str:
     if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
         return t
     t = korean_numbers(t)
+    t = re.sub(r"(아|어|해|여|워|와|봐|켜|꺼|가|러|려|쳐|내|게)\s*(주세요|줄래요?|줄\s*수\s*있(어요|어|나요|니|을까요?)?|주실\s*수\s*있(어요|나요)?|주실래요?|주시겠어요|주시겠습니까|줘요|주라|줘)\s*[?？]?\s*$",
+               r"\1줘", t)   # '크롬 열어줄래요?', '찾아 줘' -> '열어줘', '찾아줘'
     t = re.sub(r"(주셈|줘염|주세염|줘용|주라)\s*$", "줘", t)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
@@ -1960,6 +1962,9 @@ def rule_understand(text: str) -> dict:
         return out
     if _CHZZK.search(t) and not re.search(r"채팅\s*창", t):
         out.update(intent="stream_chat", args=chzzk_args(t))
+        return out
+    if re.fullmatch(r"(전체\s*화면|풀\s*스크린|꽉\s*찬\s*화면)\s*(으로|모드로?)?\s*(좀\s*)?(해줘|해|바꿔줘|바꿔|만들어줘|켜줘|보기)?|전체\s*화면\s*(꺼줘|풀어줘|나가줘|그만)", t.strip().rstrip(".! ")):
+        out.update(intent="act", args={"op": "shortcut", "key": "f11", "label": "전체 화면", "app": ""})   # 브라우저 전체 화면 켜고 끄기 (F11)
         return out
     if re.fullmatch(r"(화면\s*)?(캡처|캡쳐|스크린\s*샷|스샷)\s*(좀\s*)?(해\s*줘|해줘|해|떠\s*줘|떠줘|부탁해)?", t.strip().rstrip(".! ")):
         out.update(intent="snapshot", args={"op": "save", "note": ""})   # '캡처해줘'
