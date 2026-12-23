@@ -143,6 +143,7 @@ def iso(dt):
 
 class FakeHA(BaseHTTPRequestHandler):
     paths = []
+    now = NOW
 
     def log_message(self, *a):
         pass
@@ -150,6 +151,7 @@ class FakeHA(BaseHTTPRequestHandler):
     def do_GET(self):
         FakeHA.paths.append(self.path)
         if self.path.startswith("/api/history/period/"):
+            NOW = FakeHA.now
             body = [[{"entity_id": "light.living", "state": "off", "last_changed": iso(NOW - timedelta(hours=30)), "attributes": {}},
                      {"state": "on", "last_changed": iso(NOW - timedelta(hours=3))},
                      {"state": "off", "last_changed": iso(NOW - timedelta(hours=2))},
@@ -187,6 +189,8 @@ class HAHub(Part):
 
 
 def test_home_history_from_ha(cfg):
+    global NOW
+    NOW = FakeHA.now = datetime.now(timezone.utc).replace(microsecond=0)   # 모아 읽은 때가 아니라 시험 때 기준 (시간이 흘러 어긋나지 않게)
     srv = HTTPServer(("127.0.0.1", 0), FakeHA)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

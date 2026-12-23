@@ -45,4 +45,4 @@ def foreground() -> dict | None:
     if mon and u.GetMonitorInfoW(mon, ctypes.byref(mi)) and not shell:
         m = mi.rcMonitor
         full = rect.left <= m.left and rect.top <= m.top and rect.right >= m.right and rect.bottom >= m.bottom
-    return {"title": buf.value, "process": proc, "pid": pid.value, "fullscreen": full}
+    return {"title": buf.value, "process": proc, "pid": pid.value, "fullscreen": full, "hwnd": int(hwnd)}

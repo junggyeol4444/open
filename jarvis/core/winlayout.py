@@ -71,6 +71,33 @@ class WinBackend:
             self.user32.ShowWindow(h, 9)
         return bool(self.user32.SetForegroundWindow(h))
 
+    def snap(self, hwnd: int, how: str) -> bool:
+        """창 하나 크기·자리: max(최대화), min(최소화), restore(원래대로) 는 ShowWindow(3, 6, 9).
+        left/right/top/bottom 은 창이 있는 모니터의 작업 영역(작업 표시줄 뺀 곳, GetMonitorInfo rcWork)의 반으로 옮김."""
+        ct, w, u = self.ct, self.w, self.user32
+        h = w.HWND(hwnd)
+        cmd = {"max": 3, "min": 6, "restore": 9}.get(how)
+        if cmd is not None:
+            u.ShowWindow(h, cmd)
+            return True
+
+        class MONITORINFO(ct.Structure):
+            _fields_ = [("cbSize", w.DWORD), ("rcMonitor", w.RECT), ("rcWork", w.RECT), ("dwFlags", w.DWORD)]
+
+        mi = MONITORINFO()
+        mi.cbSize = ct.sizeof(MONITORINFO)
+        mon = u.MonitorFromWindow(h, 2)   # MONITOR_DEFAULTTONEAREST
+        if not mon or not u.GetMonitorInfoW(mon, ct.byref(mi)):
+            return False
+        r = mi.rcWork
+        x, y, cw, ch = r.left, r.top, r.right - r.left, r.bottom - r.top
+        box = {"left": (x, y, cw // 2, ch), "right": (x + cw // 2, y, cw - cw // 2, ch),
+               "top": (x, y, cw, ch // 2), "bottom": (x, y + ch // 2, cw, ch - ch // 2)}.get(how)
+        if box is None:
+            return False
+        u.ShowWindow(h, 9)   # 최대화돼 있으면 먼저 풀어야 옮겨짐
+        return bool(u.MoveWindow(h, *box, True))
+
     def place(self, hwnd: int, p: list[int]) -> bool:
         wp = self.WP()
         wp.length = self.ct.sizeof(self.WP)

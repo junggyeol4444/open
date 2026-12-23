@@ -536,6 +536,11 @@ def calendar_args(t: str) -> dict:
         return mv
     if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
         return {"op": "conflicts", "text": t}
+    if not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제|옮겨)", t):
+        if re.search(r"(첫|처음|맨\s*처음|제일\s*처음)\s*(번째\s*)?(일정|약속|스케줄|회의)", t):
+            return {"op": "first", "text": t}
+        if re.search(r"(마지막|맨\s*끝)\s*(일정|약속|스케줄|회의)|일정\S*\s*(끝나는|마치는)\s*(시간|때)|일정\S*\s*(언제|몇\s*시에?)\s*(끝나|끝|마쳐)", t):
+            return {"op": "last", "text": t}
     if re.search(r"(다음|가장\s*가까운|제일\s*빠른|곧\s*있는)\s*(일정|약속|스케줄)", t) and not re.search(r"다음\s*(주|달|날)", t) \
             and not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제)", t):
         return {"op": "next", "text": t}
@@ -547,6 +552,25 @@ def calendar_args(t: str) -> dict:
 
 
 _DELAY = re.compile(r"(\d{1,4})\s*(분|시간)\s*(뒤|후|있다가|지나면|지나서)\s*(에)?\s*")
+
+
+_WSNAP = [("max", r"(최대화|크게\s*(해|키워|만들어|띄워)|전체\s*화면으로|꽉\s*차게)"), ("min", r"(최소화|내려\s*(줘|놔)|작업\s*표시줄로)"),
+         ("restore", r"(원래\s*(크기|대로)|이전\s*크기)"),
+         ("left", r"(왼쪽|좌측)\s*(반|절반|으로|에)"), ("right", r"(오른쪽|우측)\s*(반|절반|으로|에)"),
+         ("top", r"(위쪽|위)\s*(반|절반)"), ("bottom", r"(아래쪽|아래)\s*(반|절반)")]
+
+
+def snap_args(t: str) -> dict | None:
+    """'이 창 최대화해줘', '크롬 창 왼쪽 반으로', '메모장 창 최소화'. 창이라는 말이 있어야 함."""
+    m = re.search(r"^(.*?)\s*창\s*(을|를|은|는)?\s*", t)
+    if not m or "창" not in t or re.search(r"(채팅\s*창|입력\s*창|창문)", t):
+        return None
+    for how, pat in _WSNAP:
+        if re.search(pat, t):
+            name = m.group(1).strip()
+            name = "" if re.fullmatch(r"(이|지금|현재|앞에\s*있는|맨\s*앞)?", name) else name
+            return {"how": how, "name": name}
+    return None
 
 
 _UIWORD = r"(단추|버튼|메뉴|입력\s*칸|칸|아이콘|탭|링크|체크\s*박스|체크박스)"
@@ -561,6 +585,8 @@ def locate_args(t: str) -> dict | None:
         and not re.search(r"(눌러|클릭|입력|쳐|열어|닫아|켜|꺼|해\s*줘|골라|선택)", t)
     if not (ask_where or find):
         return None
+    if re.search(r"(스크롤|내려서|올려서|내리고|올리고|열고|열어서|들어가서|넘겨서|눌러서|클릭해서|켜고|켜서)", t):
+        return None   # 찾기 전에 할 일이 있으면 보기만으로는 못 함 → 화면 조작
     if not (t.startswith("화면") or re.search(_UIWORD, t)):
         return None
     what = re.sub(r"^(화면|이\s*화면|지금\s*화면)\s*(에서|에)?\s*", "", t)
@@ -664,6 +690,20 @@ def rule_understand(text: str) -> dict:
         return out
     if re.search(r"첨부\s*(파일)?", t) and re.search(r"(저장|받아|내려\s*받|다운)", t) and not re.search(r"(채팅|디스코드|카톡|텔레그램)", t):
         out.update(intent="mail", args=mail_args(t))
+        return out
+    if re.search(r"(그\s*(얘기|이야기|말|대답)|방금\s*(대답|말|한\s*말|얘기)|아까\s*(그\s*)?(대답|얘기|이야기|말)|그거|뭐라고\s*했)\S*\s*(다시|한\s*번\s*더)\s*(말해|얘기해|해\s*줘|해줘|보여|알려)", t) \
+            or re.fullmatch(r"(다시|한\s*번\s*더)\s*(말해|얘기해)\s*(줘|줄래|주세요)?[.?!]?", t):
+        out.update(intent="repeat", args={})
+        return out
+    m = re.search(r"(내가|나|제가|저|정결이?)\s*(는|가)?\s*(뭐|뭘|무엇을?|어떤\s*(거|것)을?)\s*(좋아|싫어|못\s*먹|잘\s*먹)", t) \
+        or re.search(r"(내가|제가)\s*(좋아|싫어)하는\s*(거|것|게)\s*(뭐|뭘|뭔지|알아)", t)
+    if m:
+        word = "싫어" if "싫어" in t else ("못 먹" if "못" in t else ("잘 먹" if "잘" in t else "좋아"))
+        out.update(intent="memory_view", args={"query": word, "fixed": False})
+        return out
+    sa = snap_args(t)
+    if sa is not None:
+        out.update(intent="window_snap", args=sa)
         return out
     from jarvis.mind.style import parse as style_parse
 
@@ -1234,7 +1274,10 @@ def rule_understand(text: str) -> dict:
         q = re.sub(r"(검색\S*|찾아\s*\S*)", "", t).strip(" .,")
         out.update(intent="search_web", args={"query": q or t})
         return out
-    fb = 1 if any(w in t for w in _POS) else (-1 if any(w in t for w in _NEG) else 0)
-    if fb and len(t) <= 20:
+    # 질문('나 뭐 좋아해?')이나 '좋아하다'는 칭찬·불만이 아님 (배움 점수에 잘못 들어가지 않게)
+    is_q = t.rstrip().endswith("?") or re.search(r"(뭐|뭘|누구|언제|어디|어떤|무슨|왜|몇|어때|인가|일까|나요$|니$)", t.rstrip())
+    pos_t = re.sub(r"좋아(하|해|했|할)", "", t)
+    fb = 1 if any(w in pos_t for w in _POS) else (-1 if any(w in t for w in _NEG) else 0)
+    if fb and len(t) <= 20 and not is_q:
         out.update(intent="feedback", feedback=fb)
     return out

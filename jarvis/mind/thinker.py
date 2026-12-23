@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap",
 ]
 
 
@@ -324,6 +324,8 @@ class Thinker:
         if not out.ok and action == "chat" and self.learner is not None:
             self.learner.want(u.get("topic") or goal)  # 답하지 못한 건 나중에 찾아서 배운다
         self.last_chat = (text, out.text, time.time()) if action == "chat" and out.ok and not private else None
+        if action != "repeat":
+            self.last_reply = (out.text, private)
         if action == "chat" and out.ok and not private and is_self_statement(text) \
                 and not any(text.strip() in f for f in self.memory.facts(text, k=5)):
             self.pending_remember = (text.strip(), time.time())
@@ -560,6 +562,14 @@ class Thinker:
         n = sum(self.memory.hide_fact(i, now) for i, _ in rows)
         self.last_fact_list = []
         return Outcome(True, f"기억 {n}개를 잊었어요. 지우지 않고 숨겨 뒀어요 ('잊은 기억 보여줘'로 보고 되살릴 수 있어요).")
+
+    last_reply = None   # (바로 앞 대답, 남기면 안 되는 대답인지)
+
+    def _do_repeat(self, a, u, text) -> Outcome:
+        if not self.last_reply or not self.last_reply[0]:
+            return Outcome(False, "다시 말씀드릴 앞 대답이 없어요.")
+        said, private = self.last_reply
+        return Outcome(True, said, {"private": True} if private else {})
 
     def _do_style(self, a, u, text) -> Outcome:
         from jarvis.mind import style
@@ -1240,6 +1250,23 @@ class Thinker:
             return self._calendar_move(hub, a)
         if a["op"] == "remind_before":
             return self._calendar_remind_before(hub, a)
+        if a["op"] in ("first", "last"):
+            from jarvis.mind.when import ko_day
+
+            start, end = day_range(w)
+            r = hub.call(op="events", start=start, end=end)
+            items = [e for e in r["items"] if not e.get("all_day")]
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not items:
+                allday = [e["title"] for e in r["items"] if e.get("all_day")]
+                return Outcome(not r["errors"], f"{ko_day(start)}엔 시간이 정해진 일정이 없어요." + (f" (하루 종일: {', '.join(allday)})" if allday else "") + err)
+            if a["op"] == "first":
+                e = min(items, key=lambda x: _dt_iso(x["start"]))
+                s = _dt_iso(e["start"])
+                return Outcome(True, f"{ko_day(start)} 첫 일정은 {s:%H:%M} {e['title']}이에요" + (f" @{e['location']}" if e.get("location") else "") + f" (그날 일정 {len(items)}개)." + err)
+            e = max(items, key=lambda x: _dt_iso(x["end"]))
+            f = _dt_iso(e["end"])
+            return Outcome(True, f"{ko_day(start)} 일정은 {f:%H:%M}에 끝나요 (마지막: {_dt_iso(e['start']):%H:%M}~{f:%H:%M} {e['title']})." + err)
         if a["op"] == "delete":
             start, end = day_range(w)
             title = self._event_title(text)
@@ -2480,6 +2507,42 @@ class Thinker:
         ok = part.call(op="hotkey" if "+" in key else "key", key=key)
         where = f" ('{title[:40]}' 창)" if title else ""
         return Outcome(ok, f"{key.upper().replace('CTRL', 'Ctrl')}({label})를 눌렀어요{where}." if ok else "멈춘 상태라 누르지 않았어요.")
+
+    def _do_window_snap(self, a, u, text) -> Outcome:
+        """'이 창 최대화해줘', '크롬 창 왼쪽 반으로'. 열려 있는 창만, 창을 닫지 않음."""
+        from jarvis.core import winlayout
+
+        be = self.win_backend or winlayout.backend()
+        if be is None:
+            return Outcome(False, "창 옮기기는 윈도우에서만 할 수 있어요.")
+        how = str(a.get("how") or "")
+        word = {"max": "최대화", "min": "최소화", "restore": "원래 크기로", "left": "왼쪽 반으로", "right": "오른쪽 반으로",
+                "top": "위쪽 반으로", "bottom": "아래쪽 반으로"}.get(how)
+        if word is None:
+            return Outcome(False, "창을 어떻게 할지 모르겠어요 (최대화·최소화·원래대로·왼쪽 반·오른쪽 반).")
+        name = str(a.get("name") or "").strip()
+        if name:
+            wins = winlayout.find_windows(be, name)
+            if not wins:
+                return Outcome(False, f"열려 있는 '{name}' 창을 못 찾았어요.")
+            if len(wins) > 1 and len({w[1] for w in wins}) > 1:
+                return Outcome(False, "여러 창이 맞아요. 제목으로 골라 주세요: " + ", ".join(f"'{w[2][:30]}'" for w in wins[:5]))
+            hwnd, _, title = wins[0]
+        else:
+            read = self.fg_reader
+            if read is None:
+                from jarvis.core.foreground import foreground as read
+            fg = read() or {}
+            title, hwnd = str(fg.get("title", "")), fg.get("hwnd")
+            if not hwnd:
+                return Outcome(False, "앞에 있는 창을 못 찾았어요. '크롬 창 최대화해줘'처럼 창 이름을 같이 말해 주세요.")
+            if title.startswith("자비스"):
+                return Outcome(False, "지금 앞에 자비스 채팅 창이 있어요. '크롬 창 최대화해줘'처럼 창 이름을 같이 말해 주세요.")
+        if not self.gate.allow("window_place", f"'{title[:40]}' 창 {word}"):
+            return Outcome(False, "알겠어요, 창을 그대로 뒀어요.")
+        if not be.snap(int(hwnd), how):
+            return Outcome(False, f"'{title[:40]}' 창을 {word} 못 했어요.")
+        return Outcome(True, f"'{title[:40]}' 창을 {word} 했어요.")
 
     def _do_window_focus(self, a, u, text) -> Outcome:
         """'크롬 창 앞으로 가져와줘', '메모장으로 전환해줘'. 열려 있는 창만 (새로 켜지 않음)."""
