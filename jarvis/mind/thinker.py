@@ -95,7 +95,7 @@ def overlaps(items: list[dict]) -> list[tuple[dict, dict]]:
     return out
 
 
-_SELF = re.compile(r"^(나는|난|내가|저는|전|제가)\s|^(나|저)\s*(요즘|원래|보통|매일|항상)")
+_SELF = re.compile(r"^(나는|난|내가|저는|전|제가)\s|^(나|저)\s*(요즘|원래|보통|매일|항상)|^(나|저)\s+\S+.{0,20}(좋아해|싫어해|못\s*먹어|안\s*먹어)$")
 _SELF_HINT = re.compile(r"(좋아해|좋아함|싫어해|싫어함|못\s*먹|안\s*먹|알레르기|매일|마다|항상|보통|주로|자주|원래|습관|취미|살아|다녀|일해|키워|타고\s*다)")
 
 
@@ -343,7 +343,7 @@ class Thinker:
         self.memory.add("user", text, meta={"intent": u.get("intent"), "topic": u.get("topic")})
 
         if u["intent"] == "feedback":
-            return self._feedback(float(u.get("feedback", 0)))
+            return self._feedback(float(u.get("feedback", 0)), text)
 
         goal = u.get("goal") or text
         self.wm.push("goal", goal, 0.8)
@@ -380,10 +380,11 @@ class Thinker:
         if action != "repeat":
             self.last_reply = (out.text, private)
         self.last_action_name = action   # '방금 한 거 되돌려줘'가 바로 앞 일이 집 기기였는지 볼 때
-        if action == "chat" and out.ok and not private and is_self_statement(text) \
+        if action == "chat" and not private and is_self_statement(text) \
                 and not any(text.strip() in f for f in self.memory.facts(text, k=5)):
             self.pending_remember = (text.strip(), time.time())
-            return out.text + "\n\n이 얘기 기억해 둘까요? ('응' 하시면 기억하고, '아니' 하시면 안 해요)"
+            head = out.text if out.ok else "알겠어요."   # 언어 부품이 꺼져 있어도 '나 커피 좋아해'는 기억할지 물어봄
+            return head + "\n\n이 얘기 기억해 둘까요? ('응' 하시면 기억하고, '아니' 하시면 안 해요)"
         return out.text
 
     def _correct(self, note: str) -> str | None:
@@ -1765,6 +1766,24 @@ class Thinker:
             e = max(items, key=lambda x: _dt_iso(x["end"]))
             f = _dt_iso(e["end"])
             return Outcome(True, f"{ko_day(start)} 일정은 {f:%H:%M}에 끝나요 (마지막: {_dt_iso(e['start']):%H:%M}~{f:%H:%M} {e['title']})." + err)
+        if a["op"] == "delete" and re.search(r"(일정|약속|스케줄)\s*(을|를)?\s*(다|전부|모두|싹)\s*(취소|지워|삭제|없애|빼)", text):
+            start, end = day_range(w)   # '내일 일정 다 취소해줘': 그날 것을 한 번에 묻고 지움
+            if not (w.day or w.range_start):
+                return Outcome(False, "어느 날 일정을 다 지울지 말씀해 주세요. 예: '내일 일정 다 취소해줘'")
+            r = hub.call(op="events", start=start, end=end)
+            items = r["items"]
+            if not items:
+                return Outcome(False, f"{start:%m-%d}엔 지울 일정이 없어요.")
+            if not self.gate.allow("calendar_delete_many", f"일정 {len(items)}개를 지울까요?\n" + self._events_text(items, start, end)):
+                return Outcome(False, "알겠어요, 하나도 지우지 않았어요.")
+            gone, bad = [], []
+            for e in items:
+                try:
+                    hub.call(op="delete", account=e["account"], event_id=e["id"])
+                    gone.append(e["title"])
+                except Exception as ex:
+                    bad.append(f"{e['title']}({ex})")
+            return Outcome(not bad, f"{len(gone)}개 지웠어요: {', '.join(gone)}" + (f"\n못 지운 것: {', '.join(bad)}" if bad else ""))
         if a["op"] == "delete":
             start, end = day_range(w)
             if not (w.day or w.range_start):   # '치과 일정 취소해줘': 날짜를 안 말하면 오늘부터 30일 안에서 찾음
@@ -1862,7 +1881,7 @@ class Thinker:
             if not (1 <= n <= 24 * 60):
                 return Outcome(False, "1분에서 24시간 사이로 말씀해 주세요.")
             due = time.time() + n * 60
-        cmd = str(a.get("command") or "").strip()
+        cmd = re.sub(r"\s+", " ", str(a.get("command") or "")).strip()
         names = ", ".join(d.name for d in found[:3])
         if not self.gate.allow("home_schedule", f"{dt_.fromtimestamp(due):%H:%M}에 '{cmd}' 하기 예약 ({names})"):
             return Outcome(False, "알겠어요, 예약하지 않았어요.")
@@ -1875,6 +1894,8 @@ class Thinker:
                        + (" 위험할 수 있는 기기라 그때 한 번 더 여쭤볼게요." if risky else ""))
 
     def _do_home(self, a, u, text) -> Outcome:
+        global _MODE_KO
+        _MODE_KO = {"cool": "냉방", "heat": "난방", "dry": "제습", "fan_only": "송풍", "auto": "자동", "heat_cool": "냉난방 자동", "off": "끄기"}
         from dataclasses import asdict
         from jarvis.mind.understand import home_args
 
@@ -1894,7 +1915,12 @@ class Thinker:
                   "opening": "열리는 중", "closing": "닫히는 중", "unavailable": "연결 안 됨",
                   "cool": "켜짐 (냉방)", "heat": "켜짐 (난방)", "dry": "켜짐 (제습)", "fan_only": "켜짐 (송풍)", "auto": "켜짐 (자동)",
                   "heat_cool": "켜짐 (냉난방 자동)"}   # 홈어시스턴트 에어컨 모드
-            return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}" for d in found[:5]))
+            def temps(d):   # 에어컨이면 맞춘 온도·실내 온도도
+                x = d.extra or {}
+                bits = ([f"맞춘 온도 {x['temperature']}도"] if x.get("temperature") is not None else []) \
+                    + ([f"지금 실내 {x['current_temperature']}도"] if x.get("current_temperature") is not None else [])
+                return (", " + ", ".join(bits)) if bits else ""
+            return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}{temps(d)}" for d in found[:5]))
         if a["op"] == "history":
             return self._home_history(hub, a)
         if a["op"] == "list":
@@ -1965,6 +1991,7 @@ class Thinker:
                             "brightness_step": (f"밝기 {'+' if _n > 0 else ''}{value}%", f"밝기를 {abs(_n)}% {'올렸어요' if _n > 0 else '내렸어요'}"),
                             "temp_step": (f"온도 {'+' if _n > 0 else ''}{value}도", f"온도를 {abs(_n)}도 {'올렸어요' if _n > 0 else '내렸어요'}"),
                             "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요"),
+                            "hvac_mode": (f"{_MODE_KO.get(str(value), value)} 모드", f"{_MODE_KO.get(str(value), value)} 모드로 바꿨어요"),
                             "color": (f"색 {value}", f"색을 바꿨어요 ({value})"),
                             "color_temp": ("따뜻한 색" if _n < 4000 else "차가운 색", f"{'따뜻한' if _n < 4000 else '차가운'} 색({value}K)으로 바꿨어요")}.get(action, (action, action))
             gate_name = "home_risky" if d.risky else "home"
@@ -2263,6 +2290,16 @@ class Thinker:
                     return Outcome(False, "알겠어요, 소리는 그대로 둘게요.")
                 sysm.press_vk(sysm.VK[op], times=max(1, pct // 2))  # 한 번에 2%
                 return Outcome(True, f"소리를 {pct}% {'키웠어요' if op == 'volume_up' else '줄였어요'}.")
+            if op in ("volume_set", "unmute"):   # 윈도우 소리 장치에 직접 (pycaw: IAudioEndpointVolume)
+                v = int(a.get("value", 0))
+                if not self.gate.allow("system_volume", f"소리 {v}%로 맞추기" if op == "volume_set" else "음소거 풀기"):
+                    return Outcome(False, "알겠어요, 소리는 그대로 둘게요.")
+                ok = sysm.set_volume(v / 100) if op == "volume_set" else sysm.set_mute(False)
+                if ok is None:
+                    if op == "unmute":
+                        return Outcome(False, "음소거만 풀려면 pycaw 가 필요해요 (pip install pycaw). 대신 '음소거'라고 하면 켜고 끄기를 번갈아 해요.")
+                    return Outcome(False, "숫자로 소리를 맞추려면 pycaw 가 필요해요 (pip install pycaw). '소리 키워줘'·'줄여줘'는 지금도 돼요.")
+                return Outcome(True, f"소리를 {v}%로 맞췄어요." if op == "volume_set" else "음소거를 풀었어요.")
             if op == "mute":
                 if not self.gate.allow("system_volume", "소리 끄기/켜기"):
                     return Outcome(False, "알겠어요.")
@@ -4407,15 +4444,31 @@ class Thinker:
             a = todo_args(text)
         op = a["op"]
         if op == "add":
-            what = str(a.get("text", "")).strip()
+            what = re.sub(r"^\d{1,2}\s*개\s*(추가|넣어)?\S*\s*", "", str(a.get("text", "")).strip())
             if not what:
                 return Outcome(False, "무엇을 할 일에 넣을지 말씀해 주세요. 예: '할 일 추가해줘: 장보기'")
+            many = [p.strip(" .") for p in re.split(r"\s*,\s*|(?<=\S)(?:이랑|랑|하고)\s+", what) if p.strip(" .")]
+            if len(many) > 1 and all(len(p) <= 20 for p in many) and not re.search(r"(까지|전에|내일|모레|요일)", what):
+                for p in many:   # '할 일 추가 빨래, 청소', '빨래랑 청소 할 일에 넣어'
+                    self.memory.add_todo(p, None)
+                self.last_todos = self.memory.todos()
+                return Outcome(True, f"할 일 {len(many)}개를 넣었어요: " + ", ".join(many))
             due = None
             w = parse_when(what, dt_.now())
             if w is not None and w.day is not None and re.search(r"(까지|전에|오늘|내일|모레|요일|\d+\s*일)", what):
                 due = (w.range_end if w.range_end else day_range(w)[1]).timestamp() - 1
             self.memory.add_todo(what, due)
             return Outcome(True, f"할 일에 넣었어요: {what}" + (f" (기한 {dt_.fromtimestamp(due):%m-%d})" if due else ""))
+        if op == "drop_all":   # 지우지 않고 '뺀 일'로 (되돌릴 수 있게)
+            rows = self.memory.todos()
+            if not rows:
+                return Outcome(False, "남은 할 일이 없어요.")
+            if not self.gate.allow("todo_drop_all", f"남은 할 일 {len(rows)}개를 모두 뺄까요? " + ", ".join(str(r[1]) for r in rows[:8])):
+                return Outcome(False, "알겠어요, 그대로 둘게요.")
+            for r in rows:
+                self.memory.set_todo(int(r[0]), 2)
+            self.last_todos = []
+            return Outcome(True, f"할 일 {len(rows)}개를 뺐어요 (기록은 남아 있어요): " + ", ".join(str(r[1]) for r in rows[:8]))
         if op == "done_id":
             if not self.memory.set_todo(int(a["id"]), 1):
                 return Outcome(False, f"'{a.get('text')}'는 이미 끝냈거나 뺀 일이에요.")
@@ -4542,7 +4595,7 @@ class Thinker:
         rep = self.learner.learn(topic)
         return Outcome(bool(rep.pages), rep.summary())
 
-    def _feedback(self, fb: float) -> str:
+    def _feedback(self, fb: float, said: str = "") -> str:
         if self.data_dir is not None:
             from jarvis.mind.corpus import append
 
@@ -4557,4 +4610,6 @@ class Thinker:
         self.memory.update_outcome(ep.id, actual, sig.error, max(sig.importance, 0.7))
         if ep.action.startswith("run_skill:"):
             self.skills.record(ep.action.split(":", 1)[1], fb > 0)
-        return "고마워요, 기억해 둘게요." if fb > 0 else "알겠어요. 다음엔 다르게 해 볼게요."
+        if fb > 0:
+            return "천만에요." if re.fullmatch(r"\s*(고마워|고마워요|고맙다|고맙습니다|감사|감사해|감사해요|감사합니다|땡큐|thank\s*you|thanks)\s*[.!~]*\s*", said, re.I) else "고마워요, 기억해 둘게요."
+        return "알겠어요. 다음엔 다르게 해 볼게요."

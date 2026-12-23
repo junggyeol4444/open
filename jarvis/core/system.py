@@ -206,3 +206,38 @@ def close_app(name: str, run=subprocess.run) -> str:
         raise OSError("윈도우에서만 할 수 있어요")
     r = run(["taskkill", "/IM", name], capture_output=True, text=True, timeout=15)
     return (r.stdout or r.stderr or "").strip()
+
+
+def _endpoint():
+    """기본 스피커의 IAudioEndpointVolume (pycaw). 없으면 None."""
+    try:
+        from pycaw.pycaw import AudioUtilities
+    except Exception:
+        return None
+    sp = AudioUtilities.GetSpeakers()
+    ev = getattr(sp, "EndpointVolume", None)   # 새 pycaw
+    if ev is not None:
+        return ev
+    from ctypes import POINTER, cast
+
+    from comtypes import CLSCTX_ALL
+    from pycaw.pycaw import IAudioEndpointVolume
+
+    return cast(sp.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None), POINTER(IAudioEndpointVolume))
+
+
+def set_volume(level: float):
+    """0.0~1.0 으로 맞춤 (SetMasterVolumeLevelScalar). pycaw 가 없으면 None."""
+    ev = _endpoint()
+    if ev is None:
+        return None
+    ev.SetMasterVolumeLevelScalar(max(0.0, min(1.0, float(level))), None)
+    return True
+
+
+def set_mute(on: bool):
+    ev = _endpoint()
+    if ev is None:
+        return None
+    ev.SetMute(1 if on else 0, None)
+    return True

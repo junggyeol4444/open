@@ -105,8 +105,12 @@ class HomeAssistant(_Backend):
                 continue
             attrs = st.get("attributes", {})
             risky = attrs.get("device_class") in ("garage", "gate", "door", "gas")
+            extra = {"domain": dom, "risky": risky}
+            for k in ("temperature", "current_temperature"):   # 에어컨: 맞춘 온도, 지금 실내 온도 (HA climate 속성)
+                if dom == "climate" and attrs.get(k) is not None:
+                    extra[k] = attrs[k]
             out.append(Device(self.name, st["entity_id"], attrs.get("friendly_name", st["entity_id"]), self.DOMAIN_KIND[dom],
-                              st.get("state", ""), {"domain": dom, "risky": risky}))
+                              st.get("state", ""), extra))
         return out
 
     def act(self, dev: Device, action: str, value=None) -> str:
@@ -127,6 +131,10 @@ class HomeAssistant(_Backend):
             dom, svc, data["brightness_step_pct"] = "light", "turn_on", max(-100, min(100, int(value)))
         elif action == "temperature":
             dom, svc, data["temperature"] = "climate", "set_temperature", float(value)
+        elif action == "hvac_mode":   # climate.set_hvac_mode: off, heat, cool, heat_cool, auto, dry, fan_only
+            if str(value) not in ("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"):
+                raise UnsupportedStep(f"모르는 에어컨 모드: {value}")
+            dom, svc, data["hvac_mode"] = "climate", "set_hvac_mode", str(value)
         elif action == "color":   # light.turn_on color_name (예: red, cornflowerblue)
             dom, svc, data["color_name"] = "light", "turn_on", str(value)
         elif action == "color_temp":   # light.turn_on color_temp_kelvin (낮을수록 따뜻함)

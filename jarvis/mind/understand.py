@@ -199,6 +199,11 @@ def system_args(t: str) -> dict | None:
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
         return {"op": "top", "by": "cpu" if re.search(r"(cpu|씨피유)", t, re.I) else "ram" if re.search(r"(램|메모리)", t) else "both"}
+    m = re.search(r"(소리|볼륨|음량)\s*(을|를)?\s*(\d{1,3})\s*(%|퍼센트|프로)?\s*(으로|로|에)\s*(맞춰|해|바꿔|놔|설정)?\S*\s*$", t)
+    if m and int(m.group(3)) <= 100:
+        return {"op": "volume_set", "value": int(m.group(3))}
+    if re.fullmatch(r"(소리|볼륨|음량)\s*(다시\s*)?(켜|살려|풀어)\S*|음소거\s*(풀어|꺼|해제)\S*", t.strip()):
+        return {"op": "unmute"}
     if re.search(r"배터리\s*(얼마|몇|남았|상태|어때|잔량|충전)", t):
         return {"op": "battery"}
     if re.fullmatch(r"(소리\s*)?(음소거|뮤트)\s*(해\s*줘|해줘|해|좀)?\s*[.!]?", t.strip()):
@@ -273,12 +278,22 @@ def find_file_args(t: str) -> dict:
     return {"op": "find", "query": q, "exts": exts, "days": days}
 
 
+_ORD = {"첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10}
+
+
+def ordinals(t: str) -> str:
+    """'첫 번째 메일', '두번째 거' -> '1번 메일', '2번 거'."""
+    return re.sub(r"(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(번째|번\s*째|째)", lambda m: f"{_ORD[m.group(1)]}번", t)
+
+
 def todo_args(t: str) -> dict:
     m = re.search(r"(\d+)\s*번", t)
     if m and re.search(r"(끝냈|끝났|했어|완료|다\s*했|체크)", t):
         return {"op": "done", "number": int(m.group(1))}
     if m and re.search(r"(지워|빼|삭제|취소)", t):
         return {"op": "drop", "number": int(m.group(1))}
+    if re.search(r"(다|전부|모두|싹)\s*(지워|빼|삭제|없애|비워)", t):
+        return {"op": "drop_all"}
     if re.search(r"(추가|넣어|적어|등록|기억해|만들어)", t):
         if re.search(r"[:：]", t):
             after = re.split(r"[:：]", t, maxsplit=1)[1].strip(" .,")
@@ -940,6 +955,11 @@ def home_args(t: str) -> dict | None:
             name = {"빨간": "red", "빨강": "red", "파란": "blue", "파랑": "blue", "초록": "green", "녹색": "green", "노란": "yellow",
                     "노랑": "yellow", "보라": "purple", "주황": "orange", "분홍": "pink", "핑크": "pink", "하얀": "white", "흰": "white", "하양": "white"}[cm.group(1)]
             return {"op": "act", "device": dev, "action": "color", "value": name}
+    m = re.search(r"(냉방|난방|제습|송풍|자동)\s*(모드)?\s*(으로|로)?\s*(바꿔|돌려|해|틀어|켜|맞춰|변경)?\S*\s*$", t)
+    if m and any(w in low for w in _KW2["climate"]) and not re.search(r"(\?|있어|있니|중이)", t[m.end() - 2:] + t[-2:]):
+        dev = re.sub(r"\s*(을|를|은|는|좀)\s*$", "", t[:m.start()].strip()).strip(" ,.") or "에어컨"
+        mode = {"냉방": "cool", "난방": "heat", "제습": "dry", "송풍": "fan_only", "자동": "auto"}[m.group(1)]
+        return {"op": "act", "device": dev, "action": "hvac_mode", "value": mode}
     m = re.search(r"(\d{1,2})\s*도\s*(만\s*)?(더\s*)?(올려|높여|내려|낮춰)", t)
     if m and any(w in low for w in _KW2["climate"]):   # '에어컨 1도 올려': 지금 온도에서 1도 (전에는 1도로 맞췄음)
         dev = t[:m.start()].strip(" ,.을를은는이가")
@@ -1003,6 +1023,8 @@ def shortcut_args(t: str) -> dict | None:
 
 def rule_understand(text: str) -> dict:
     t = text.strip()
+    if re.search(r"(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(번째|번\s*째)", t):
+        t = ordinals(t)   # '첫 번째 메일 읽어줘' -> '1번 메일 읽어줘'
     out = {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}
 
     m = _CODE.search(t)
@@ -1221,7 +1243,8 @@ def rule_understand(text: str) -> dict:
             out.update(intent="recall", args={"text": t})
         return out
     if "기억해" in t:
-        fact = re.sub(r"(이거\s*)?기억해\S*", "", t).strip(" .,:")
+        fact = re.sub(r"\s+", " ", re.sub(r"(이거\s*)?기억해\S*", "", t)).strip(" .,:")
+        fact = re.sub(r"^(내|제)\s*이름\s+(\S+?)(이야|야|예요|에요|입니다)$", r"\1 이름은 \2", fact)
         out.update(intent="remember", args={"fact": fact})
         return out
     if _STEAM.search(t) and re.search(r"(켜|실행|틀어|시작|하자|돌려|목록|뭐|무슨|어떤|깔려|설치)", t):
@@ -1690,6 +1713,9 @@ def rule_understand(text: str) -> dict:
     m = _HOTKEY.search(t)
     if m:
         out.update(intent="act", args={"op": "hotkey", "key": m.group(1).lower()})
+        return out
+    if re.fullmatch(r"(화면\s*|페이지\s*)?(스크롤\s*(을\s*)?(좀\s*)?(내려|올려)|(밑|아래)\s*(으로|로)\s*(좀\s*)?내려|위\s*(으로|로)\s*(좀\s*)?올려)\S*", t.strip()):
+        out.update(intent="act", args={"op": "scroll", "amount": 5 if "올려" in t else -5})
         return out
     if re.search(r"(아래로|위로)\s*(스크롤|내려|올려)", t):
         out.update(intent="act", args={"op": "scroll", "amount": -5 if "아래" in t else 5})
