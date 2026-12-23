@@ -551,6 +551,8 @@ def timer_args(t: str) -> dict:
 
 
 def mail_args(t: str) -> dict:
+    if re.search(r"(지워|삭제|없애|휴지통|버려)", t) and not re.search(r"(첨부|일정|할\s*일)", t):
+        return {"op": "delete_refuse"}
     if re.search(r"(이|그|방금|아까)\s*(메일|이메일)", t) and re.search(r"(누가|누구|보낸\s*사람|언제|몇\s*시|며칠|제목)", t) and not re.search(r"(답장|회신|보내\s*줘|첨부)", t):
         return {"op": "info", "number": 0}   # 방금 읽은 메일
     m = re.search(r"(\d+)\s*번\s*(메일|이메일)?", t)

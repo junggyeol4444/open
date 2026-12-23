@@ -1402,6 +1402,9 @@ class Thinker:
                 return Outcome(True, f"{a.get('number')}번 메일에는 첨부 파일이 없어요.")
             return Outcome(True, f"{a.get('number')}번 메일 첨부 파일 {len(names)}개:\n" + "\n".join(f"- {n}" for n in names)
                            + f"\n저장하려면 '{a.get('number')}번 메일 첨부 파일 저장해줘'라고 해 주세요.")
+        if op == "delete_refuse":
+            return Outcome(False, "메일 지우기는 하지 않아요 (잘못 지우면 되돌리기 어려워서요). 메일 앱에서 직접 지워 주세요. "
+                                  "'2번 메일 읽음으로 해줘'처럼 읽음 표시는 할 수 있어요.")
         if op == "info":   # '2번 메일 누가 보냈어': 보여 드린 목록에서만 (서버에 다시 묻지 않음)
             m = self._mail_pick(int(a.get("number", 0))) if a.get("number") else getattr(self, "last_read_mail", None)
             if m is None:
@@ -1529,7 +1532,8 @@ class Thinker:
 
         orig = None
         if a["op"] == "reply":
-            m = self._mail_pick(int(a.get("number", 0)))
+            n = int(a.get("number", 0) or 0)
+            m = self._mail_pick(n) if n else getattr(self, "last_read_mail", None)   # 번호가 없으면 방금 읽은 메일
             if m is None:
                 return Outcome(False, "몇 번 메일에 답장할지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
             orig = hub.call(op="read", account=m["account"], uid=m["uid"])
@@ -1567,6 +1571,7 @@ class Thinker:
             t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(보내\S*|써\s*줘|작성\S*)", " ", t)
             t = re_.sub(r"(답장|회신)\s*(해\s*줘|해줘|해|해서|보내\S*)?\s*(줘)?\s*[.,:]?", " ", t)
             body = re_.sub(r"\s+", " ", t).strip(" .,:")
+            body = re_.sub(r"\s*(이?라고|하고)\s*(써\s*서|써서|해서)?$", "", body).strip(" .,'\"“”")   # '~ 라고 메일 보내줘'의 '라고'
             if self.carry and re_.search(r"(그거|그걸|이거|이걸|결과|위\s*내용|그\s*내용|일정|목록)", text):
                 body = re_.sub(r"^(그거|그걸|이거|이걸)\s*", "", body).strip()
                 body = (body + "\n\n" if body else "") + self.carry[:3000]
@@ -1583,7 +1588,10 @@ class Thinker:
                     to = mm.group(0)
                     break
         if not to:
-            return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요.")
+            who = re_.match(r"^\s*(\S{1,10}?)\s*(한테|에게|께)\s", text)
+            hint = (f" 또는 '{who.group(1)} 메일 주소는 abc@naver.com 이야 기억해'라고 해 두시면 다음부터 이름으로 보낼 수 있어요"
+                    " (받은 메일에서 주소를 몰래 가져다 쓰지는 않아요).") if who else ""
+            return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요." + hint)
         if not subject:  # 제목이 없으면 본문 첫머리로
             subject = body.splitlines()[0][:30] if body else ""
         acc = (orig or {}).get("account") or a.get("account", "")
