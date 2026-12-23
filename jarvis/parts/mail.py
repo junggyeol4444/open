@@ -302,6 +302,22 @@ class Mailbox:
             except Exception:
                 pass
 
+    def flagged(self, limit: int = 10, days: int = 30) -> list[MailItem]:
+        """별표·깃발 표시한 메일 (IMAP SEARCH FLAGGED). 읽음 상태는 바꾸지 않음."""
+        m = self._imap()
+        try:
+            m.select("INBOX", readonly=True)
+            since = time.strftime("%d-%b-%Y", time.localtime(time.time() - days * 86400))
+            typ, data = m.uid("search", None, f"(FLAGGED SINCE {since})")
+            uids = (data[0] or b"").split()[-limit:] if data else []
+            items = self._fetch_headers(m, uids)
+            return sorted(items, key=lambda x: int(x.uid) if x.uid.isdigit() else 0, reverse=True)
+        finally:
+            try:
+                m.logout()
+            except Exception:
+                pass
+
     def count(self, unread_only: bool = True, days: int = 7, today: bool = False) -> int:
         """개수만 (UID SEARCH 결과 개수). today 면 오늘 온 것 전부, 아니면 최근 days 일 (unread_only 면 안 읽은 것만)."""
         m = self._imap()
@@ -453,6 +469,14 @@ class MailHub(Part):
                         items += b.recent(limit=kw.get("limit", 10), unread_only=kw.get("unread_only", True), days=int(kw.get("days", 7)))
                     else:
                         items += b.search(kw.get("query", ""), limit=kw.get("limit", 10))
+                except Exception as e:
+                    errors.append(f"{b.name}: {e}")
+            return {"items": [asdict(i) for i in items], "errors": errors}
+        if op == "flagged":
+            items, errors = [], []
+            for b in self.boxes(account):
+                try:
+                    items += b.flagged(limit=kw.get("limit", 10))
                 except Exception as e:
                     errors.append(f"{b.name}: {e}")
             return {"items": [asdict(i) for i in items], "errors": errors}

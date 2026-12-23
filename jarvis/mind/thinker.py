@@ -107,6 +107,22 @@ def is_self_statement(text: str) -> bool:
     return bool(_SELF.search(t)) and bool(_SELF_HINT.search(t))
 
 
+def _small_talk(text: str) -> str:
+    """언어 부품(Qwen)이 꺼져 있을 때도 짧은 인사·이름 물음에는 답함."""
+    t = re.sub(r"^(자비스|jarvis)\s*[,야아]?\s*", "", text.strip(), flags=re.I).rstrip(".!?~ ")
+    table = [
+        (r"(너|넌|니)\s*(이름|누구|뭐야|정체)|이름이\s*뭐", "저는 자비스예요. 정결 님 PC에서 돌아가는 비서예요."),
+        (r"^(잘\s*자|굿\s*나잇|좋은\s*밤|자러\s*갈게)", "안녕히 주무세요, 정결 님."),
+        (r"^(미안|미안해|죄송)", "괜찮아요."),
+        (r"^(안녕|하이|반가워)$", "안녕하세요, 정결 님."),
+        (r"^(수고했어|수고해|고생했어)", "정결 님도 수고하셨어요."),
+    ]
+    for pat, say in table:
+        if re.search(pat, t):
+            return say
+    return ""
+
+
 _YES = re.compile(r"^(응|어|네|예|그래|좋아|기억해|기억해\s*줘|ㅇㅇ|ㅇ|그래\s*줘|부탁해)\s*[.!~]?$")
 _NO = re.compile(r"^(아니|아니야|아뇨|됐어|괜찮아|하지\s*마|싫어|ㄴㄴ)\s*[.!~]?$")
 
@@ -545,6 +561,9 @@ class Thinker:
                 return out
         lang = self._part(Kind.LANGUAGE)
         if lang is None:
+            small = _small_talk(text)
+            if small:
+                return Outcome(True, small)
             facts = self.memory.facts(text, k=3)
             if facts:
                 return Outcome(True, "기억하는 것: " + " / ".join(facts))
@@ -975,6 +994,22 @@ class Thinker:
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
         part.gate = self.gate
+        if a.get("op") == "click_many":   # '2번이랑 3번 눌러줘': 무엇을 누를지 한 번 묻고 차례로
+            nums = [int(n) for n in a.get("numbers", [])]
+            els = [next((e for e in self.last_elements if e.number == n), None) for n in nums]
+            missing = [n for n, e in zip(nums, els) if e is None]
+            if missing:
+                return Outcome(False, f"{', '.join(map(str, missing))}번 요소를 못 찾았어요. 먼저 '화면 봐줘'라고 해 주세요.")
+            if not self.gate.allow("click_many", "차례로 누를까요? " + ", ".join(f"{e.number}번 '{e.name[:20]}'" for e in els)):
+                return Outcome(False, "알겠어요, 누르지 않았어요.")
+            done = []
+            for e in els:
+                x, y = e.center
+                if not part.call(op="click", x=x, y=y):
+                    return Outcome(False, f"{', '.join(done) or '아무것도'} 누른 뒤 멈췄어요.")
+                done.append(f"{e.number}번")
+                time.sleep(self.open_wait / 5)
+            return Outcome(True, f"{', '.join(done)}을(를) 차례로 눌렀어요.")
         if a.get("op") in ("clear_field", "click_then"):
             n = int(a.get("number", 0))
             el = next((e for e in self.last_elements if e.number == n), None)
@@ -1017,6 +1052,23 @@ class Thinker:
         if op == "type":
             ok = part.call(op="type", text=a.get("text", ""))
             return Outcome(ok, "입력했어요." if ok else "멈춘 상태라 입력하지 않았어요.")
+        if op == "open_type":   # 열고, 그 이름이 들어간 창이 앞에 왔을 때만 씀 (다른 창에 쓰지 않게)
+            target, txt = str(a.get("target", "")), str(a.get("text", ""))
+            if not part.call(op="open_app", target=target):
+                return Outcome(False, "멈춘 상태라 열지 않았어요.")
+            read = self.fg_reader
+            if read is None:
+                from jarvis.core.foreground import foreground as read
+            title = ""
+            for _ in range(10):
+                time.sleep(self.open_wait)
+                title = str((read() or {}).get("title", ""))
+                if target.replace(" ", "") in title.replace(" ", ""):
+                    break
+            else:
+                return Outcome(False, f"'{target}'을(를) 열었는데 앞에 그 창이 안 보여서 쓰지 않았어요 (지금 앞 창: '{title[:40]}').")
+            ok = part.call(op="type", text=txt)
+            return Outcome(ok, f"'{target}'을(를) 열고 '{txt[:40]}'을(를) 썼어요." if ok else "멈춘 상태라 쓰지 않았어요.")
         if op == "open_app":
             ok = part.call(op="open_app", target=a.get("target", ""))
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
@@ -1130,8 +1182,14 @@ class Thinker:
         if not a.get("op"):
             a = {**mail_args(text), **a}
         op = a["op"]
+        if op == "flagged":   # '중요한 메일 있어?': 별표·깃발(IMAP \Flagged) 표시한 메일
+            r = hub.call(op="flagged", limit=10)
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not r["items"]:
+                return Outcome(not r["errors"], "별표(중요) 표시한 메일이 없어요 (최근 30일)." + err)
+            return Outcome(True, self._mail_list_text(r["items"], f"별표(중요) 표시한 메일 {len(r['items'])}통 (최근 30일)") + err)
         if op in ("recent", "search"):
-            r = hub.call(op=op, limit=10, unread_only=a.get("unread_only", True), query=a.get("query", ""))
+            r = hub.call(op=op, limit=int(a.get("limit", 10)), unread_only=a.get("unread_only", True), query=a.get("query", ""))
             items, err = r["items"], ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             if not items:
                 what = "안 읽은 새 메일이 없어요." if op == "recent" else f"'{a.get('query', '')}' 메일을 못 찾았어요 (최근 60일)."
@@ -1576,6 +1634,28 @@ class Thinker:
             err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             head = f"{span} " + (f"'{word}' 들어간 " if word else "") + f"일정 {len(items)}개예요."
             return Outcome(not (r["errors"] and not r["items"]), head + ("\n" + self._events_text(items, start, end) if items else "") + err)
+        if a["op"] == "hours":   # '이번 주 일정 몇 시간이야': 하루 종일 일정은 빼고 시간만 합침 (겹치는 시간은 한 번만)
+            start, end = day_range(w)
+            r = hub.call(op="events", start=start, end=end)
+            spans = sorted((max(_dt_iso(e["start"]), start), min(_dt_iso(e["end"]), end)) for e in r["items"] if not e.get("all_day"))
+            total, cur_s, cur_e = 0.0, None, None
+            for s0, e0 in spans:
+                if cur_e is None or s0 > cur_e:
+                    if cur_e is not None:
+                        total += (cur_e - cur_s).total_seconds()
+                    cur_s, cur_e = s0, e0
+                else:
+                    cur_e = max(cur_e, e0)
+            if cur_e is not None:
+                total += (cur_e - cur_s).total_seconds()
+            allday = sum(1 for e in r["items"] if e.get("all_day"))
+            from datetime import timedelta as td_
+
+            span = f"{start:%m-%d}" + (f"~{(end - td_(days=1)):%m-%d}" if (end - start).days > 1 else "")
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            h, mnt = int(total // 3600), int(total % 3600 // 60)
+            return Outcome(True, f"{span} 일정 {len(spans)}개, 합쳐서 {h}시간 {mnt}분이에요 (겹치는 시간은 한 번만 셈)"
+                           + (f". 하루 종일 일정 {allday}개는 뺐어요." if allday else ".") + err)
         if a["op"] == "now":   # '지금 진행 중인 일정 뭐야': 지금 시각에 걸친 것만
             from datetime import datetime as dt_, timedelta as td_
 
@@ -1657,11 +1737,15 @@ class Thinker:
             return Outcome(True, f"{ko_day(start)} 일정은 {f:%H:%M}에 끝나요 (마지막: {_dt_iso(e['start']):%H:%M}~{f:%H:%M} {e['title']})." + err)
         if a["op"] == "delete":
             start, end = day_range(w)
+            if not (w.day or w.range_start):   # '치과 일정 취소해줘': 날짜를 안 말하면 오늘부터 30일 안에서 찾음
+                from datetime import timedelta as td_
+
+                end = start + td_(days=30)
             title = self._event_title(text)
             r = hub.call(op="events", start=start, end=end)
             cands = [e for e in r["items"] if title and (title in e["title"] or e["title"] in title)] or (r["items"] if not title else [])
             if not cands:
-                return Outcome(False, f"{start:%m-%d}에 '{title}' 일정을 못 찾았어요.")
+                return Outcome(False, f"{start:%m-%d}" + (f"~{end:%m-%d}" if (end - start).days > 1 else "") + f"에 '{title}' 일정을 못 찾았어요.")
             if len(cands) > 1:
                 return Outcome(False, "여러 개가 맞아요. 더 자세히 말해 주세요.\n" + self._events_text(cands, start, end))
             e = cands[0]
@@ -1851,9 +1935,19 @@ class Thinker:
             done.append(f"{d.name}: {did}")
             if action in ("on", "off"):
                 self.last_home = (time.time(), asdict(d), action, str(d.state or "").lower())
+        if a.get("for_min") and ok and found:   # '거실 불 30분 동안 켜줘': 그 시간 뒤에 반대로 (한 번짜리 예약)
+            from datetime import datetime as dt_
+
+            n = int(a["for_min"])
+            back = f"{a.get('device', '').strip()} {'꺼줘' if action == 'on' else '켜줘'}"
+            due = time.time() + n * 60
+            if 1 <= n <= 24 * 60 and self.gate.allow("home_schedule", f"{dt_.fromtimestamp(due):%H:%M}에 '{back}' 하기 예약"):
+                sid = self.memory.add_schedule("task", back, f"once:{int(due)}", due)
+                done.append(f"{n}분 뒤 {dt_.fromtimestamp(due):%H:%M}에 '{back}' 할게요 (예약 {sid}번, 취소는 /예약취소 {sid}).")
         return Outcome(ok, "\n".join(done))
 
     last_home = None    # (시각, 기기, 한 조작 on/off, 하기 전 상태)
+    open_wait = 0.5     # '메모장 열고 ~ 써줘'에서 창이 뜨길 기다리는 한 번 (시험에서는 0)
     last_action_name = None
 
     def _home_undo(self, hub, a) -> Outcome:
@@ -3490,7 +3584,7 @@ class Thinker:
     def _do_activity(self, a, u, text) -> Outcome:
         from jarvis.mind.screenlog import day_summary
 
-        return Outcome(True, day_summary(self.memory))
+        return Outcome(True, day_summary(self.memory, days_ago=int(a.get("days_ago") or 0)))
 
     # --- 방송 공지 초안 ---------------------------------------------------------
     def _do_notice(self, a, u, text) -> Outcome:

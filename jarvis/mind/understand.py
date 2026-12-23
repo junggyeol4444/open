@@ -77,7 +77,7 @@ _FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(
 _PWATCH = re.compile(r"(바뀌면|달라지면|업데이트\s*되면|새\s*글\s*올라오면|변경되면)\s*(알려|말해)|(페이지|사이트)\S*\s*(지켜|감시)\S*")
 _CONVERT = re.compile(r"(mp3|wav|m4a|jpg|jpeg|png|webp)\s*(파일)?\s*(으로|로)\s*(바꿔|변환|만들어|뽑아)", re.I)
 _BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?백업|백업\s*(해|떠|만들)")
-_ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일)\s*(내가\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)")
+_ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일|어제|그저께|그제)\s*(내가\s*|나\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)")
 _VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말)")
 _RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
 _MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서)")
@@ -199,7 +199,9 @@ def system_args(t: str) -> dict | None:
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
         return {"op": "top", "by": "cpu" if re.search(r"(cpu|씨피유)", t, re.I) else "ram" if re.search(r"(램|메모리)", t) else "both"}
-    if re.search(r"(절전|슬립)\s*(모드)?\s*(로|으로)?\s*(좀\s*)?(해\s*줘|해$|해\s*봐|들어가\s*줘|바꿔|전환해|시켜|하자|켜\s*줘)", t) and not re.search(r"(취소|하지\s*마)", t):
+    if re.fullmatch(r"(소리\s*)?(음소거|뮤트)\s*(해\s*줘|해줘|해|좀)?\s*[.!]?", t.strip()):
+        return {"op": "mute"}
+    if re.search(r"(절전|슬립)\s*(모드)?\s*(로|으로)?\s*(좀\s*)?(해\s*줘|해$|해\s*봐|들어가\s*줘|바꿔|전환해|시켜|하자|켜\s*줘)|^(컴퓨터|컴|pc|PC|피씨)\s*(절전|재워)", t) and not re.search(r"(취소|하지\s*마)", t):
         return {"op": "sleep"}
     if re.search(r"(모니터|화면)\s*(만\s*)?(좀\s*)?(꺼|끄|off)", t, re.I) and not re.search(r"(녹화|잠금|잠가|표시|번역)", t):
         return {"op": "monitor_off"}
@@ -535,6 +537,14 @@ def mail_args(t: str) -> dict:
         q = _MAIL.sub("", t)
         q = re.sub(r"(에서|중에|관련|온|받은|찾아\S*|검색\S*|줘|좀)", " ", q)
         return {"op": "search", "query": re.sub(r"\s+", " ", q).strip(" .,")}
+    m = re.search(r"^(.+?)\s*(이|가)?\s*(들어간|들어\s*있는|들어있는|관련된?|에\s*관한|얘기\s*있는)\s*(메일|이메일)", t)
+    if m:
+        return {"op": "search", "query": m.group(1).strip(" ,.'\"")}
+    if re.search(r"(중요한?|별표|깃발|플래그)\s*(표시한|친|단|된)?\s*(메일|이메일)", t) and not re.search(r"(보낸\s*사람|알려\s*줘\s*$.*오면)", t):
+        return {"op": "flagged"}
+    m = re.search(r"(최근|요즘)\s*(메일|이메일)\s*(\d{1,2})\s*(개|통)", t)
+    if m:
+        return {"op": "recent", "unread_only": False, "limit": max(1, min(30, int(m.group(3))))}
     dm = re.search(r"(오늘|어제|그저께|그제|이번\s*주)\s*(에)?\s*(온|받은|들어온|도착한)?\s*(메일|이메일)", t)
     if dm and not re.search(r"(안\s*읽은|읽지\s*않은)", t):   # '어제 온 메일 보여줘': 그날 온 것 전부 (읽은 것도)
         w = dm.group(1).replace(" ", "")
@@ -585,6 +595,8 @@ def calendar_args(t: str) -> dict:
     if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
         return {"op": "conflicts", "text": t}
     if not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제|옮겨)", t):
+        if re.search(r"(몇\s*시간|총\s*시간|시간\s*합|합쳐서|다\s*합하면)", t) and not re.search(r"(남았|걸려|뒤|후)", t):
+            return {"op": "hours", "text": t}
         if re.search(r"(지금|현재)\s*(진행\s*중|하는\s*중|하고\s*있는)\S*\s*(일정|약속|회의|미팅)|지금\s*(무슨|어떤)\s*(일정|회의)", t):
             return {"op": "now", "text": t}
         if re.search(r"(남은|남아\s*있는|아직\s*안\s*한|이따가?|앞으로\s*있는)\s*(일정|약속|스케줄|회의)", t):
@@ -711,6 +723,13 @@ def fact_statement(t: str) -> tuple[str, str] | None:
 def number_act_args(t: str) -> dict | None:
     """'화면 봐줘'로 보여 준 번호로 바로 하기."""
     s = t.strip()
+    m = re.match(r"^(\d{1,3})\s*번\s*부터\s*(\d{1,3})\s*번\s*까지\s*(다|전부|차례로|하나씩)?\s*(눌러|클릭)", s)
+    if m and 0 < int(m.group(2)) - int(m.group(1)) < 10:
+        return {"op": "click_many", "numbers": list(range(int(m.group(1)), int(m.group(2)) + 1))}
+    if re.match(r"^\d{1,3}\s*번\s*(이랑|하고|과|와|,|그리고)\s*\d", s) and re.search(r"(눌러|클릭)", s) and not re.search(r"(메일|파일|알림|기억)", s):
+        nums = [int(x) for x in re.findall(r"(\d{1,3})\s*번", s)]
+        if 2 <= len(nums) <= 10:
+            return {"op": "click_many", "numbers": nums}
     # 묻는 말은 읽기만 (전에는 '3번 칸에 뭐라고 써 있어'가 칸에 '뭐'를 썼음)
     if re.match(r"^(화면에서\s*)?\d{1,3}\s*번\s*(칸|입력\s*칸|단추|버튼)?\s*(에|에는|은|는|이|의)?\s*(뭐라고|뭐|무슨\s*(글|말|글자)|어떤\s*(글|말|글자)|글자)\s*(가|는|이)?\s*"
                 r"(써|적혀|쓰여|있|들어|야|예요|에요|뭐)", s) and not re.search(r"(써\s*줘|입력해|쳐\s*줘|적어\s*줘)", s):
@@ -814,6 +833,12 @@ def home_args(t: str) -> dict | None:
     ua = home_undo_args(t)
     if ua is not None:
         return ua
+    fm = re.search(r"(\d{1,3})\s*(분|시간)\s*(동안|만|정도만?)\s*", t)
+    if fm and not re.search(r"(뒤|후|있다가|지나면)", t):   # '거실 불 30분 동안 켜줘': 지금 켜고 30분 뒤에 끔
+        rest = (t[:fm.start()] + " " + t[fm.end():]).strip()
+        h = home_args(rest)
+        if h is not None and h.get("op") == "act" and h.get("action") in ("on", "off"):
+            return {**h, "for_min": int(fm.group(1)) * (60 if fm.group(2) == "시간" else 1)}
     m = _IF_STATE.match(t.strip())
     if m:   # '에어컨 꺼져 있으면 켜줘': 상태를 먼저 보고 맞을 때만 (전에는 '꺼져'를 보고 끄라는 말로 알아들었음)
         rest = m.group("rest")
@@ -846,14 +871,14 @@ def home_args(t: str) -> dict | None:
             and not re.search(r"(줘|줄래|줄\s*수|주세요|주라|해라|하자|맞춰|바꿔|켜\s*봐|꺼\s*봐)", t):
         if not any(w in low for ws in KIND_WORDS.values() for w in ws) or re.search(r"(그래픽|gpu|cpu|씨피유|컴퓨터|pc|피시|램|메모리|디스크|노트북)", low):
             return None
-        dev = re.sub(r"(\s*(지금|혹시|잘)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|(잠겼|켜졌|꺼졌|열렸|닫혔)\S*|몇\s*도\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
+        dev = re.sub(r"(\s*(지금|혹시|잘)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|(잠겼|켜졌|꺼졌|열렸|닫혔)\S*|몇\s*도\S*(\s*(돼|되어|맞춰져|맞춰|설정돼)\s*\S*)?|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
         return {"op": "state", "device": dev}
     if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|밝게|어둡게)", t):
         return None   # 화면 밝기는 PC 쪽 (system brightness)
     # 조금씩: '스탠드 밝기 올려줘', '거실 불 좀 어둡게', '에어컨 온도 올려줘' (숫자를 안 말했을 때)
     if not re.search(r"\d", t):
         step = None
-        if re.search(r"(밝기\s*(좀\s*)?(올려|높여|키워|더)|더\s*밝게|좀\s*밝게|밝게\s*(해|해줘))", t):
+        if re.search(r"(밝기\s*(좀\s*)?(올려|높여|키워|더)|더\s*밝게|좀\s*밝게|밝게\s*(해|해줘|줘|좀)?\s*$)", t):
             step = ("brightness_step", 20)
         elif re.search(r"(밝기\s*(좀\s*)?(내려|낮춰|줄여)|어둡게|덜\s*밝게)", t):
             step = ("brightness_step", -20)
@@ -990,6 +1015,12 @@ def rule_understand(text: str) -> dict:
     if re.search(r"((열린|열려\s*있는|떠\s*있는|켜져\s*있는|켜진|띄워\s*놓은)\s*창|무슨\s*창|창\s*(목록|리스트))\S*\s*(이|은|는)?\s*(뭐|뭐뭐|다|목록|알려|보여|있|떠)", t) \
             and not re.search(r"(닫|꺼|최대|최소|옮|반으로)", t):
         out.update(intent="window_list", args={"front": False})
+        return out
+    if re.fullmatch(r"(다른\s*)?창\s*(전환|바꿔|넘겨|바꾸기)\S*|(이전|전)\s*창\s*(으로)?\s*(가|돌아가|바꿔)\S*", t.strip()):
+        out.update(intent="act", args={"op": "shortcut", "key": "alt+tab", "label": "창 전환", "app": ""})
+        return out
+    if re.fullmatch(r"바탕\s*화면\s*(좀\s*)?(보여|띄워|가|나와)\S*|창\s*(다|전부|모두)\s*(내려|숨겨)\S*", t.strip()):
+        out.update(intent="act", args={"op": "shortcut", "key": "win+d", "label": "바탕 화면 보기", "app": ""})
         return out
     ka = key_args(t)
     if ka is not None:
@@ -1380,7 +1411,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="free_time", args={})
         return out
     if _ACTIVITY.search(t):
-        out.update(intent="activity", args={})
+        out.update(intent="activity", args={"days_ago": 1 if "어제" in t else (2 if re.search(r"(그저께|그제)", t) else 0)})
         return out
     if re.search(r"(마크|마인크래프트|월드|맵)", t) and re.search(r"백업", t) and re.search(r"(마크|마인크래프트)\s*(서버\s*)?(월드|맵)?\s*백업|월드\s*백업|서버\s*(월드|맵)\s*백업", t):
         listy = re.search(r"(목록|리스트|몇\s*개|있어|보여|언제)", t) and not re.search(r"(해\s*줘|떠\s*줘|만들어|해\s*놔|하자)", t)
@@ -1555,6 +1586,10 @@ def rule_understand(text: str) -> dict:
             or re.search(r"(남은|남아\s*있는|앞으로\s*있는)\s*(일정|약속|스케줄)|(지금|현재)\s*(진행\s*중|하는\s*중)\S*\s*(일정|회의|약속)", t):
         out.update(intent="calendar", args=calendar_args(t))
         return out
+    m = re.search(r"(오늘|내일|모레|이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달|[월화수목금토일]요일)\S*\s*(\S+)\s*(다|전부|모두)?\s*(보여|알려|뭐\s*있|있어)", t)
+    if m and re.fullmatch(r"(회의|미팅|약속|면접|수업|진료|병원)", m.group(2)) and not re.search(r"(메일|파일)", t):
+        out.update(intent="calendar", args={"op": "list", "word": m.group(2), "text": t})
+        return out
     if find_word(t) and not re.search(r"(메일|파일|택배|배송|기억)", t):   # '다음 치과 언제야'
         out.update(intent="calendar", args={"op": "find", "word": find_word(t), "text": t})
         return out
@@ -1589,6 +1624,14 @@ def rule_understand(text: str) -> dict:
     sy = system_args(t)
     if sy is not None:
         out.update(intent="system", args=sy)
+        return out
+    m = re.match(r"^(\S+(?:\s\S+)?)\s*(?:을|를)?\s*(?:열고|켜고|열어서|켜서)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어)\S*$", t.strip())
+    if m:   # '메모장 열고 안녕 써줘': 열고, 그 창이 앞에 오면 씀
+        out.update(intent="act", args={"op": "open_type", "target": m.group(1).strip(), "text": m.group(2).strip()})
+        return out
+    m = re.match(r"^(유튜브|넷플릭스|치지직|트위치|멜론|스포티파이)\s*(좀\s*)?(틀어|켜)\s*(줘|주세요)?\s*$", t.strip())
+    if m:
+        out.update(intent="act", args={"op": "open_app", "target": m.group(1)})
         return out
     m = _OPEN.search(t)
     if m and not _URL.search(t):
