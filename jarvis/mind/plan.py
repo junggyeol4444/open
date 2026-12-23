@@ -37,6 +37,10 @@ def split_rules(text: str) -> list[str]:
     if len(raw) < 2:
         return []
     parts = [_finish(x) for x in raw[:-1]] + [raw[-1].strip()]
+    lead = re.match(r"^\s*((?:오늘|내일|낼|모레)?\s*(?:오전|오후|아침|저녁|밤|새벽)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*(?:에|쯤에?)|\d{1,3}\s*(?:분|시간)\s*(?:뒤|후|있다가)\s*(?:에)?)\s+", parts[0])
+    if lead:   # '10시에 거실 불 켜고 에어컨 꺼줘': 두 번째 것도 10시에 (전에는 바로 껐음)
+        when_re = r"(\d{1,2}\s*시|\d+\s*(분|시간)\s*(뒤|후)|지금|바로|당장)"
+        parts = [parts[0]] + [p if re.search(when_re, p) else f"{lead.group(1).strip()} {p}" for p in parts[1:]]
     if all(rule_understand(p)["intent"] not in ("chat", "feedback") for p in parts):
         return parts
     return []

@@ -575,6 +575,12 @@ def mail_args(t: str) -> dict:
         return {"op": "search", "query": m.group(1).strip(" ,.'\"")}
     if re.search(r"(중요한?|별표|깃발|플래그)\s*(표시한|친|단|된)?\s*(메일|이메일)", t) and not re.search(r"(보낸\s*사람|알려\s*줘\s*$.*오면)", t):
         return {"op": "flagged"}
+    m = re.match(r"^(.+?)\s*(한테서|에게서|에서|으로부터)\s*(온|보낸)\s*(메일|이메일)\s*(좀\s*)?(보여|알려|찾아|목록)?\S*\s*\??$", t.strip())
+    if m and not re.search(r"^(오늘|어제|최근|요즘|이번\s*주)$", m.group(1).strip()):   # '쿠팡에서 온 메일'
+        return {"op": "from", "name": re.sub(r"(님|씨)$", "", m.group(1).strip(" ,."))}
+    m = re.search(r"(안\s*읽은|읽지\s*않은|새)\s*(메일|이메일)\s*(\d{1,2})\s*(개|통)\s*만", t)
+    if m:   # '읽지 않은 메일 3개만'
+        return {"op": "recent", "unread_only": True, "limit": max(1, min(30, int(m.group(3))))}
     m = re.search(r"(최근|요즘)\s*(메일|이메일)\s*(\d{1,2})\s*(개|통)", t)
     if m:
         return {"op": "recent", "unread_only": False, "limit": max(1, min(30, int(m.group(3))))}
@@ -842,7 +848,7 @@ def number_act_args(t: str) -> dict | None:
 def snap_args(t: str) -> dict | None:
     """'이 창 최대화해줘', '크롬 창 왼쪽 반으로', '메모장 창 최소화'. 창이라는 말이 있어야 함."""
     m = re.search(r"^(.*?)\s*창\s*(을|를|은|는)?\s*", t)
-    if not m or "창" not in t or re.search(r"(채팅\s*창|입력\s*창|창문)", t):
+    if not m or "창" not in t or re.search(r"(채팅\s*창|입력\s*창|창문|(모든|모두|전부)\s*창)", t):
         return None
     if re.fullmatch(r"(이|지금|현재|앞에\s*있는|맨\s*앞|맨\s*앞에\s*있는|이\s*앞|지금\s*보는)?", m.group(1).strip()) \
             and re.search(r"창\s*(을|를|은|는)?\s*(좀\s*)?(닫아|꺼\s*줘|꺼|종료|끝내)", t):
@@ -998,6 +1004,11 @@ def home_args(t: str) -> dict | None:
         dev = re.sub(r"\s*(온도)\s*$", "", dev).strip() or dev
         n = int(m.group(1))
         return {"op": "act", "device": dev, "action": "temp_step", "value": n if m.group(4) in ("올려", "높여") else -n}
+    m = re.search(r"(따뜻하게|따뜻한\s*(색|빛)으로|노랗게|주황빛으로|차갑게|차가운\s*(색|빛)으로|하얗게|흰\s*(색|빛)으로)\s*(해|바꿔|켜|맞춰)?\S*\s*$", t)
+    if m and any(w in low for w in KIND_WORDS["light"]):   # '안방 불 따뜻하게': 색온도 (2700K / 6500K)
+        dev = re.sub(r"\s*(을|를|좀)\s*$", "", t[:m.start()].strip()).strip(" ,.")
+        warm = bool(re.search(r"(따뜻|노랗|주황)", m.group(1)))
+        return {"op": "act", "device": dev, "action": "color_temp", "value": 2700 if warm else 6500}
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
     if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
         return None
@@ -1035,6 +1046,9 @@ SHORTCUTS = [  # (말, 키, 이름) — 앞에 떠 있는 창에 누름
     (r"복사", "ctrl+c", "복사"), (r"붙여\s*넣기|붙여\s*넣어", "ctrl+v", "붙여넣기"), (r"잘라\s*내기|잘라\s*내", "ctrl+x", "잘라내기"),
     (r"새\s*탭", "ctrl+t", "새 탭"), (r"탭\s*닫(기|아)?", "ctrl+w", "탭 닫기"), (r"새로\s*고침", "f5", "새로 고침"),
     (r"찾기\s*창", "ctrl+f", "찾기 창"),
+    (r"다음\s*탭(으로)?", "ctrl+tab", "다음 탭"), (r"이전\s*탭(으로)?|앞\s*탭(으로)?", "ctrl+shift+tab", "이전 탭"),
+    (r"주소\s*창(으로)?(\s*가)?", "ctrl+l", "주소창"),   # 크롬 도움말: Ctrl+L
+    (r"(모든|모두|전부|다)\s*창\s*(을\s*)?(다\s*)?(최소화|내려)", "win+m", "모든 창 최소화"),   # Microsoft: Win+M
 ]
 _SHORT_TAIL = r"\s*(줘|해|해\s*줘|해줘|해\s*주세요|눌러\s*줘|열어\s*줘|열어줘|해\s*봐|좀\s*해\s*줘)?\s*[.!]?$"
 
@@ -1042,6 +1056,11 @@ _SHORT_TAIL = r"\s*(줘|해|해\s*줘|해줘|해\s*주세요|눌러\s*줘|열어
 def shortcut_args(t: str) -> dict | None:
     """'저장해줘', '크롬에서 새 탭 열어줘'. 짧은 말만 (긴 말은 다른 뜻일 수 있어서)."""
     m = re.match(r"^((?P<app>\S+)\s*(에서|창에서)\s*)?(이거\s*|지금\s*)?(?P<what>.+?)" + _SHORT_TAIL, t.strip())
+    m2 = re.match(r"^(크롬|엣지|웨일|메모장|파이어폭스)\s+(?P<what>새\s*탭|탭\s*닫기|다음\s*탭|이전\s*탭)" + _SHORT_TAIL, t.strip())
+    if m2:   # '크롬 새 탭'
+        for pat, key, label in SHORTCUTS:
+            if re.fullmatch(pat, m2.group("what").strip()):
+                return {"op": "shortcut", "key": key, "label": label, "app": m2.group(1)}
     if not m or len(t) > 30:
         return None
     what = m.group("what").strip()
@@ -1576,6 +1595,15 @@ def rule_understand(text: str) -> dict:
     if _SCREEN_TR.search(t):
         out.update(intent="screen_translate", args={})
         return out
+    if re.search(r"(다운로드\s*(폴더)?\s*(에|엔)?\s*(뭐|무슨\s*파일)\s*(있|들)|최근에?\s*(받은|내려\s*받은|다운\s*받은)\s*파일|방금\s*(받은|다운\s*받은)\s*(거|파일))", t):
+        out.update(intent="files", args={"op": "recent_downloads"})
+        return out
+    if re.fullmatch(r"(파일|다운로드)\s*(폴더\s*)?(좀\s*)?정리\s*(해\s*줘|해줘|해)?", t.strip()):
+        out.update(intent="organize", args={"op": "downloads", "older_days": 0})
+        return out
+    if re.search(r"휴지통\s*(을|좀)?\s*(비워|비우|싹|청소|정리)", t):
+        out.update(intent="system", args={"op": "empty_trash"})
+        return out
     if _ORGANIZE.search(t):
         days = re.search(r"(\d+)\s*(일|주|달)", t)
         older = int(days.group(1)) * {"일": 1, "주": 7, "달": 30}[days.group(2)] if days else 0
@@ -1655,6 +1683,9 @@ def rule_understand(text: str) -> dict:
     if _BRIEF.search(t) and not _MAIL.search(t):
         out.update(intent="briefing")
         return out
+    if re.search(r"(바쁜|일정\s*많은|제일\s*빡빡한|한가한|여유\s*있는)\s*날", t) and re.search(r"(이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달)", t):
+        out.update(intent="calendar", args={"op": "busy_days", "free": bool(re.search(r"(한가|여유)", t)), "text": t})
+        return out
     m = re.match(r"^(.{1,15}?)\s*(끝나고|끝나면)\s*(는|엔|에는)?\s*(뭐|무슨\s*(일|일정|약속))\s*(있|해|하)", t)
     if m and re.search(r"(회의|미팅|약속|수업|진료|치과|병원|면접|상담|일정|세미나|발표)", m.group(1)):
         out.update(intent="calendar", args=calendar_args(t))   # '회의 끝나고 뭐 있어'
@@ -1664,6 +1695,22 @@ def rule_understand(text: str) -> dict:
         return out
     if re.search(r"몇\s*시(에|까지)?\s*(일어나야|나가야|출발해야|준비해야)", t) and not re.search(r"(알람|깨워)", t):
         out.update(intent="calendar", args={"op": "first", "text": t})   # '내일 몇 시에 일어나야 돼': 그날 첫 일정
+        return out
+    m = re.match(r"^((?:크롬|엣지|웨일|브라우저|파이어폭스)\s*(?:에서|으로|로)\s*)?(네이버|유튜브|구글|다음|치지직|숲|아프리카|트위치|깃허브|지메일)\s*(을|를|좀)?\s*(열어|켜|띄워|들어가)\S*\s*$", t.strip())
+    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일")):   # 누리집 이름 -> 주소
+        site = {"네이버": "https://www.naver.com", "유튜브": "https://www.youtube.com", "구글": "https://www.google.com", "다음": "https://www.daum.net",
+                "치지직": "https://chzzk.naver.com", "숲": "https://www.sooplive.co.kr", "아프리카": "https://www.sooplive.co.kr",
+                "트위치": "https://www.twitch.tv", "깃허브": "https://github.com", "지메일": "https://mail.google.com"}[m.group(2)]
+        out.update(intent="act", args={"op": "open_url", "url": site})
+        return out
+    m = re.match(r"^((?:https?://)?(?:[a-z0-9-]+\.)+(?:com|net|org|kr|co\.kr|io|tv|me|dev))(/\S*)?\s*(을|를|좀)?\s*(열어|들어가|띄워)\S*\s*$", t.strip(), re.I)
+    if m:   # 'naver.com 열어줘'
+        url = m.group(1) + (m.group(2) or "")
+        out.update(intent="act", args={"op": "open_url", "url": url if url.lower().startswith("http") else "https://" + url})
+        return out
+    m = re.match(r"^(\d{1,3})\s*번\s*예약\s*(을|를|은|는)?\s*(취소|꺼|끄|지워|빼|없애|그만)", t.strip())
+    if m:   # '1번 예약 취소' = /예약취소 1
+        out.update(intent="schedule", args={"op": "cancel", "id": int(m.group(1))})
         return out
     m = re.match(r"^(네이버|구글|유튜브|다음|빙)\s*(에서|에|으로|로)\s*(.+?)\s*(을|를)?\s*(검색|찾아)\S*$", t.strip())
     if m:   # '네이버에서 날씨 검색해줘': 날씨 부품이 아니라 검색으로
@@ -1716,7 +1763,7 @@ def rule_understand(text: str) -> dict:
     if m and re.fullmatch(r"(회의|미팅|약속|면접|수업|진료|병원)", m.group(2)) and not re.search(r"(메일|파일)", t):
         out.update(intent="calendar", args={"op": "list", "word": m.group(2), "text": t})
         return out
-    if re.search(r"(회의|미팅|약속|면접|진료|치과|병원|수업|상담)\S*\s*(을|를|도)?\s*(좀\s*)?(잡아|넣어|추가|등록)", t) and re.search(r"(\d{1,2}\s*시|오늘|내일|모레|요일|\d{1,2}\s*일)", t) \
+    if re.search(r"(회의|미팅|약속|면접|진료|치과|병원|수업|상담)\S*\s*(예약|일정)?\s*(을|를|도)?\s*(좀\s*)?(잡아|넣어|추가|등록)", t) and re.search(r"(\d{1,2}\s*시|오늘|내일|모레|요일|\d{1,2}\s*일)", t) \
             and not re.search(r"(메일|할\s*일|알림)", t):
         out.update(intent="calendar", args={"op": "add", "text": t})
         return out

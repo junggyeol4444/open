@@ -1200,6 +1200,14 @@ class Thinker:
                 return Outcome(False, f"'{target}'을(를) 열었는데 앞에 그 창이 안 보여서 쓰지 않았어요 (지금 앞 창: '{title[:40]}').")
             ok = part.call(op="type", text=txt)
             return Outcome(ok, f"'{target}'을(를) 열고 '{txt[:40]}'을(를) 썼어요." if ok else "멈춘 상태라 쓰지 않았어요.")
+        if op == "open_url":   # '크롬에서 네이버 열어줘', 'naver.com 열어줘': 정해 둔 주소이거나 정결 님이 말한 주소만
+            url = str(a.get("url", ""))
+            if not re.match(r"^https://[A-Za-z0-9.-]+(/\S*)?$", url):
+                return Outcome(False, "열 주소가 이상해요. 'naver.com 열어줘'처럼 말해 주세요.")
+            if not self.gate.allow("open_url", f"{url} 열기"):
+                return Outcome(False, "알겠어요, 열지 않았어요.")
+            ok = part.call(op="open_url", target=url)
+            return Outcome(ok, f"{url} 을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
         if op == "open_app":
             ok = part.call(op="open_app", target=a.get("target", ""))
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
@@ -1703,6 +1711,30 @@ class Thinker:
         w = parse_when(text)
         if w.unknown_name and not (w.day or w.range_start):
             return Outcome(False, f"'{w.unknown_name}'은 음력 날이라 날짜를 셀 꾸러미(korean-lunar-calendar)가 있어야 해요. 날짜로 말해 주세요 (예: 2월 7일 일정).")
+        if a["op"] == "busy_days":   # '이번 주 바쁜 날 언제야': 날마다 일정 시간을 더해 봄 (하루 종일 일정은 개수만)
+            from datetime import timedelta as td_
+
+            from jarvis.mind.when import ko_day
+
+            start, end = day_range(w)
+            r = hub.call(op="events", start=start, end=end)
+            days = {}
+            d = start
+            while d < end:
+                days[d.date()] = [0, 0]
+                d += td_(days=1)
+            for e in r["items"]:
+                k = _dt_iso(e["start"]).date()
+                if k in days:
+                    days[k][0] += 1
+                    if not e.get("all_day"):
+                        days[k][1] += int((_dt_iso(e["end"]) - _dt_iso(e["start"])).total_seconds() // 60)
+            if not any(v[0] for v in days.values()):
+                return Outcome(True, f"{start:%m-%d}~{(end - td_(days=1)):%m-%d}엔 일정이 없어요. 다 한가해요.")
+            order = sorted(days.items(), key=lambda kv: (kv[1][1], kv[1][0]), reverse=not a.get("free"))
+            pick = order[:2]
+            lines = [f"- {ko_day(_dt_now().replace(year=k.year, month=k.month, day=k.day))}: 일정 {v[0]}개, {v[1] // 60}시간 {v[1] % 60}분" for k, v in pick]
+            return Outcome(True, ("제일 한가한 날" if a.get("free") else "제일 바쁜 날") + "\n" + "\n".join(lines))
         if a["op"] == "conflicts":
             from datetime import timedelta as td_
 
@@ -2212,6 +2244,13 @@ class Thinker:
     def _do_schedule(self, a, u, text) -> Outcome:
         from jarvis.mind.schedule import describe, next_due, parse
 
+        if a.get("op") == "cancel":   # '1번 예약 취소': 지우지 않고 끔 (/예약취소 와 같음)
+            sid = int(a.get("id", 0))
+            rows = {r[0]: r for r in self.memory.schedules()}
+            if sid not in rows:
+                return Outcome(False, f"{sid}번 예약이 없거나 이미 꺼져 있어요. '예약 뭐 있어'로 확인해 주세요.")
+            self.memory.stop_schedule(sid)
+            return Outcome(True, f"{sid}번 예약을 껐어요: {describe(rows[sid][3])} '{rows[sid][2]}'")
         sch = a if a.get("every") else parse(text)
         if not sch:
             return Outcome(False, "언제 반복할지 못 알아들었어요. 예: '매일 9시에 ~', '30분마다 ~ 알려줘', '매주 월요일 10시에 ~'")
@@ -2333,6 +2372,8 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "empty_trash":   # 되돌릴 수 없는 지우기는 하지 않음
+            return Outcome(False, "휴지통 비우기는 되돌릴 수 없어서 자비스가 하지 않아요. 휴지통을 열어 직접 '휴지통 비우기'를 눌러 주세요.")
         if op == "settings_page":   # 윈도우 설정 화면 (ms-settings: 주소, Microsoft 문서). 무선·테마를 직접 바꾸지는 않음
             page = str(a.get("page", ""))
             if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures"):
@@ -2963,6 +3004,22 @@ class Thinker:
         from jarvis.mind import filetools as ft
 
         op, path = a.get("op"), str(a.get("path") or "")
+        if op == "recent_downloads":   # 다운로드 폴더의 새 파일 10개 (이름·크기·받은 때). 보기만
+            from datetime import datetime as dt_
+            from pathlib import Path as P_
+
+            from jarvis.mind.organize import downloads_dir
+
+            d = P_(getattr(self.app.cfg.connect, "downloads_dir", "") or str(downloads_dir()))
+            if not d.is_dir():
+                return Outcome(False, f"다운로드 폴더를 못 찾았어요 ({d}).")
+            files = sorted((f for f in d.iterdir() if f.is_file() and not f.name.startswith(".")), key=lambda f: f.stat().st_mtime, reverse=True)[:10]
+            if not files:
+                return Outcome(True, "다운로드 폴더가 비어 있어요.")
+            def size(n):
+                return f"{n / 1024 ** 3:.1f}GB" if n >= 1024 ** 3 else (f"{n / 1024 ** 2:.1f}MB" if n >= 1024 ** 2 else f"{max(1, n // 1024)}KB")
+            return Outcome(True, "다운로드 폴더 새 파일 (최근 받은 것부터)\n" + "\n".join(
+                f"{i}. {f.name} ({size(f.stat().st_size)}, {dt_.fromtimestamp(f.stat().st_mtime):%m-%d %H:%M})" for i, f in enumerate(files, 1)))
         if op in ("big", "dupes"):
             if path == "downloads":
                 from jarvis.mind.organize import downloads_dir
