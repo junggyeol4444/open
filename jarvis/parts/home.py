@@ -34,8 +34,8 @@ PROVIDERS = {
 # 말로 부르는 기기 종류 -> 표준 종류
 KIND_WORDS = {
     "light": ("불", "조명", "전등", "전구", "라이트", "램프", "스탠드", "무드등", "형광등"),
-    "switch": ("플러그", "콘센트", "스위치", "멀티탭"),
-    "fan": ("선풍기", "환풍기", "팬", "서큘레이터"),
+    "switch": ("플러그", "콘센트", "스위치", "멀티탭", "가습기", "제습기"),
+    "fan": ("선풍기", "환풍기", "팬", "서큘레이터", "공기청정기"),
     "climate": ("에어컨", "냉방", "난방", "보일러", "히터", "온도"),
     "cover": ("커튼", "블라인드", "셔터", "차고"),
     "media": ("티비", "tv", "텔레비전", "스피커"),
@@ -106,6 +106,8 @@ class HomeAssistant(_Backend):
             attrs = st.get("attributes", {})
             risky = attrs.get("device_class") in ("garage", "gate", "door", "gas")
             extra = {"domain": dom, "risky": risky}
+            if dom == "light" and attrs.get("brightness") is not None:   # HA light 밝기 0~255
+                extra["brightness_pct"] = round(int(attrs["brightness"]) * 100 / 255)
             for k in ("temperature", "current_temperature"):   # 에어컨: 맞춘 온도, 지금 실내 온도 (HA climate 속성)
                 if dom == "climate" and attrs.get(k) is not None:
                     extra[k] = attrs[k]
@@ -121,6 +123,8 @@ class HomeAssistant(_Backend):
                 svc = "unlock" if action == "on" else "lock"
             elif dom == "cover":
                 svc = "open_cover" if action == "on" else "close_cover"
+            elif dom == "vacuum":   # vacuum 에는 켜기·끄기 대신 start / return_to_base
+                svc = "start" if action == "on" else "return_to_base"
             elif dom in ("scene", "script"):
                 svc = "turn_on"
             else:

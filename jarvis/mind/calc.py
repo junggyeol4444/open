@@ -57,6 +57,7 @@ def to_expr(text: str) -> str | None:
                  ("×", "*"), ("x", "*"), ("X", "*"), ("÷", "/"), ("^", "**")):
         t = t.replace(k, v)
     t = re.sub(r"(은|는|이|가)?\s*(얼마|몇)\S*|계산\S*|=|\?", " ", t)
+    t = re.sub(r"(?<=[\d)])\s*(은|는|이야|야|이지|일까|이에요|예요)\s*$", "", t.strip())   # '3 곱하기 7은?'
     t = t.strip()
     if not re.fullmatch(r"[\d\.\s\+\-\*/%\(\)]+", t) or not re.search(r"\d\s*[\+\-\*/%]", t):
         return None
@@ -144,6 +145,14 @@ def find_units(text: str) -> tuple[float, str, str] | None:
     """'10마일은 몇 킬로미터야', '섭씨 30도는 화씨로', '30평은 몇 제곱미터' -> (값, 단위1, 단위2)"""
     t = _korean_numbers(text).replace(",", "")
     t = re.sub(r"\((\d+(?:\.\d+)?)\*(\d+)\)", lambda m: str(float(m.group(1)) * int(m.group(2))), t)
+    if re.search(r"\d\s*킬로(?!미터|그램|바이트)", t):   # '10킬로는 몇 파운드': 묻는 단위로 무게·길이를 정함
+        unit = "킬로그램" if re.search(r"(파운드|그램|온스|근|kg|lb)", t, re.I) else ("킬로미터" if re.search(r"(마일|미터|야드|피트|km)", t, re.I) else None)
+        if unit is None:
+            return None
+        t = re.sub(r"(\d)\s*킬로(?!미터|그램|바이트)", r"\1" + unit, t)
+    m = re.search(r"(-?\d+(?:\.\d+)?)\s*도\s*(는|은|면|가)?\s*(화씨|섭씨)\s*(로|으로|는|면)", t)
+    if m and not re.search(r"(섭씨|화씨|켈빈)\s*-?\d", t):   # '30도는 화씨로': 반대쪽 온도로 봄
+        t = t[:m.start()] + ("섭씨 " if m.group(3) == "화씨" else "화씨 ") + m.group(1) + "도는 " + m.group(3) + "로" + t[m.end():]
     m = re.search(rf"(섭씨|화씨|켈빈)\s*(-?\d+(?:\.\d+)?)\s*도", t)
     if m:
         v, u1 = float(m.group(2)), m.group(1)

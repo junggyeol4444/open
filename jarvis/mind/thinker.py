@@ -114,6 +114,7 @@ def _small_talk(text: str) -> str:
         (r"(너|넌|니)\s*(이름|누구|뭐야|정체)|이름이\s*뭐", "저는 자비스예요. 정결 님 PC에서 돌아가는 비서예요."),
         (r"^(잘\s*자|굿\s*나잇|좋은\s*밤|자러\s*갈게)", "안녕히 주무세요, 정결 님."),
         (r"^(미안|미안해|죄송)", "괜찮아요."),
+        (r"^(그만|그만해|됐어|조용히\s*해|쉿)$", "네, 알겠어요."),
         (r"^(안녕|하이|반가워)$", "안녕하세요, 정결 님."),
         (r"^(수고했어|수고해|고생했어)", "정결 님도 수고하셨어요."),
     ]
@@ -187,7 +188,8 @@ class Thinker:
         """'Kitchen Lights 꺼줘' 처럼 기기 종류 말이 없어도 연결한 기기 이름이면 스마트홈으로."""
         import re as re_
 
-        if not re_.search(r"(켜|꺼|끄|열어|닫아|잠가|잠궈|틀어)", text):
+        scene = bool(re_.fullmatch(r"\s*\S{1,10}\s*모드\s*(켜\S*|실행\S*|해\s*줘|로\s*해\S*|시작\S*)?\s*", text))   # '외출 모드': 홈어시스턴트 장면·스크립트
+        if not scene and not re_.search(r"(켜|꺼|끄|열어|닫아|잠가|잠궈|틀어)", text):
             return None
         try:
             hub = self.reg.get(Kind.HOME) if self.reg.has(Kind.HOME) else None
@@ -198,11 +200,16 @@ class Thinker:
         from jarvis.mind.understand import _HOME_VERB
 
         phrase = _HOME_VERB.sub("", text).strip(" .,을를")
+        if scene:
+            phrase = re_.sub(r"\s*(로|으로)?\s*(시작|실행)\S*$", "", phrase).strip()
         try:
             found, _ = hub.find(phrase)
+            if scene and not found:
+                phrase = re_.sub(r"\s*모드$", "", phrase)
+                found, _ = hub.find(phrase)
         except Exception:
             return None
-        if not found:
+        if not found or (scene and not all(d.kind in ("scene", "script") for d in found)):
             return None
         action = "off" if re_.search(r"(꺼|끄|닫아|잠가|잠궈)", text) else "on"
         return {"intent": "home", "goal": text, "topic": "스마트홈", "feedback": 0,
@@ -1513,6 +1520,7 @@ class Thinker:
         if sw.has_time:
             items = [e for e in items if _dt_iso(e["start"]).strftime("%H:%M") == sw.start.strftime("%H:%M")]
         cands = [e for e in items if title and (title in e["title"] or e["title"] in title)] if title else items
+        cands = [e for e in cands if e["title"] == title] or cands   # 이름이 꼭 같은 게 있으면 그것만
         if not cands:
             return Outcome(False, f"옮길 일정을 못 찾았어요 ({start:%m-%d}~{(end - td_(days=1)):%m-%d}, '{title or '제목 없음'}'). "
                                   "하루 종일 일정이나 반복 일정은 옮기지 않아요.")
@@ -1581,6 +1589,12 @@ class Thinker:
             return Outcome(False, "연결된 캘린더가 없어요. `연결.bat`(jarvis 연결)에서 캘린더를 추가해 주세요.")
         if not a.get("op"):
             a = {**calendar_args(text), **a}
+        ref = re.compile(r"(그|방금|아까)\s*(잡은|넣은|추가한|만든)?\s*(회의|일정|약속|미팅)")
+        le = getattr(self, "last_event", None)
+        if le and a.get("op") in ("move", "delete") and ref.search(text):   # '그 회의 11시로 바꿔줘': 방금 넣은 일정
+            day = f"{le['start'].month}월 {le['start'].day}일 {le['title']} "   # 그 일정의 날짜도 같이 (다른 날 같은 이름 일정과 헷갈리지 않게)
+            text = ref.sub(day, text, 1)
+            a = {**a, **{k: ref.sub(day, str(a[k]), 1) for k in ("src", "text") if a.get(k)}}
         w = parse_when(text)
         if w.unknown_name and not (w.day or w.range_start):
             return Outcome(False, f"'{w.unknown_name}'은 음력 날이라 날짜를 셀 꾸러미(korean-lunar-calendar)가 있어야 해요. 날짜로 말해 주세요 (예: 2월 7일 일정).")
@@ -1744,6 +1758,7 @@ class Thinker:
             from jarvis.mind.when import ko_day
 
             acc = ev.get("account", "캘린더") if isinstance(ev, dict) else "캘린더"
+            self.last_event = {"title": title, "start": start}
             return Outcome(True, f"{acc}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
         if a["op"] == "move":
             return self._calendar_move(hub, a)
@@ -1914,10 +1929,13 @@ class Thinker:
             ko = {"on": "켜짐", "off": "꺼짐", "locked": "잠김", "unlocked": "잠금 풀림", "open": "열림", "closed": "닫힘",
                   "opening": "열리는 중", "closing": "닫히는 중", "unavailable": "연결 안 됨",
                   "cool": "켜짐 (냉방)", "heat": "켜짐 (난방)", "dry": "켜짐 (제습)", "fan_only": "켜짐 (송풍)", "auto": "켜짐 (자동)",
-                  "heat_cool": "켜짐 (냉난방 자동)"}   # 홈어시스턴트 에어컨 모드
+                  "heat_cool": "켜짐 (냉난방 자동)",   # 홈어시스턴트 에어컨 모드
+                  "cleaning": "청소 중", "docked": "충전대에 있음", "returning": "충전대로 돌아가는 중", "paused": "잠깐 멈춤",
+                  "idle": "쉬는 중", "error": "오류"}   # 로봇청소기
             def temps(d):   # 에어컨이면 맞춘 온도·실내 온도도
                 x = d.extra or {}
-                bits = ([f"맞춘 온도 {x['temperature']}도"] if x.get("temperature") is not None else []) \
+                bits = ([f"밝기 {x['brightness_pct']}%"] if x.get("brightness_pct") is not None and str(d.state).lower() == "on" else []) \
+                    + ([f"맞춘 온도 {x['temperature']}도"] if x.get("temperature") is not None else []) \
                     + ([f"지금 실내 {x['current_temperature']}도"] if x.get("current_temperature") is not None else [])
                 return (", " + ", ".join(bits)) if bits else ""
             return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}{temps(d)}" for d in found[:5]))
@@ -4373,6 +4391,26 @@ class Thinker:
             label = a.get("label") or ""
             self.memory.add_reminder(now + secs, (f"{label} " if label else "") + f"{left_text(secs)} 타이머가 끝났어요.")
             return Outcome(True, f"{left_text(secs)} 타이머를 맞췄어요" + (f" ({label})" if label else "") + f". {dt_.fromtimestamp(now + secs):%H:%M:%S}에 울려요.")
+        if op == "move":   # 맞춰 둔 알람 하나를 다른 시각으로 (예전 것은 '끔'으로 남김)
+            sw, tw = parse_when(str(a.get("src", "")), dt_.now()), parse_when(str(a.get("dst", "")), dt_.now())
+            if sw is None or sw.start is None or tw is None or tw.start is None:
+                return Outcome(False, "어느 알람을 몇 시로 바꿀지 모르겠어요. 예: '알람 7시를 7시 반으로 바꿔줘'")
+            rows = [r for r in self.memory.pending_reminders()
+                    if (dt_.fromtimestamp(r[1]).hour, dt_.fromtimestamp(r[1]).minute) == (sw.start.hour, sw.start.minute)]
+            if not rows:
+                return Outcome(False, f"{sw.start:%H:%M}에 맞춘 알람이 없어요. '알람 뭐 있어'로 확인해 주세요.")
+            if len(rows) > 1:
+                return Outcome(False, f"{sw.start:%H:%M} 알람이 {len(rows)}개예요. '알람 뭐 있어'로 보고 번호로 꺼 주세요.")
+            rid, due, label = rows[0]
+            old = dt_.fromtimestamp(due)
+            new = tw.start if tw.day is not None else old.replace(hour=tw.start.hour, minute=tw.start.minute)
+            if new.timestamp() <= now:
+                return Outcome(False, f"{new:%m-%d %H:%M}은 이미 지난 시각이에요.")
+            self.memory.cancel_reminder(rid)
+            self.memory.add_reminder(new.timestamp(), label)
+            from jarvis.mind.when import ko_day
+
+            return Outcome(True, f"알람을 {old:%H:%M}에서 {ko_day(new)} {new:%H:%M}로 바꿨어요 ({left_text(new.timestamp() - now)} 뒤).")
         if op == "add_at":
             w = parse_when(a.get("text") or text, dt_.now())
             if w is None or w.start is None:
