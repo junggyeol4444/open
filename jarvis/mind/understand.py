@@ -406,8 +406,14 @@ def routine_args(t: str) -> dict | None:
         return {"op": "untrigger" if stop else "trigger", "program": m.group(1).strip(), "name": m.group(2).strip()}
     if re.search(r"자동\s*루틴\S*\s*(목록|뭐|보여)", t):
         return {"op": "triggers"}
-    m = re.match(r"^\s*(.+?)\s*루틴\S*\s*(?:을|를)?\s*(?:만들어|등록|저장|추가)\S*\s*[:：]\s*(.+)$", t, re.S)
-    if m:
+    m = re.match(r"^\s*(?:방금|아까)\s*(?:한|했던)\s*(?:거|것|일)\S*\s*(?:(.{1,15}?)\s*루틴\s*(?:으로|로)|루틴\s*(?:으로|로))\s*(?:저장|만들어|등록)", t)
+    if m:   # '방금 한 거 퇴근 루틴으로 저장해줘'
+        return {"op": "save_last", "name": (m.group(1) or "").strip()}
+    m = re.match(r"^\s*(.+?)\s*루틴\s*(?:에|에다|에다가)\s*(.+?)\s*(?:도\s*)?(?:추가|넣어|더\s*해|붙여)\S*\s*$", t)
+    if m:   # '퇴근 루틴에 메모장 열기 추가' (전에는 루틴을 실행했음)
+        return {"op": "add_step", "name": m.group(1).strip(), "step": m.group(2).strip()}
+    m = re.match(r"^\s*(.+?)\s*루틴\S*\s*(?:을|를)?\s*(?:만들어|등록|저장|추가)\S*\s*[:：]?\s*(.+)$", t, re.S)
+    if m and m.group(2).strip():
         return {"op": "create", "name": m.group(1).strip(), "body": m.group(2).strip()}
     if re.search(r"루틴\S*\s*(목록|뭐\s*있|보여)", t):
         return {"op": "list"}
@@ -439,8 +445,11 @@ def voice_args(t: str) -> dict:
 
 
 def focus_args(t: str) -> dict:
-    if re.search(r"(그만|끝내|멈춰|취소|꺼)", t):
+    if re.search(r"(그만|끝내|멈춰|취소|꺼|해제|풀어)", t):
         return {"op": "stop"}
+    if re.search(r"(방해\s*금지|조용히\s*(있어|해\s*줘)|말\s*(좀\s*)?걸지\s*마)", t):
+        m = re.search(r"(\d{1,3})\s*(분|시간)", t)
+        return {"op": "quiet", "minutes": (int(m.group(1)) * (60 if m.group(2) == "시간" else 1)) if m else 60}
     if re.search(r"(몇\s*분|얼마|남았)", t):
         return {"op": "status"}
     work = re.search(r"(\d+)\s*분\s*(동안\s*)?집중", t)
@@ -1268,7 +1277,7 @@ def rule_understand(text: str) -> dict:
     if sc:
         out.update(intent="act", args=sc)
         return out
-    if "루틴" in t:
+    if "루틴" in t and not re.search(r"(매일|매주|평일|주말|마다)", t):   # '매일 7시에 퇴근 루틴 실행해줘'는 예약으로
         r = routine_args(t)
         if r:
             out.update(intent="routine", args=r)
@@ -1675,7 +1684,7 @@ def rule_understand(text: str) -> dict:
     if _EVENING.search(t):
         out.update(intent="evening", args={})
         return out
-    if _FOCUS.search(t):
+    if _FOCUS.search(t) or re.search(r"(방해\s*금지|잠깐\s*조용히\s*있어|\d+\s*(분|시간)\s*(동안\s*)?(말\s*(좀\s*)?걸지\s*마|조용히))", t):
         out.update(intent="focus", args=focus_args(t))
         return out
     if _SREPORT.search(t):

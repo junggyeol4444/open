@@ -291,7 +291,9 @@ class Thinker:
         if len(steps) < 2:
             return self.handle_one(text)
         self.memory.add("user", text, meta={"intent": "plan", "steps": steps})
-        return self.run_steps(steps, f"할 일 {len(steps)}개를 차례로 할게요.")
+        out = self.run_steps(steps, f"할 일 {len(steps)}개를 차례로 할게요.")
+        self.last_steps = list(steps)   # '방금 한 거 루틴으로 저장'
+        return out
 
     def run_steps(self, steps: list[str], head: str) -> str:
         """차례로 하나씩 (조각마다 안전 장치를 따로 거침). 앞 조각이 실패하면 멈춤."""
@@ -299,10 +301,12 @@ class Thinker:
         prev = ""
         for i, step in enumerate(steps, 1):
             self.carry = prev
+            self._in_steps = True
             try:
                 r = self.handle_one(step)
             finally:
                 self.carry = ""
+                self._in_steps = False
             ep = self.memory.get(self.last_action_episode) if self.last_action_episode else None
             ok = bool(ep and (ep.actual or 0) >= 0.5)
             outs.append(f"{i}. {step}\n{r}")
@@ -479,7 +483,8 @@ class Thinker:
         if action != "repeat":
             self.last_reply = (out.text, private)
         self.last_action_name = action   # '방금 한 거 되돌려줘'가 바로 앞 일이 집 기기였는지 볼 때
-        if out.ok and action not in ("chat", "repeat", "feedback", "recall", "help"):
+        if out.ok and action not in ("chat", "repeat", "feedback", "recall", "help", "routine") and not getattr(self, "_in_steps", False):
+            self.last_steps = None
             self.last_ctx = (action, dict(u.get("args") or {}), text, time.time())   # '안방도', '모레는?' 같은 이어 말하기
         if action == "chat" and not private and is_self_statement(text) \
                 and not any(text.strip() in f for f in self.memory.facts(text, k=5)):
@@ -4013,7 +4018,9 @@ class Thinker:
         d = rt.load(self.data_dir)
         op, name = a.get("op"), rt.norm(a.get("name", ""))
         if op == "create":
-            steps = rt.split_body(a.get("body", ""))
+            from jarvis.mind.plan import _finish
+
+            steps = [_finish(s) for s in rt.split_body(a.get("body", ""))]   # '거실 불 끄' -> '거실 불 꺼줘'
             if not steps:
                 return Outcome(False, "루틴에 넣을 일을 못 찾았어요. 예: 방송 시작 루틴 만들어줘: OBS 장면 대기 화면으로 바꾸고, 방송 준비 점검해줘")
             unclear = [s for s in steps if rule_understand(s)["intent"] in ("chat", "feedback")]
@@ -4023,6 +4030,25 @@ class Thinker:
             if unclear:
                 msg += "\n이 단계는 제가 할 일로 바로 알아듣지 못해서, 실행할 때 언어 모델에게 다시 물어봐요: " + ", ".join(unclear)
             return Outcome(True, msg + f"\n'{name} 루틴 실행해줘'로 한 번에 할게요. 보내기·지우기 같은 단계는 그때마다 물어봐요.")
+        if op == "add_step":
+            if name not in d["routines"]:
+                return Outcome(False, f"'{name}' 루틴이 없어요.")
+            step = re.sub(r"\s*(하기|열기|켜기|끄기)$", lambda m_: {"하기": " 해줘", "열기": " 열어줘", "켜기": " 켜줘", "끄기": " 꺼줘"}[m_.group(1).strip()], str(a.get("step", "")).strip())
+            d["routines"][name] = d["routines"][name] + [step]
+            rt.save(self.data_dir, d)
+            return Outcome(True, f"'{name}' 루틴 {len(d['routines'][name])}번째 단계로 넣었어요: {step}\n" + " → ".join(d["routines"][name]))
+        if op == "save_last":
+            if not name:
+                return Outcome(False, "루틴 이름을 같이 말해 주세요. 예: '방금 한 거 퇴근 루틴으로 저장해줘'")
+            steps = list(getattr(self, "last_steps", None) or [])
+            ctx = getattr(self, "last_ctx", None)
+            if not steps and ctx:
+                steps = [ctx[2]]
+            if not steps:
+                return Outcome(False, "방금 한 일이 없어서 저장할 게 없어요.")
+            d["routines"][name] = steps
+            rt.save(self.data_dir, d)
+            return Outcome(True, f"'{name}' 루틴으로 저장했어요 ({len(steps)}단계): " + " → ".join(steps))
         if op in ("trigger", "untrigger"):
             exe = rt.program_exe(a.get("program", ""))
             if not exe:
@@ -4420,7 +4446,16 @@ class Thinker:
             for rid in f.get("ids", []):
                 self.memory.cancel_reminder(rid)
             app.focus = None
+            if not f.get("ids"):
+                return Outcome(True, "방해 금지를 풀었어요. 다시 먼저 말 걸 수 있어요.")
             return Outcome(True, "집중 시간을 끝냈어요. 남은 알림도 껐어요.")
+        if a["op"] == "quiet":   # 방해 금지: 먼저 말 거는 것만 멈춤 (타이머·알람은 울림)
+            mins = max(1, min(24 * 60, int(a.get("minutes", 60))))
+            app.focus = {"until": now + mins * 60, "ids": []}
+            from datetime import datetime as dt_
+
+            return Outcome(True, f"{dt_.fromtimestamp(now + mins * 60):%H:%M}까지 {mins}분 동안 먼저 말 걸지 않을게요. "
+                                 "타이머·알람은 그대로 울려요. 일찍 풀려면 '방해 금지 꺼줘'라고 해 주세요.")
         if a["op"] == "status":
             if not active:
                 return Outcome(True, "집중 시간이 켜져 있지 않아요.")
