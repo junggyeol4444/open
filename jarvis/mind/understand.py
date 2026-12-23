@@ -225,10 +225,20 @@ def system_args(t: str) -> dict | None:
             return {"op": "volume_up", "amount": n}
         if re.search(r"(줄여|내려|작게|낮춰)", t):
             return {"op": "volume_down", "amount": n}
+    if re.fullmatch(r"(일시\s*정지|재생|멈춤|다시\s*재생)\s*(해\s*줘|좀)?", t.strip().rstrip(".! ")):
+        return {"op": "media_play_pause"}   # '일시정지': 음악·영상 재생/멈춤 키
+    sp = re.search(r"(블루투스|와이파이|wi-?fi|와이\s*파이|다크\s*모드|라이트\s*모드|어두운\s*모드|밝은\s*모드|디스플레이\s*설정|소리\s*설정|알림\s*설정|윈도우\s*업데이트|업데이트\s*설정|앱\s*설정)", t, re.I)
+    if sp and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인)", t) and not re.search(r"(이어폰|스피커|기기\s*연결|비밀번호)", t):
+        w = sp.group(1).lower().replace(" ", "")
+        page = ("bluetooth" if "블루투스" in w else "network-wifi" if re.search(r"(와이파이|wi-?fi)", w) else
+                "colors" if "모드" in w else "display" if "디스플레이" in w else "sound" if "소리" in w else
+                "notifications" if "알림" in w else "windowsupdate" if "업데이트" in w else "appsfeatures")
+        return {"op": "settings_page", "page": page, "said": sp.group(1)}   # ms-settings: 화면만 열고 켜고 끄기는 직접
     if _MEDIA.search(t):
         m = re.search(r"^(.+?)\s*(?:의\s*)?(노래|음악|곡|플레이리스트|브금|bgm)\s*(좀\s*)?(틀어|재생|들려|켜)", t, re.I)
         if m and not re.search(r"^(다시|다음|이전|아무|그|이|저)$", m.group(1).strip()) and not re.search(r"(멈춰|정지)", t):
-            return {"op": "play_search", "query": (m.group(1).strip() + " " + m.group(2)).strip()}
+            q = re.sub(r"^(유튜브|youtube|유튭)\s*(에서|에|으로|로)\s*", "", m.group(1).strip(), flags=re.I)
+            return {"op": "play_search", "query": (q + " " + m.group(2)).strip()}
         if re.search(r"(다음\s*(곡|노래|거))", t):
             return {"op": "media_next"}
         if re.search(r"(이전\s*(곡|노래|거)|앞\s*(곡|노래))", t):
@@ -511,6 +521,8 @@ def timer_args(t: str) -> dict:
 
 
 def mail_args(t: str) -> dict:
+    if re.search(r"(이|그|방금|아까)\s*(메일|이메일)", t) and re.search(r"(누가|누구|보낸\s*사람|언제|몇\s*시|며칠|제목)", t) and not re.search(r"(답장|회신|보내\s*줘|첨부)", t):
+        return {"op": "info", "number": 0}   # 방금 읽은 메일
     m = re.search(r"(\d+)\s*번\s*(메일|이메일)?", t)
     if m and re.search(r"요약", t):
         return {"op": "read", "number": int(m.group(1)), "summary": True}
@@ -639,6 +651,9 @@ def calendar_args(t: str) -> dict:
         fw = find_word(t)
         if fw:
             return {"op": "find", "word": fw, "text": t}
+        m = re.match(r"^(.{1,15}?)\s*(끝나고|끝나면|다음에|다음엔|후에|뒤에)\s*(는|엔|에는)?\s*(뭐|무슨\s*(일|일정|약속))\s*(있|해|하)", t)
+        if m and not re.search(r"(밥|퇴근|운동|방송|\d+\s*(분|시간))", m.group(1)):   # '회의 끝나고 뭐 있어': 그 일정 바로 다음 일정
+            return {"op": "find", "word": re.sub(r"\s*(이|가|은|는)$", "", m.group(1).strip()), "after": True, "text": t}
         if re.search(r"몇\s*시(에|까지)?\s*(일어나야|나가야|출발해야|준비해야)", t):
             return {"op": "first", "text": t}   # '내일 몇 시에 일어나야 돼': 그날 첫 일정
         if re.search(r"(첫|처음|맨\s*처음|제일\s*처음)\s*(번째\s*)?(일정|약속|스케줄|회의)", t):
@@ -720,6 +735,18 @@ _KEYS = [  # (말, 키, 이름) — 앞 창에 누름 (자비스 채팅 창이�
 def key_args(t: str) -> dict | None:
     """'엔터 쳐줘', 'esc 눌러줘', '뒤로 가기', '페이지 맨 위로'. 짧은 말만."""
     s = t.strip()
+    if re.fullmatch(r"(마우스\s*)?(오른쪽|우)\s*(클릭|버튼)\s*(해\s*줘|눌러\S*)?|우클릭\s*(해\s*줘)?", s):
+        return {"op": "click_here", "button": "right"}   # 마우스가 지금 있는 곳에서
+    if re.fullmatch(r"(마우스\s*)?(더블\s*클릭|두\s*번\s*클릭)\s*(해\s*줘)?|(마우스\s*)?(왼쪽\s*)?클릭\s*(해\s*줘)?", s):
+        return {"op": "click_here", "button": "double" if re.search(r"(더블|두\s*번)", s) else "left"}
+    bare = {r"알트\s*탭": ("alt+tab", "창 전환"), r"alt\s*tab": ("alt+tab", "창 전환"), r"윈도우\s*키": ("win", "시작 메뉴"),
+            r"확대(해\s*줘)?": ("ctrl+oem_plus", "확대"), r"축소(해\s*줘)?": ("ctrl+oem_minus", "축소"), r"원래\s*크기(로)?": ("ctrl+0", "원래 크기"),
+            r"일시\s*정지|멈춤": ("__media__", "")}
+    for pat, (key, label) in bare.items():
+        if re.fullmatch(pat, s.rstrip(".! ").lower()):
+            if key == "__media__":
+                return None
+            return {"op": "shortcut", "key": key, "label": label, "app": ""}
     bare = {"엔터": ("enter", "엔터"), "enter": ("enter", "엔터"), "esc": ("esc", "Esc"), "이에스씨": ("esc", "Esc"), "탭": ("tab", "탭"),
             "뒤로": ("alt+left", "뒤로 가기"), "앞으로": ("alt+right", "앞으로 가기"), "스페이스": ("space", "스페이스"), "백스페이스": ("backspace", "백스페이스")}
     k = s.rstrip(".! ").lower()
@@ -1621,6 +1648,13 @@ def rule_understand(text: str) -> dict:
         return out
     if _BRIEF.search(t) and not _MAIL.search(t):
         out.update(intent="briefing")
+        return out
+    m = re.match(r"^(.{1,15}?)\s*(끝나고|끝나면)\s*(는|엔|에는)?\s*(뭐|무슨\s*(일|일정|약속))\s*(있|해|하)", t)
+    if m and re.search(r"(회의|미팅|약속|수업|진료|치과|병원|면접|상담|일정|세미나|발표)", m.group(1)):
+        out.update(intent="calendar", args=calendar_args(t))   # '회의 끝나고 뭐 있어'
+        return out
+    if re.search(r"(자주\s*쓰는\s*(명령|말|기능)|요즘\s*(내가|나|제가)?\s*(뭘|뭐|무슨\s*걸)\s*자주\s*(해|시켜|부탁해|써))", t):
+        out.update(intent="usage_stats", args={"days": 7})
         return out
     if re.search(r"몇\s*시(에|까지)?\s*(일어나야|나가야|출발해야|준비해야)", t) and not re.search(r"(알람|깨워)", t):
         out.update(intent="calendar", args={"op": "first", "text": t})   # '내일 몇 시에 일어나야 돼': 그날 첫 일정

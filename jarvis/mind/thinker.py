@@ -1009,6 +1009,25 @@ class Thinker:
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
         part.gate = self.gate
+        if a.get("op") == "click_here":   # '오른쪽 클릭', '더블클릭': 마우스가 지금 있는 곳
+            x, y = getattr(self, "mouse_pos", None) or (None, None)   # 시험에서 넣는 자리
+            if x is None:
+                try:
+                    from pynput.mouse import Controller as _MC
+
+                    x, y = _MC().position
+                except Exception:
+                    x, y = None, None
+            if x is None:
+                return Outcome(False, "마우스 자리를 알 수 없어요 (이 PC에서는 마우스를 쓸 수 없어요).")
+            op = {"right": "right_click", "double": "double_click"}.get(a.get("button"), "click")
+            if not self.gate.allow("click", f"마우스 자리({int(x)}, {int(y)})에서 {'오른쪽 클릭' if op == 'right_click' else ('더블클릭' if op == 'double_click' else '클릭')}"):
+                return Outcome(False, "알겠어요, 누르지 않았어요.")
+            hand = self._part(Kind.ACT)
+            if hand is None:
+                return Outcome(False, "화면 조작 부품이 꺼져 있어요.")
+            self.reg.use(hand).call(op=op, x=int(x), y=int(y))
+            return Outcome(True, {"right_click": "오른쪽 클릭했어요.", "double_click": "더블클릭했어요."}.get(op, "클릭했어요."))
         if a.get("op") in ("type_named", "click_named"):   # 이름으로 찾기: 하나만 맞을 때만 함, 여러 개면 번호로 고르게
             said = str(a.get("name", ""))
             if not self.last_elements:
@@ -1269,10 +1288,10 @@ class Thinker:
             return Outcome(True, f"{a.get('number')}번 메일 첨부 파일 {len(names)}개:\n" + "\n".join(f"- {n}" for n in names)
                            + f"\n저장하려면 '{a.get('number')}번 메일 첨부 파일 저장해줘'라고 해 주세요.")
         if op == "info":   # '2번 메일 누가 보냈어': 보여 드린 목록에서만 (서버에 다시 묻지 않음)
-            m = self._mail_pick(int(a.get("number", 0)))
+            m = self._mail_pick(int(a.get("number", 0))) if a.get("number") else getattr(self, "last_read_mail", None)
             if m is None:
                 return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
-            return Outcome(True, f"{a.get('number')}번 메일\n보낸 사람: {m['sender']}\n받은 때: {m['date']}\n제목: {m['subject']}\n계정: {m['account']}")
+            return Outcome(True, (f"{a.get('number')}번 메일" if a.get("number") else "방금 읽은 메일") + f"\n보낸 사람: {m['sender']}\n받은 때: {m['date']}\n제목: {m['subject']}\n계정: {m['account']}")
         if op == "attach_save":
             return self._mail_attach_save(hub, a)
         if op == "mark":
@@ -1562,7 +1581,12 @@ class Thinker:
                     r"오전|오후|아침|저녁|밤|새벽|낮|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|부터|까지|~|\d+\s*시간\s*(동안)?)", " ", text)
         t = re_.sub(r"(일정|스케줄|약속|캘린더|달력)?\s*(을|를|에|으로|로)?\s*(추가|잡아|넣어|등록|만들어|기록해|적어|취소|지워|삭제|빼|없애)\S*", " ", t)
         t = re_.sub(r"\s+(일정|약속|스케줄)\s*$", "", t)
-        return re_.sub(r"\s+", " ", t).strip(" .,에")
+        t = re_.sub(r"\s+", " ", t).strip(" .,에")
+        if not t:   # '저녁 7시 저녁 약속 잡아줘': 시간 말을 지우면 남는 게 없음 -> 잡는 말 바로 앞의 '저녁 약속'
+            m = list(re_.finditer(r"(?:(점심|저녁|아침|오전|오후)\s+)?(약속|회의|미팅|면접|식사|모임|회식)", text))
+            if m:
+                t = " ".join(x for x in m[-1].groups() if x)
+        return t
 
     def _events_text(self, items: list[dict], start, end) -> str:
         from datetime import datetime as dt_, timedelta as td_
@@ -1635,6 +1659,16 @@ class Thinker:
             if not items:
                 return Outcome(not r["errors"], f"{span} 안에 '{word}' 들어간 일정이 없어요." + err)
             e = items[0]
+            if a.get("after"):   # '회의 끝나고 뭐 있어': 그 일정이 끝난 뒤 같은 날 첫 일정
+                fe = _dt_iso(e["end"])
+                day_end = fe.replace(hour=0, minute=0, second=0, microsecond=0) + td_(days=1)
+                nxt = sorted((x for x in hub.call(op="events", start=fe, end=day_end)["items"]
+                              if x.get("id") != e.get("id") and not x.get("all_day") and _dt_iso(x["start"]) >= fe), key=lambda x: x["start"])
+                if not nxt:
+                    return Outcome(True, f"'{e['title']}'({ko_day(fe)} {fe:%H:%M} 끝) 뒤로는 그날 일정이 없어요." + err)
+                n0 = _dt_iso(nxt[0]["start"])
+                return Outcome(True, f"'{e['title']}'({fe:%H:%M} 끝) 다음은 {n0:%H:%M} {nxt[0]['title']}"
+                               + (f" @{nxt[0]['location']}" if nxt[0].get("location") else "") + f"이에요 ({int((n0 - fe).total_seconds() // 60)}분 뒤)." + err)
             s = _dt_iso(e["start"])
             when = ko_day(s) + (" 하루 종일" if e.get("all_day") else f" {s:%H:%M}")
             more = f" (그 뒤로 {len(items) - 1}개 더 있어요)" if len(items) > 1 else ""
@@ -2218,6 +2252,23 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "settings_page":   # 윈도우 설정 화면 (ms-settings: 주소, Microsoft 문서). 무선·테마를 직접 바꾸지는 않음
+            page = str(a.get("page", ""))
+            if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures"):
+                return Outcome(False, "어느 설정 화면인지 모르겠어요.")
+            if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
+                return Outcome(False, "알겠어요, 열지 않았어요.")
+            uri = f"ms-settings:{page}"
+            opener = self.open_url
+            if opener is None:
+                import os as os_
+
+                if not hasattr(os_, "startfile"):
+                    return Outcome(False, "윈도우 설정 화면은 윈도우에서만 열 수 있어요.")
+                opener = os_.startfile
+            opener(uri)
+            what = {"bluetooth": "켜고 끄기", "network-wifi": "켜고 끄기", "colors": "어두운/밝은 모드 고르기"}.get(page, "바꾸기")
+            return Outcome(True, f"윈도우 '{a.get('said')}' 설정 화면을 열었어요. {what}는 그 화면에서 직접 눌러 주세요 (자비스가 대신 바꾸지는 않아요).")
         if op == "battery":
             try:
                 import psutil
