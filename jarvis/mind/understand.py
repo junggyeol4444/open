@@ -1206,10 +1206,42 @@ def shortcut_args(t: str) -> dict | None:
     return None
 
 
+_NATIVE = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10, "열한": 11, "열두": 12}
+_SINO_D = {"일": 1, "이": 2, "삼": 3, "사": 4, "오": 5, "육": 6, "칠": 7, "팔": 8, "구": 9}
+_SINO = r"((?:이|삼|사|오|육|칠|팔|구)?십(?:일|이|삼|사|오|육|칠|팔|구)?|일|이|삼|사|오|육|칠|팔|구|백)"
+
+
+def _sino(w: str) -> int:
+    if w == "백":
+        return 100
+    if "십" in w:
+        a, _, b = w.partition("십")
+        return (_SINO_D.get(a, 1) if a else 1) * 10 + (_SINO_D.get(b, 0) if b else 0)
+    return _SINO_D[w]
+
+
+def korean_numbers(t: str) -> str:
+    """'다섯 시', '한 시간 반', '삼십 분', '이십사 도', '볼륨 오십' -> 숫자. 시각·시간·분·초·도·퍼센트 앞이나 볼륨·밝기 뒤만 바꿈."""
+    nat = "|".join(sorted(_NATIVE, key=len, reverse=True))
+    end = r"(?=(에|반|쯤|까지|부터|정각|은|는|이|가|으로|로|만|동안|짜리|마다|\s|$|\d|[?.!]))"
+    t = re.sub(rf"(?<![가-힣])({nat})\s*(시간|시){end}", lambda m: f"{_NATIVE[m.group(1)]}{m.group(2)}", t)
+    t = re.sub(rf"(?<![가-힣]){_SINO}\s*(분|초)(?=\s*(뒤|후|동안|타이머|알람|만|짜리|마다|있다가|전에|전|간|$|[?.!])|(에|으로|로)\s)",
+               lambda m: f"{_sino(m.group(1))}{m.group(2)}", t)
+    if re.search(r"(에어컨|온도|난방|보일러|히터|기온|섭씨|화씨|냉방)", t):
+        t = re.sub(rf"(?<![가-힣]){_SINO}\s*도(?=(로|으로|에|만|$|\s|[?.!]))", lambda m: f"{_sino(m.group(1))}도", t)
+    t = re.sub(rf"(?<![가-힣]){_SINO}\s*(퍼센트|프로)", lambda m: f"{_sino(m.group(1))}{m.group(2)}", t)
+    t = re.sub(rf"((?:볼륨|밝기|소리|음량)\s*(?:을|를)?\s*){_SINO}(?=\s*(으로|로|에|$|퍼센트|프로|%))", lambda m: f"{m.group(1)}{_sino(m.group(2))}", t)
+    t = re.sub(r"(\d+)\s*시간\s*반", r"\1시간 30분", t)   # '한 시간 반' -> '1시간 30분'
+    t = re.sub(r"(?<![가-힣])정오", "낮 12시", t)
+    t = re.sub(r"(?<![가-힣])자정", "0시", t)
+    return t
+
+
 def _casual(t: str) -> str:
     """줄임말·말끝 바꾸기 ('크롬 꺼주셈', '오늘 머해', '볼륨업'). 따옴표나 쓰기 말이 있으면 손대지 않음 (쓸 글이 바뀌지 않게)."""
     if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
         return t
+    t = korean_numbers(t)
     t = re.sub(r"(주셈|줘염|주세염|줘용|주라)\s*$", "줘", t)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
@@ -1912,8 +1944,10 @@ def rule_understand(text: str) -> dict:
 
         w = parse_when(t_r)
         if w.day is not None or w.has_time:   # '저녁 8시에 약 먹으라고 해줘', '금요일에 보고서 내라고 알려줘'
+            src = re.sub(r"(오전|오후|아침|저녁|밤|새벽|낮|점심)\s*(?=\d)", " ", m.group(1))   # '저녁 8시'의 '저녁'
+            part = "" if re.search(r"\d{1,2}\s*시(?!간)|\d{1,2}:\d{2}", src) else "오전|오후|아침|저녁|밤|새벽|낮|점심|"   # 시각이 따로 있으면 '점심'은 알릴 내용
             what = re.sub(r"(오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일|"
-                          r"오전|오후|아침|저녁|밤|새벽|낮|점심|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|쯤|에는|에)\s*", " ", m.group(1))
+                          + part + r"\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|쯤|에는|에)\s*", " ", src)
             what = re.sub(r"\s+", " ", what).strip(" .,")
             said = m.group(2) if m.group(2) and m.group(2).endswith("라고") else ""
             out.update(intent="remind", args={"at_text": t_r, "text": f"{what}{said} 하셨어요" if what and said else (what or "알림")})

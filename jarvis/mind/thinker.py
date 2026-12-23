@@ -373,6 +373,9 @@ class Thinker:
     def handle_one(self, text: str) -> str:
         """별명('큰 불' -> '거실 불')을 바꿔 알아들을 수 있으면 바꿔서 처리하고, 바꾼 것을 덧붙여 알림."""
         from jarvis.mind import nicknames
+        from jarvis.mind.understand import _casual
+
+        text = _casual(text.strip()) or text   # '두 시간 뒤에 에어컨 꺼줘' -> '2시간 뒤에 …' (처리하는 쪽이 모두 같은 말을 보게)
 
         used = []
         if self.data_dir is not None and nicknames.parse(text) is None:
@@ -404,7 +407,8 @@ class Thinker:
         if intent == "home" and re.fullmatch(r"(방금|아까)\s*(거|것|그거)\s*(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
             return "방금 거 되돌려"   # 집 기기 바로 뒤의 '방금 거 취소'는 Ctrl+Z 가 아니라 그 기기 되돌리기
         pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
-        pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip())))
+        pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip()))
+                                and bool(re.search(r"(불|조명|전등|등|램프|스탠드|라이트|light)", str(args.get("device", "")), re.I)))   # 에어컨 뒤 '밝기 70으로'는 화면 밝기
         pointing = pointing or (intent == "calendar" and bool(args.get("word")) and bool(re.match(r"^(그거|그것|그\s*일정|그\s*약속|거기)\s", text.strip())))
         pointing = pointing or (intent not in ("agent", "browse", "agent_redo") and bool(re.fullmatch(r"(방금|아까)\s*(한\s*)?(거|것)\s*(다시|한\s*번\s*더)\s*(해|해\s*줘|해줘)?", text.strip().rstrip(".!? "))))
         if intent == "home" and args.get("device") and re.match(r"^(그거|그것|걔)\s*(은|는)?\s*(몇\s*도|상태|켜져|꺼져|어때)", text.strip()):
@@ -1568,9 +1572,12 @@ class Thinker:
             title = f"'{who}' 메일 {len(r['items'])}통 (최근 2주" + (f", 안 읽은 것 {unread}통)" if unread else ")")
             return Outcome(True, self._mail_list_text(r["items"], title) + err)
         if op == "read":
+            if not self.last_mails and int(a.get("number", 0) or 0) > 0:   # '세 번째 메일 읽어줘'를 목록 없이: '메일 확인'과 같은 목록(안 읽은 것)으로
+                self.last_mails = hub.call(op="recent", limit=10, unread_only=True)["items"]
             m = self._mail_pick(int(a.get("number", 0)))
             if m is None:
-                return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+                return Outcome(False, f"{a.get('number')}번 메일이 없어요. 목록에는 {len(self.last_mails)}통이 있어요 ('메일 확인해줘'로 번호 확인)."
+                               if self.last_mails else "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
             self.last_read_mail = m
             full = hub.call(op="read", account=m["account"], uid=m["uid"])
             body = full["text"][:3000]
