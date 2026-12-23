@@ -228,6 +228,13 @@ class Thinker:
                     return {**u, "intent": "memory_replace", "args": {"same": True, "old": old[1]}}
                 return {**u, "intent": "memory_replace", "args": {"id": old[0], "old": old[1], "new": said}}
             return u
+        if u["intent"] == "chat" and self.last_elements:   # '확인 눌러': 방금 본 화면에 그 이름이 하나만 있으면 누름
+            m = re.match(r"^(.{1,12}?)\s*(을|를)?\s*(눌러|클릭)\S*$", text.strip())
+            if m:
+                key = m.group(1).replace(" ", "").lower()
+                hits = [e for e in self.last_elements if key and key in str(e.name).replace(" ", "").lower()]
+                if len(hits) == 1:
+                    return {**u, "intent": "act", "args": {"op": "click_named", "name": m.group(1).strip()}}
         if u["intent"] == "chat":   # '장보기 다 했어': 남은 할 일 이름과 맞으면 끝낸 걸로
             m = re.match(r"^(.{1,30}?)\s*(은|는|을|를|도)?\s*(다\s*했|끝냈|끝났|완료했|마쳤|했어)\S*$", text.strip())
             if m and m.group(1).strip():

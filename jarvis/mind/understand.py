@@ -1090,7 +1090,7 @@ def topic_of(text: str) -> str:
 
 SHORTCUTS = [  # (말, 키, 이름) — 앞에 떠 있는 창에 누름
     (r"저장", "ctrl+s", "저장"), (r"(실행\s*취소|되돌리기|방금\s*거\s*취소)", "ctrl+z", "실행 취소"),
-    (r"다시\s*실행", "ctrl+y", "다시 실행"), (r"(전체|모두)\s*선택", "ctrl+a", "전체 선택"),
+    (r"다시\s*실행", "ctrl+y", "다시 실행"), (r"((텍스트|글자|글)\s*)?(전체|모두|전부|다)\s*선택", "ctrl+a", "전체 선택"),
     (r"복사", "ctrl+c", "복사"), (r"붙여\s*넣기|붙여\s*넣어", "ctrl+v", "붙여넣기"), (r"잘라\s*내기|잘라\s*내", "ctrl+x", "잘라내기"),
     (r"새\s*탭", "ctrl+t", "새 탭"), (r"탭\s*닫(기|아)?", "ctrl+w", "탭 닫기"), (r"새로\s*고침", "f5", "새로 고침"),
     (r"찾기\s*창", "ctrl+f", "찾기 창"),
@@ -1921,6 +1921,11 @@ def rule_understand(text: str) -> dict:
         return out
     if re.fullmatch(r"(화면\s*|페이지\s*)?(스크롤\s*(을\s*)?(좀\s*)?(내려|올려)|(밑|아래)\s*(으로|로)\s*(좀\s*)?내려|위\s*(으로|로)\s*(좀\s*)?올려)\S*", t.strip()):
         out.update(intent="act", args={"op": "scroll", "amount": 5 if "올려" in t else -5})
+        return out
+    m = re.search(r"(아래|밑|위)\s*(으로|로)?\s*(\d{1,2})\s*(번|칸)\s*(스크롤|내려|올려)", t)
+    if m:   # '아래로 3번 스크롤': 휠 3칸
+        n = int(m.group(3))
+        out.update(intent="act", args={"op": "scroll", "amount": n if m.group(1) == "위" else -n})
         return out
     if re.search(r"(아래로|위로)\s*(스크롤|내려|올려)", t):
         out.update(intent="act", args={"op": "scroll", "amount": -5 if "아래" in t else 5})
