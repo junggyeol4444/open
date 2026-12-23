@@ -140,6 +140,7 @@ def _small_talk(text: str) -> str:
         (r"에어컨\s*(이|가)?\s*(너무\s*)?(세|세다|추워|차가워)$", "'에어컨 1도 올려'라고 하시면 1도 올릴게요."),
         (r"^(나\s*)?(나간다|나갈게|나갔다\s*올게|다녀올게)$", "다녀오세요. '불 다 꺼줘'라고 하시면 집 불을 끌게요."),
         (r"^(다녀왔어|왔어|집\s*왔어)$", "어서 오세요, 정결 님."),
+        (r"^(너무\s*)?(시끄러워|시끄럽다)$", "소리를 줄일까요? '소리 줄여'나 '볼륨 30'이라고 하시면 바꿀게요."),
         (r"^(운동|산책|헬스|조깅)\s*(하러\s*)?(다녀올게|갔다\s*올게|하고\s*올게|간다|갈게)$", "다녀오세요. 오래 걸리면 '1시간 뒤에 알려줘'처럼 맞춰 드릴게요."),
         (r"^(샤워|씻고|밥\s*먹고|화장실)\s*(하고\s*)?(올게|오겠다|다녀올게)$", "다녀오세요."),
         (r"^(물|약|밥)\s*(마셨어|먹었어|챙겼어)$", "잘하셨어요. 정해서 알려 드리길 바라면 '두 시간마다 물 마시라고 알려줘'처럼 말씀해 주세요."),
@@ -2748,7 +2749,9 @@ class Thinker:
             return Outcome(False, "휴지통 비우기는 되돌릴 수 없어서 자비스가 하지 않아요. 휴지통을 열어 직접 '휴지통 비우기'를 눌러 주세요.")
         if op == "settings_page":   # 윈도우 설정 화면 (ms-settings: 주소, Microsoft 문서). 무선·테마를 직접 바꾸지는 않음
             page = str(a.get("page", ""))
-            if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures"):
+            if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures",
+                            "nightlight", "privacy-microphone", "privacy-webcam", "powersleep", "defaultapps", "storagesense",
+                            "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage"):
                 return Outcome(False, "어느 설정 화면인지 모르겠어요.")
             if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")
@@ -2761,7 +2764,7 @@ class Thinker:
                     return Outcome(False, "윈도우 설정 화면은 윈도우에서만 열 수 있어요.")
                 opener = os_.startfile
             opener(uri)
-            what = {"bluetooth": "켜고 끄기", "network-wifi": "켜고 끄기", "colors": "어두운/밝은 모드 고르기"}.get(page, "바꾸기")
+            what = {"bluetooth": "켜고 끄기", "network-wifi": "켜고 끄기", "colors": "어두운/밝은 모드 고르기", "nightlight": "켜고 끄기"}.get(page, "바꾸기")
             return Outcome(True, f"윈도우 '{a.get('said')}' 설정 화면을 열었어요. {what}는 그 화면에서 직접 눌러 주세요 (자비스가 대신 바꾸지는 않아요).")
         if op == "battery":
             try:

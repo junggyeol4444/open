@@ -268,6 +268,24 @@ def system_args(t: str) -> dict | None:
         return {"op": "volume_down" if re.search(r"(커|크다|시끄러워)", m.group(4)) else "volume_up", "amount": 10}
     if re.fullmatch(r"(일시\s*정지|재생|멈춤|다시\s*재생)\s*(해\s*줘|좀)?", t.strip().rstrip(".! ")):
         return {"op": "media_play_pause"}   # '일시정지': 음악·영상 재생/멈춤 키
+    if re.fullmatch(r"(볼륨|소리)\s*(을|를)?\s*(반|절반|반으로|절반으로|최대|최대로|최고로|끝까지|최소|최소로|제일\s*작게)\s*(로|으로)?\s*(해|해줘|맞춰|맞춰줘|올려|올려줘|줄여|줄여줘|키워|키워줘)?", t.strip().rstrip(".! ")):
+        v = 50 if "반" in t else (0 if re.search(r"(최소|제일\s*작게)", t) else 100)
+        return {"op": "volume_set", "value": v}   # '볼륨 반으로' 50, '볼륨 최대로' 100
+    sp2 = re.search(r"(야간\s*(모드|조명|라이트)|블루\s*라이트|마이크\s*설정|카메라\s*설정|웹캠\s*설정|전원\s*설정|절전\s*설정|기본\s*앱|저장\s*공간\s*설정|마우스\s*설정|키보드\s*설정|작업\s*표시줄\s*(설정|숨겨|숨기기|자동\s*숨기기)|배경\s*화면\s*(설정|바꿔|바꾸)|바탕\s*화면\s*배경|날짜\s*(와|및)?\s*시간\s*설정|(?<![\d가-힣])시간\s*설정|언어\s*설정)", t)
+    if sp2 and re.search(r"(켜|꺼|끄|바꿔|바꾸|열어|설정|들어가|보여|확인|숨겨|숨기기)", t):
+        w = re.sub(r"\s+", "", sp2.group(1))
+        page = ("nightlight" if re.search(r"(야간|블루라이트)", w) else "privacy-microphone" if "마이크" in w else
+                "privacy-webcam" if re.search(r"(카메라|웹캠)", w) else "powersleep" if re.search(r"(전원|절전)", w) else
+                "defaultapps" if "기본앱" in w else "storagesense" if "저장" in w else "mousetouchpad" if "마우스" in w else
+                "keyboard" if "키보드" in w else "taskbar" if "작업표시줄" in w else "personalization-background" if "배경" in w else
+                "dateandtime" if "시간" in w else "regionlanguage")
+        said = {"privacy-microphone": "마이크(앱 권한)", "privacy-webcam": "카메라(앱 권한)", "personalization-background": "배경 화면", "taskbar": "작업 표시줄",
+                "nightlight": "야간 모드"}.get(page, sp2.group(1))
+        return {"op": "settings_page", "page": page, "said": said}   # Microsoft 'Launch Windows Settings' 문서의 ms-settings: 주소
+    if re.fullmatch(r"다른\s*이름\s*(으로)?\s*저장\S*", t.strip()):
+        return {"op": "notyet", "say": "'다른 이름으로 저장'은 프로그램마다 단축키가 달라서 아직 못 해요. 메뉴의 '파일 > 다른 이름으로 저장'을 눌러 주세요. 그냥 저장은 '저장해'라고 하시면 Ctrl+S 를 눌러요."}
+    if re.search(r"(지금|방금)\s*(나오는|틀어진|재생\s*중인|흘러나오는)\s*(노래|음악|곡)|이\s*(노래|곡)\s*(제목|뭐야|누구)", t):
+        return {"op": "notyet", "say": "지금 나오는 노래 이름 알아보기는 아직 못 해요. 재생 중인 앱 화면에서 확인해 주세요."}
     sp = re.search(r"(블루투스|와이파이|wi-?fi|와이\s*파이|다크\s*모드|라이트\s*모드|어두운\s*모드|밝은\s*모드|디스플레이\s*설정|소리\s*설정|알림\s*설정|윈도우\s*업데이트|업데이트\s*설정|앱\s*설정)", t, re.I)
     if sp and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인)", t) and not re.search(r"(이어폰|스피커|기기\s*연결|비밀번호)", t):
         w = sp.group(1).lower().replace(" ", "")
@@ -395,9 +413,9 @@ def obs_args(t: str) -> dict | None:
         if re.search(r"(상태|중이|하고\s*있)", t):
             return {"op": "status"}
     if "녹화" in t:
-        if re.search(r"(시작|켜|해줘|해)", t) and not re.search(r"(꺼|끄|종료|끝|멈춰|중지)", t):
+        if re.search(r"(시작|켜|해줘|해)", t) and not re.search(r"(꺼|끄|종료|끝|멈춰|중지|그만)", t):
             return {"op": "start_record"}
-        if re.search(r"(꺼|끄|종료|끝|멈춰|중지)", t):
+        if re.search(r"(꺼|끄|종료|끝|멈춰|중지|그만)", t):
             return {"op": "stop_record"}
     if re.search(r"(장면|씬)", t):
         if re.search(r"(목록|뭐\s*있|보여)", t):
@@ -862,11 +880,14 @@ def key_args(t: str) -> dict | None:
     if re.fullmatch(r"(마우스\s*)?(더블\s*클릭|두\s*번\s*클릭)\s*(해\s*줘)?|(마우스\s*)?(왼쪽\s*)?클릭\s*(해\s*줘)?", s):
         return {"op": "click_here", "button": "double" if re.search(r"(더블|두\s*번)", s) else "left"}
     bare = {r"알트\s*탭": ("alt+tab", "창 전환"), r"alt\s*tab": ("alt+tab", "창 전환"), r"윈도우\s*키": ("win", "시작 메뉴"),
-            r"확대(해\s*줘)?": ("ctrl+oem_plus", "확대"), r"축소(해\s*줘)?": ("ctrl+oem_minus", "축소"), r"원래\s*크기(로)?": ("ctrl+0", "원래 크기"),
+            r"확대(해|해\s*줘)?": ("ctrl+oem_plus", "확대"), r"축소(해|해\s*줘)?": ("ctrl+oem_minus", "축소"), r"원래\s*크기(로)?": ("ctrl+0", "원래 크기"),
+            r"새\s*탭(\s*(열어|열어줘|띄워|띄워줘|만들어|만들어줘))?": ("ctrl+t", "새 탭"), r"(찾기|찾기\s*창)\s*(열어|열어줘|띄워|띄워줘)": ("ctrl+f", "찾기"),
+            r"(인쇄|프린트)\s*(해|해줘|창\s*열어|창\s*열어줘)?": ("ctrl+p", "인쇄 창 열기"), r"(이전|전|아까)\s*창(으로)?": ("alt+tab", "창 전환"),
+            r"(시계|시간)\s*(보여|보여줘|띄워|띄워줘)": ("__clock__", ""),
             r"일시\s*정지|멈춤": ("__media__", "")}
     for pat, (key, label) in bare.items():
         if re.fullmatch(pat, s.rstrip(".! ").lower()):
-            if key == "__media__":
+            if key in ("__media__", "__clock__"):
                 return None
             return {"op": "shortcut", "key": key, "label": label, "app": ""}
     bare = {"엔터": ("enter", "엔터"), "enter": ("enter", "엔터"), "esc": ("esc", "Esc"), "이에스씨": ("esc", "Esc"), "탭": ("tab", "탭"),
@@ -966,6 +987,12 @@ def number_act_args(t: str) -> dict | None:
 
 def snap_args(t: str) -> dict | None:
     """'이 창 최대화해줘', '크롬 창 왼쪽 반으로', '메모장 창 최소화'. 창이라는 말이 있어야 함."""
+    nm = re.fullmatch(r"(\S{1,12})\s*(을|를)?\s*(좀\s*)?(최소화|최대화)\s*(해|해줘|시켜|시켜줘)?", t.strip().rstrip(".! "))
+    if nm and "창" not in t:   # '크롬 최소화해': 아는 프로그램 이름일 때만 (창이라는 말 없이)
+        from jarvis.parts.control import APP_ALIASES
+
+        if nm.group(1) in APP_ALIASES or nm.group(1).lower() in APP_ALIASES:
+            return {"how": "min" if nm.group(4) == "최소화" else "max", "name": nm.group(1)}
     m = re.search(r"^(.*?)\s*창\s*(을|를|은|는)?\s*", t)
     if not m or "창" not in t or re.search(r"(채팅\s*창|입력\s*창|창문|(모든|모두|전부)\s*창)", t):
         return None
@@ -1274,6 +1301,7 @@ def _casual(t: str) -> str:
     t = re.sub(r"(아|어|해|여|워|와|봐|켜|꺼|가|러|려|쳐|내|게)\s*(주세요|줄래요?|줄\s*수\s*있(어요|어|나요|니|을까요?)?|주실\s*수\s*있(어요|나요)?|주실래요?|주시겠어요|주시겠습니까|줘요|주라|줘)\s*[?？]?\s*$",
                r"\1줘", t)   # '크롬 열어줄래요?', '찾아 줘' -> '열어줘', '찾아줘'
     t = re.sub(r"(주셈|줘염|주세염|줘용|주라)\s*$", "줘", t)
+    t = re.sub(r"블루\s*라이트(\s*차단)?", "야간 모드", t)   # 화면 색 (집 '라이트' 조명이 아님)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
     t = re.sub(r"(볼륨|소리)\s*업\s*$", r"\1 키워줘", t)
@@ -2021,7 +2049,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="snapshot", args=snapshot_args(t))
         return out
     if re.fullmatch(r"(지금\s*)?(몇\s*시|시간|시각)\s*(야|예요|에요|이야|지|인지|좀|알려\s*줘|알려줘|돼|됐어|됐지)?\s*(지금)?\s*\??|"
-                    r"(오늘\s*)?(며칠|몇\s*일|날짜|무슨\s*요일|몇\s*월\s*며칠)\s*(이야|야|예요|에요|이지|지|인지|알려\s*줘|알려줘)?\s*\??|오늘\s*(이\s*)?(며칠|몇\s*일|날짜|무슨\s*요일)\S*", t.strip()):
+                    r"(오늘\s*)?(며칠|몇\s*일|날짜|무슨\s*요일|몇\s*월\s*며칠)\s*(이야|야|예요|에요|이지|지|인지|알려\s*줘|알려줘)?\s*\??|오늘\s*(이\s*)?(며칠|몇\s*일|날짜|무슨\s*요일)\S*|(시계|시간)\s*(보여|보여줘|띄워|띄워줘)", t.strip()):
         out.update(intent="clock", args={})
         return out
     if re.search(r"알림\S*\s*(다|전부|모두|모든|\d+\s*번)?\s*(취소|꺼|지워|없애|그만)", t) and not re.search(r"(메일|새\s*메일|알림\s*소리|설정)", t):
@@ -2273,7 +2301,10 @@ def rule_understand(text: str) -> dict:
         return out
     sy = system_args(t)
     if sy is not None:
-        out.update(intent="system", args=sy)
+        if sy.get("op") == "notyet":
+            out.update(intent="notyet", args={"say": sy["say"]})
+        else:
+            out.update(intent="system", args=sy)
         return out
     m = re.match(r"^(메모장|노트패드|notepad|워드패드|워드|한글|엑셀)\s*(?:에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어)\S*$", t.strip(), re.I)
     if m:   # '메모장에 장보기 목록 적어줘': 열고(이미 열려 있으면 앞으로) 그 창에 씀
