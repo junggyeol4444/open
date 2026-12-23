@@ -697,6 +697,17 @@ def key_args(t: str) -> dict | None:
     return None
 
 
+def fact_statement(t: str) -> tuple[str, str] | None:
+    """'내 차는 소나타야', '아니 내 차는 소나타야', '내가 좋아하는 색은 파랑이야' -> (주제 '내 차', 말 '내 차는 소나타야'). 물음은 아님."""
+    s = re.sub(r"^(아니|아냐|아니야)\s*[,.]?\s*", "", t.strip().rstrip(".!~ "))
+    if "?" in t or len(s) > 50:
+        return None
+    m = re.match(r"^((?:내|제|나의|저의|우리)\s+\S.{0,14}|(?:내가|제가)\s+\S.{0,14})\s*(은|는)\s+(.{1,30}?)\s*(이야|야|예요|에요|이에요|입니다|임|이거든|거든|이라고|라고)$", s)
+    if not m or re.search(r"(뭐|뭘|어디|언제|누구|몇|어때|어떤|무슨)", m.group(3)):
+        return None
+    return m.group(1).strip(), s
+
+
 def number_act_args(t: str) -> dict | None:
     """'화면 봐줘'로 보여 준 번호로 바로 하기."""
     s = t.strip()
@@ -726,6 +737,10 @@ def number_act_args(t: str) -> dict | None:
     m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(에|위에|위로|으로|쪽에|쪽으로)?\s*(마우스|커서|포인터)\s*(를|을)?\s*(올려|갖다\s*대|가져가|옮겨|대)", s)
     if m:
         return {"op": "hover", "number": int(m.group(2))}
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(?P<name>[^\s\d]{1,12}?)\s*(버튼|단추|메뉴|링크|아이콘|탭)?\s*(을|를)?\s*(눌러|클릭)\S*$", s)
+    if m and m.group("name") and not re.fullmatch(r"(을|를|에|에서|두|오른쪽|우|오른|더블|칸|메일|이메일|파일|알림|기억|일정|글자|글씨)", m.group("name")):
+        name = m.group("name")
+        return {"op": "click", "number": int(m.group(2)), "name": "" if re.fullmatch(r"(버튼|단추|메뉴|링크|아이콘|탭)", name) else name}
     m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(을|를|에|에서)?\s*(두\s*번\s*(눌러|클릭)|더블\s*클릭|오른쪽\s*(으로\s*)?(클릭|눌러)|우\s*클릭|오른\s*클릭|눌러|클릭)", s)
     if m:
         how = m.group(4)
@@ -1463,6 +1478,14 @@ def rule_understand(text: str) -> dict:
     if _SNAP.search(t):
         out.update(intent="snapshot", args=snapshot_args(t))
         return out
+    if re.fullmatch(r"(지금\s*)?(몇\s*시|시간|시각)\s*(야|예요|에요|이야|지|인지|좀|알려\s*줘|알려줘|돼|됐어|됐지)?\s*(지금)?\s*\??|"
+                    r"(오늘\s*)?(며칠|몇\s*일|날짜|무슨\s*요일|몇\s*월\s*며칠)\s*(이야|야|예요|에요|이지|지|인지|알려\s*줘|알려줘)?\s*\??|오늘\s*(이\s*)?(며칠|몇\s*일|날짜|무슨\s*요일)\S*", t.strip()):
+        out.update(intent="clock", args={})
+        return out
+    if re.search(r"알림\S*\s*(다|전부|모두|모든|\d+\s*번)?\s*(취소|꺼|지워|없애|그만)", t) and not re.search(r"(메일|새\s*메일|알림\s*소리|설정)", t):
+        m = re.search(r"(\d+)\s*번", t)
+        out.update(intent="timer", args={"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))})
+        return out
     if _TIMER.search(t) and not _CAL.search(t):
         out.update(intent="timer", args=timer_args(t))
         return out
@@ -1622,4 +1645,8 @@ def rule_understand(text: str) -> dict:
     fb = 1 if any(w in pos_t for w in _POS) else (-1 if any(w in t for w in _NEG) else 0)
     if fb and len(t) <= 20 and not is_q:
         out.update(intent="feedback", feedback=fb)
+        return out
+    fs = fact_statement(t)
+    if fs is not None:   # '내 차는 소나타야': 기억할지 물음 (같은 주제 기억이 있으면 생각 부품이 '바꿀까요?'로 바꿈)
+        out.update(intent="remember_offer", args={"text": fs[1], "subject": fs[0]})
     return out

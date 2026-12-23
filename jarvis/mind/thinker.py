@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned", "memory_replace", "remember_offer", "clock",
 ]
 
 
@@ -67,7 +67,7 @@ def is_correction(text: str) -> bool:
         return False
     from jarvis.mind.understand import rule_understand
 
-    return rule_understand(rest).get("intent") in ("chat", "feedback")   # '아니, 메일 보여줘' 같은 새 부탁은 평소대로
+    return rule_understand(rest).get("intent") in ("chat", "feedback", "remember_offer")   # '아니, 내 생일은 3월 5일이야'도 고친 말   # '아니, 메일 보여줘' 같은 새 부탁은 평소대로
 
 
 def _dt_iso(s: str):
@@ -194,6 +194,16 @@ class Thinker:
 
     def understand(self, text: str) -> dict:
         u = rule_understand(text)
+        if u["intent"] == "remember_offer" and u["args"].get("subject"):   # '내 차는 소나타야': 같은 주제 기억이 있으면 바꿀지 물음
+            subj, said = u["args"]["subject"], u["args"]["text"]
+            pat = re.compile(re.escape(subj).replace("\\ ", "\\s*") + r"\s*(은|는|이|가)\s")
+            old = next(((fid, txt) for fid, _, txt in self.memory.fact_rows(limit=200)
+                        if pat.search(re.sub(r"^\[[^\]]*\]\s*", "", txt) + " ")), None)
+            if old is not None:
+                if re.sub(r"^\[[^\]]*\]\s*", "", old[1]).strip() == said.strip():
+                    return {**u, "intent": "memory_replace", "args": {"same": True, "old": old[1]}}
+                return {**u, "intent": "memory_replace", "args": {"id": old[0], "old": old[1], "new": said}}
+            return u
         if u["intent"] in ("chat", "act"):
             h = self._home_by_name(text)
             if h is not None:
@@ -712,6 +722,33 @@ class Thinker:
             return Outcome(True, "아직 기억하거나 배운 게 없어요. '기억해줘: ~'라고 하시거나 틀린 대답을 고쳐 주시면 남겨 둬요.")
         return Outcome(True, "\n".join(out))
 
+    def _do_clock(self, a, u, text) -> Outcome:
+        """'지금 몇 시야', '오늘 무슨 요일이야': PC 시계 그대로 (언어 부품 없이)."""
+        from datetime import datetime as dt_
+
+        now = dt_.now()
+        wd = "월화수목금토일"[now.weekday()]
+        ampm = "오전" if now.hour < 12 else "오후"
+        h12 = now.hour % 12 or 12
+        return Outcome(True, f"지금은 {now.year}년 {now.month}월 {now.day}일 {wd}요일, {ampm} {h12}시 {now.minute}분이에요 (PC 시계).")
+
+    def _do_memory_replace(self, a, u, text) -> Outcome:
+        """'내 차는 소나타야' (전에 '내 차는 아반떼'): 바꿀지 먼저 묻고, 예전 기억은 '고친 기억'으로 남김."""
+        if a.get("same"):
+            return Outcome(True, f"이미 그렇게 기억하고 있어요: {a.get('old')}")
+        old, new = str(a.get("old", "")), str(a.get("new", ""))
+        if not self.gate.allow("fact_replace", f"전에는 '{old}'라고 기억했어요. '{new}'로 바꿀까요?"):
+            return Outcome(False, f"알겠어요, 그대로 '{old}'로 기억할게요.")
+        if not self.memory.fix_fact(int(a.get("id", 0)), new):
+            return Outcome(False, "그 기억을 못 찾아서 바꾸지 못했어요.")
+        return Outcome(True, f"바꿨어요: '{old}' → '{new}' (예전 기억은 '고친 기억'으로 남겨 뒀어요).")
+
+    def _do_remember_offer(self, a, u, text) -> Outcome:
+        """같은 주제 기억이 없는 자기 얘기: 기억할지 물음 (응/아니)."""
+        said = str(a.get("text") or text).strip()
+        self.pending_remember = (said, time.time())
+        return Outcome(True, f"'{said}' 기억해 둘까요? ('응' 하시면 기억하고, '아니' 하시면 안 해요)")
+
     def _do_usage_stats(self, a, u, text) -> Outcome:
         """'요즘 나 뭐 많이 시켰어': 종류와 횟수만 (말 내용은 보여 주지 않음)."""
         from jarvis.mind.usage import report
@@ -961,6 +998,9 @@ class Thinker:
                 return Outcome(False, f"{n}번 요소를 못 찾았어요. 먼저 '화면 봐줘'라고 해 주세요.")
             x, y = el.center
             op = a["op"]
+            said = str(a.get("name") or "").strip()
+            if said and said.replace(" ", "").lower() not in str(el.name).replace(" ", "").lower():   # '2번 확인 눌러줘'인데 2번이 '삭제'면 안 누름
+                return Outcome(False, f"{n}번은 '{el.name}'이에요. '{said}'이(가) 아니라서 누르지 않았어요. 맞으면 '{n}번 눌러줘'라고 해 주세요.")
             if op == "type_into":   # 칸을 누르고 쓰기 (엔터는 말했을 때만)
                 txt = str(a.get("text", ""))
                 if not txt:
@@ -4173,6 +4213,8 @@ class Thinker:
             n = int(a.get("number", 0) or 0)
             if a.get("all"):
                 pick = rows
+                if len(rows) > 1 and not self.gate.allow("reminder_cancel_all", f"타이머·알람·알림 {len(rows)}개를 모두 끌까요? ({', '.join(t for _, _, t in rows[:3])}{' 등' if len(rows) > 3 else ''})"):
+                    return Outcome(False, "알겠어요, 하나도 끄지 않았어요.")
             elif n:
                 if not (1 <= n <= len(rows)):
                     return Outcome(False, f"{n}번은 없어요. '남은 시간'이라고 하시면 목록을 보여 드려요.")
