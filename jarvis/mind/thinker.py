@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate",
 ]
 
 
@@ -652,6 +652,55 @@ class Thinker:
             return Outcome(False, "페이지 주소를 못 가져왔어요. 주소를 같이 말씀해 주세요.")
         return self._do_read_web({"url": url, "task": a.get("task") or text}, u, text)
 
+    @staticmethod
+    def place_of(box, area) -> str:
+        """요소 가운데가 화면(또는 창) 9칸 중 어디인지: '오른쪽 위', '가운데' 처럼."""
+        l, t, r, b = area
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        w, h = max(1, r - l), max(1, b - t)
+        col = ("왼쪽", "가운데", "오른쪽")[min(2, int(3 * (cx - l) / w))]
+        row = ("위", "가운데", "아래")[min(2, int(3 * (cy - t) / h))]
+        if col == row == "가운데":
+            return "가운데"
+        if col == "가운데":
+            return f"가운데 {row}"
+        if row == "가운데":
+            return f"{col} 가운데"
+        return f"{col} {row}"
+
+    def _do_screen_locate(self, a, u, text) -> Outcome:
+        """'화면에서 저장 단추 어디 있어?': 화면 구조(또는 화면 글자)에서 찾아 위치만 말함. 누르지 않음."""
+        from jarvis.parts.ocr import PaddleOcrReader
+        from jarvis.parts.screen import ScreenWatcher, UiaReader
+
+        want = str(a.get("name") or "").strip()
+        if not want:
+            return Outcome(False, "무엇을 찾을지 말씀해 주세요.")
+        elements, window = [], ""
+        uia = self.reg.find(UiaReader)
+        if uia is not None and uia.available():
+            got = self.reg.use(uia).call()
+            elements, window = got["elements"], got.get("window", "")
+        if not elements:
+            watcher, ocr = self.reg.find(ScreenWatcher), self.reg.find(PaddleOcrReader)
+            if watcher is not None and watcher.available() and ocr is not None and ocr.available():
+                rgb, offset = self.reg.use(watcher).grab_full()
+                elements = self.reg.use(ocr).call(image=rgb, offset=offset)
+        if not elements:
+            return Outcome(False, "지금 화면에서 단추·글자를 읽지 못했어요 (화면 구조·글자 읽기 부품이 없거나 게임 화면일 수 있어요).")
+        self.last_elements = elements   # 이어서 "3번 눌러줘"라고 하시면 그 번호를 누름 (누를 때는 평소 안전 장치)
+        low = want.lower().replace(" ", "")
+        hits = [e for e in elements if low and low in (e.name or "").lower().replace(" ", "")]
+        if not hits:
+            return Outcome(False, f"지금 화면{f'({window})' if window else ''}에서 '{want}'을(를) 못 찾았어요.")
+        area = (min(e.box[0] for e in elements), min(e.box[1] for e in elements),
+                max(e.box[2] for e in elements), max(e.box[3] for e in elements))
+        kinds = {"Button": "단추", "Edit": "입력 칸", "Hyperlink": "링크", "MenuItem": "메뉴", "TabItem": "탭", "CheckBox": "체크 칸"}
+        lines = [f"- {e.number}번 '{e.name}'{(' ' + kinds[e.kind]) if e.kind in kinds else ''}: {self.place_of(e.box, area)}" for e in hits[:6]]
+        head = f"'{want}'이(가) {len(hits)}개 있어요" if len(hits) > 1 else f"'{want}' 찾았어요"
+        return Outcome(True, f"{head}{f' ({window} 창 기준)' if window else ''}. 누르지는 않았어요.\n" + "\n".join(lines)
+                       + "\n누르려면 '3번 눌러줘'처럼 번호로 말씀해 주세요.")
+
     def _do_read_screen(self, a, u, text) -> Outcome:
         from jarvis.parts.screen import OllamaVision, ScreenWatcher, UiaReader
 
@@ -722,6 +771,40 @@ class Thinker:
 
     last_read_mail: dict | None = None
 
+    def _mail_mark(self, hub, a) -> Outcome:
+        """'2번 메일 읽음으로 해줘', '안 읽은 메일 다 읽음 표시해줘'. 여러 통은 먼저 물음. 메일은 지우거나 옮기지 않음."""
+        seen = bool(a.get("seen", True))
+        word = "읽음" if seen else "안 읽음"
+        if a.get("number"):
+            m = self._mail_pick(int(a["number"]))
+            if m is None:
+                return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            targets = [m]
+        elif a.get("all") and seen:
+            r = hub.call(op="recent", limit=50, unread_only=True)
+            targets = r["items"]
+            if not targets:
+                return Outcome(True, "안 읽은 메일이 없어요.")
+        else:
+            return Outcome(False, f"어느 메일을 {word}(으)로 할지 번호로 말씀해 주세요 (예: '2번 메일 {word}으로 해줘').")
+        detail = f"{len(targets)}통을 {word}(으)로 표시: " + ", ".join(f"{t.get('sender', '')} - {t.get('subject', '')[:30]}" for t in targets[:5]) \
+            + (f" 외 {len(targets) - 5}통" if len(targets) > 5 else "")
+        if not self.gate.allow("mail_mark_many" if len(targets) > 1 else "mail_mark", detail):
+            return Outcome(False, "알겠어요, 바꾸지 않았어요.")
+        n, errs = 0, []
+        by_acc: dict[str, list[str]] = {}
+        for t in targets:
+            by_acc.setdefault(t["account"], []).append(str(t["uid"]))
+        for acc, uids in by_acc.items():
+            try:
+                n += hub.call(op="set_seen", account=acc, uids=uids, seen=seen)
+            except Exception as e:
+                errs.append(f"{acc}: {e}")
+        out = f"메일 {n}통을 {word}(으)로 표시했어요 (지우거나 옮기지 않았어요)."
+        if seen and n:
+            out += " 되돌리려면 '2번 메일 안 읽음으로 해줘'처럼 말씀해 주세요."
+        return Outcome(n > 0, out + (("\n못 한 계정: " + "; ".join(errs)) if errs else ""))
+
     def _mail_attach_save(self, hub, a) -> Outcome:
         """'2번 메일 첨부 파일 저장해줘'. 덮어쓰지 않음, 실행될 수 있는 파일은 먼저 물음."""
         from pathlib import Path as P_
@@ -787,6 +870,17 @@ class Thinker:
             return Outcome(True, self._mail_list_text(items, title) + err)
         if op == "attach_save":
             return self._mail_attach_save(hub, a)
+        if op == "mark":
+            return self._mail_mark(hub, a)
+        if op == "from":
+            who = str(a.get("name", "")).strip()
+            r = hub.call(op="from", name=who, days=14, limit=10)
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not r["items"]:
+                return Outcome(not r["errors"], f"최근 2주 동안 '{who}'이(가) 보낸 메일이 없어요 (보낸 사람 이름·주소로 찾음)." + err)
+            unread = sum(1 for i in r["items"] if not i.get("seen"))
+            title = f"'{who}' 메일 {len(r['items'])}통 (최근 2주" + (f", 안 읽은 것 {unread}통)" if unread else ")")
+            return Outcome(True, self._mail_list_text(r["items"], title) + err)
         if op == "read":
             m = self._mail_pick(int(a.get("number", 0)))
             if m is None:
@@ -1176,6 +1270,55 @@ class Thinker:
             return None
         return found[0] if len(found) == 1 else None
 
+    _ON_STATES = {"on", "open", "opening", "unlocked", "heat", "cool", "heat_cool", "auto", "dry", "fan_only", "playing"}
+
+    def _home_history(self, hub, a) -> Outcome:
+        """'거실 불 언제 켰어?', '에어컨 몇 시간 켜져 있었어?': 지난 24시간 상태 기록 (홈어시스턴트만). 보기만."""
+        from dataclasses import asdict
+        from datetime import datetime as dt_, timezone as tz_
+
+        found, errors = hub.find(a.get("device", ""))
+        if not found:
+            return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요.")
+        if len(found) > 1:
+            return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))
+        d = found[0]
+        try:
+            rows = hub.call(op="history", device=asdict(d), hours=24)
+        except NotImplementedError as e:
+            return Outcome(False, str(e))
+        except Exception as e:
+            return Outcome(False, f"기록을 못 받았어요: {e}")
+        def at(s):
+            return dt_.fromisoformat(s.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+        rows = [(st.lower(), at(t)) for st, t in rows if t]
+        if not rows:
+            return Outcome(True, f"{d.name}: 지난 24시간 기록이 없어요.")
+        now = dt_.now()
+        on = self._ON_STATES
+        if a.get("ask") == "duration":
+            from datetime import timedelta as td_
+
+            begin = now - td_(hours=24)   # 첫 줄의 바뀐 때가 24시간보다 앞일 수 있어서 자름
+            total = 0.0
+            for i, (st, t0) in enumerate(rows):
+                t1 = rows[i + 1][1] if i + 1 < len(rows) else now
+                if st in on:
+                    total += max(0.0, (t1 - max(t0, begin)).total_seconds())
+            h, m = int(total // 3600), int(total % 3600 // 60)
+            return Outcome(True, f"{d.name}: 지난 24시간 동안 켜져(열려) 있던 시간은 {h}시간 {m}분이에요." + (" 지금도 켜져 있어요." if rows[-1][0] in on else ""))
+        want_on = a.get("ask") != "off"
+        # 첫 줄은 기록 시작 때의 상태라서 '바뀐 때'가 아님 → 둘째 줄부터 봄
+        hits = [t for (st, t), (pst, _) in zip(rows[1:], rows[:-1]) if (st in on) == want_on and (pst in on) != want_on]
+        word = "켜진(열린)" if want_on else "꺼진(닫힌)"
+        if not hits:
+            now_word = "켜져" if rows[-1][0] in on else "꺼져"
+            return Outcome(True, f"{d.name}: 지난 24시간 안에 {word} 기록이 없어요. 지금은 {now_word} 있어요.")
+        from jarvis.mind.when import ko_day
+
+        t = hits[-1]
+        return Outcome(True, f"{d.name}: 마지막으로 {word} 때는 {ko_day(t)} {t:%H:%M}이에요" + (f" (24시간 안에 {len(hits)}번)" if len(hits) > 1 else "") + ".")
+
     def _home_later(self, a, found) -> Outcome:
         """'30분 뒤에 거실 불 꺼줘': 한 번짜리 예약. 그 시각에 같은 말을 자비스가 다시 처리해서 같은 안전 장치를 거침
         (문 잠금 같은 위험한 기기는 그때 물어봄)."""
@@ -1211,6 +1354,8 @@ class Thinker:
             ko = {"on": "켜짐", "off": "꺼짐", "locked": "잠김", "unlocked": "잠금 풀림", "open": "열림", "closed": "닫힘",
                   "opening": "열리는 중", "closing": "닫히는 중", "unavailable": "연결 안 됨"}
             return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}" for d in found[:5]))
+        if a["op"] == "history":
+            return self._home_history(hub, a)
         if a["op"] == "list":
             r = hub.call(op="devices")
             if not r["items"]:

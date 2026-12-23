@@ -16,6 +16,7 @@ import json
 import logging
 import re
 import ssl
+import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 
@@ -124,6 +125,19 @@ class HomeAssistant(_Backend):
             raise ValueError(f"모르는 조작: {action}")
         _req(f"{self.acc['url'].rstrip('/')}/api/services/{dom}/{svc}", "POST", data, self._h())
         return f"{dev.name}: {svc}"
+
+
+    def history(self, dev: Device, hours: int = 24) -> list[tuple[str, str]]:
+        """상태가 바뀐 기록 [(상태, 바뀐 때 ISO)] 오래된 것부터.
+        공식 REST API: GET /api/history/period/<시작 시각>?filter_entity_id=..&minimal_response&no_attributes"""
+        from datetime import datetime, timedelta, timezone
+
+        start = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        q = urllib.parse.urlencode({"filter_entity_id": dev.id}) + "&minimal_response&no_attributes"
+        url = f"{self.acc['url'].rstrip('/')}/api/history/period/{urllib.parse.quote(start)}?{q}"
+        data = _req(url, headers=self._h()) or []
+        rows = data[0] if data and isinstance(data[0], list) else []
+        return [(str(r.get("state", "")), str(r.get("last_changed", ""))) for r in rows if isinstance(r, dict)]
 
 
 class SmartThings(_Backend):
@@ -308,6 +322,14 @@ class HomeHub(Part):
         if op == "devices":
             devs, errors = self.all_devices()
             return {"items": [asdict(d) | {"risky": d.risky} for d in devs], "errors": errors}
+        if op == "history":
+            dev = kw["device"]
+            if isinstance(dev, dict):
+                dev = Device(**{k: v for k, v in dev.items() if k in Device.__dataclass_fields__})
+            b = next(x for x in self.backends() if x.name == dev.backend)
+            if not hasattr(b, "history"):
+                raise NotImplementedError(f"{type(b).__name__} 는 지난 기록 보기를 아직 못 해요 (홈어시스턴트만)")
+            return b.history(dev, int(kw.get("hours", 24)))
         if op == "act":
             dev = kw["device"]
             if isinstance(dev, dict):

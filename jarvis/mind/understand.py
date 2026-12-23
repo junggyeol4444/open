@@ -486,6 +486,11 @@ def mail_args(t: str) -> dict:
     m = re.search(r"^(.+?)\s*(메일|이메일)\s*(알림|먼저\s*알리기|중요)\s*(에서)?\s*(빼|그만|꺼|지워|안\s*해)", t)
     if m:
         return {"op": "vip_remove", "name": m.group(1).strip(" ,.")}
+    if re.search(r"(읽음|안\s*읽음|읽지\s*않음)\s*(으로|처리|표시|상태)", t):
+        m = re.search(r"(\d+)\s*번", t)
+        unseen = bool(re.search(r"(안\s*읽음|읽지\s*않음)", t))
+        return {"op": "mark", "seen": not unseen, "number": int(m.group(1)) if m else 0,
+                "all": bool(not m and re.search(r"(다|전부|모두|모든)", t))}
     if re.search(r"첨부", t) and re.search(r"(저장|받아|내려\s*받|다운)", t):
         m = re.search(r"(\d+)\s*번", t)
         f = re.search(r"([^\s'\"]+\.[A-Za-z0-9]{1,8})\s*(만|파일만)", t)
@@ -503,6 +508,11 @@ def mail_args(t: str) -> dict:
         q = _MAIL.sub("", t)
         q = re.sub(r"(에서|중에|관련|온|받은|찾아\S*|검색\S*|줘|좀)", " ", q)
         return {"op": "search", "query": re.sub(r"\s+", " ", q).strip(" .,")}
+    m = re.search(r"^(.+?)\s*(한테서|에게서|에서|으로부터|한테|에게|이|가|님|씨)?\s*(온\s*|보낸\s*)?(메일|이메일)\s*(왔|있|온\s*거|없|와\s*있|들어왔)", t)
+    if m:
+        who = re.sub(r"(님|씨)$", "", m.group(1).strip(" ,."))
+        if who and not re.search(r"^(새|안\s*읽은|읽지\s*않은|오늘|어제|최근|중요한?|모든|전부|다른|무슨|어떤|요즘|이번\s*주|급한)$", who):
+            return {"op": "from", "name": who}
     return {"op": "recent", "unread_only": not re.search(r"(전부|다\s*보여|모든|최근)", t)}
 
 
@@ -539,11 +549,41 @@ def calendar_args(t: str) -> dict:
 _DELAY = re.compile(r"(\d{1,4})\s*(분|시간)\s*(뒤|후|있다가|지나면|지나서)\s*(에)?\s*")
 
 
+_UIWORD = r"(단추|버튼|메뉴|입력\s*칸|칸|아이콘|탭|링크|체크\s*박스|체크박스)"
+
+
+def locate_args(t: str) -> dict | None:
+    """'화면에서 저장 단추 어디 있어?', '로그인 버튼 어디야', '화면에서 설정 찾아줘'(누르라는 말이 없을 때)."""
+    if re.search(r"(파일|폴더|문서|사진|메일|일정|약속|폰|휴대폰|열쇠|지갑)", t):
+        return None
+    ask_where = re.search(r"(어디\s*(에\s*)?(있어|있지|있니|있나|있어요|야|예요|지)|위치\s*(가|는)?\s*(어디|알려))", t)
+    find = re.search(r"찾아\s*(줘|봐|줄래)", t) and t.startswith("화면에서") and re.search(_UIWORD, t) \
+        and not re.search(r"(눌러|클릭|입력|쳐|열어|닫아|켜|꺼|해\s*줘|골라|선택)", t)
+    if not (ask_where or find):
+        return None
+    if not (t.startswith("화면") or re.search(_UIWORD, t)):
+        return None
+    what = re.sub(r"^(화면|이\s*화면|지금\s*화면)\s*(에서|에)?\s*", "", t)
+    what = re.sub(r"\s*(이|가|은|는|을|를)?\s*(어디\S*.*|위치\S*.*|찾아\S*.*)$", "", what)
+    what = re.sub(r"\s*" + _UIWORD + r"\s*$", "", what).strip(" ?.,'\"")
+    return {"name": what} if what else None
+
+
 def home_args(t: str) -> dict | None:
     """'거실 불 꺼줘', '에어컨 24도로 맞춰', '스탠드 밝기 30%' 같은 말."""
     from jarvis.parts.home import KIND_WORDS
 
     low = t.lower()
+    hm = re.search(r"(언제\s*(켰|껐|켜졌|꺼졌|켜진|꺼진|열었|닫았|열렸|닫혔|잠갔|잠겼|틀었|켠|끈)"
+                   r"|몇\s*시간\s*(동안|이나|째)?\s*(켜져|꺼져|틀어져|열려|켜\s*놨|틀어\s*놨)"
+                   r"|얼마나\s*(오래|오랫동안)?\s*(켜져|틀어져|열려|켜\s*놨|틀어\s*놨))", t)
+    if hm:
+        from jarvis.parts.home import KIND_WORDS as _KW
+
+        dev = re.sub(r"\s*(은|는|이|가|을|를|좀|오늘|어제)?\s*$", "", t[:hm.start()].strip()).strip(" ,.")
+        if dev and any(w in dev.lower() for ws in _KW.values() for w in ws):
+            off_word = re.search(r"(껐|꺼졌|꺼진|닫았|닫혔|잠갔|잠겼|끈)", hm.group(0))
+            return {"op": "history", "device": dev, "ask": "duration" if re.search(r"(몇\s*시간|얼마나)", hm.group(0)) else ("off" if off_word else "on")}
     if re.search(r"(기기|스마트홈|집\s*안)\s*(목록|상태|뭐|어때)", t):
         return {"op": "list"}
     if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|몇\s*도|상태|어때|\?$", t) \
@@ -1116,6 +1156,10 @@ def rule_understand(text: str) -> dict:
         return out
     if _WEATHER.search(t) and not _CAL.search(t) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
         out.update(intent="weather", args=weather_args(t))
+        return out
+    la = locate_args(t)
+    if la is not None:   # '화면에서 저장 단추 어디 있어?': 보기만 (누르지 않음)
+        out.update(intent="screen_locate", args=la)
         return out
     m = re.search(r"(\d+)\s*번\s*(파일|문서)?\s*(열어|읽어|요약|보여)", t)
     if m and re.search(r"(파일|문서)", t):

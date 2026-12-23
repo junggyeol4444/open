@@ -234,6 +234,24 @@ class Mailbox:
         hit = [i for i in items if all(w.lower() in (i.subject + " " + i.sender).lower() for w in words)]
         return hit[:limit]
 
+    def set_seen(self, uids: list[str], seen: bool = True) -> int:
+        """읽음/안 읽음 표시 (IMAP UID STORE +FLAGS/-FLAGS (\\Seen)). 메일은 지우거나 옮기지 않음."""
+        uids = [u for u in uids if str(u).isdigit()]
+        if not uids:
+            return 0
+        m = self._imap()
+        try:
+            m.select("INBOX")   # 읽기 전용이 아니게 열어야 표시를 바꿀 수 있음
+            typ, _ = m.uid("STORE", ",".join(uids).encode(), "+FLAGS" if seen else "-FLAGS", "(\\Seen)")
+            if typ != "OK":
+                raise RuntimeError(f"{self.name}: 읽음 표시를 못 바꿨어요 ({typ})")
+            return len(uids)
+        finally:
+            try:
+                m.logout()
+            except Exception:
+                pass
+
     def attachments(self, uid: str) -> list[tuple[str, bytes]]:
         """메일을 '읽음'으로 바꾸지 않고(BODY.PEEK) 통째로 받아서 첨부 파일만 꺼냄."""
         m = self._imap()
@@ -333,11 +351,15 @@ class MailHub(Part):
     def _call(self, op: str = "recent", account: str = "", **kw):
         if op == "accounts":
             return self.accounts.list("mail")
-        if op in ("recent", "search"):
+        if op in ("recent", "search", "from"):
             items, errors = [], []
             for b in self.boxes(account):
                 try:
-                    if op == "recent":
+                    if op == "from":   # 보낸 사람(이름·주소)에 그 말이 들어간 것만, 최근 것부터
+                        who = str(kw.get("name", "")).lower().replace(" ", "")
+                        got = b.recent(limit=400, unread_only=False, days=int(kw.get("days", 14)))
+                        items += [i for i in got if who and who in i.sender.lower().replace(" ", "")][: kw.get("limit", 10)]
+                    elif op == "recent":
                         items += b.recent(limit=kw.get("limit", 10), unread_only=kw.get("unread_only", True))
                     else:
                         items += b.search(kw.get("query", ""), limit=kw.get("limit", 10))
@@ -348,6 +370,8 @@ class MailHub(Part):
             return self.box(account).read(str(kw["uid"]))
         if op == "attachments":
             return self.box(account).attachments(str(kw["uid"]))
+        if op == "set_seen":
+            return self.box(account).set_seen([str(u) for u in kw["uids"]], bool(kw.get("seen", True)))
         if op == "send":
             return self.box(account).send(kw["to"], kw.get("subject", ""), kw.get("body", ""), kw.get("in_reply_to", ""))
         if op == "new_since_last":
