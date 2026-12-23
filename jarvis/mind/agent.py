@@ -41,6 +41,7 @@ class ComputerAgent:
         self.max_steps = max_steps
         self.on_step = None   # 걸음마다 진행을 알릴 곳 (채팅 창 알림)
         self.cancel = threading.Event()   # 채팅 창에서 '그만'이라고 하면 켜짐
+        self.declined_pick = False
         self.running = False
 
     def _tell(self, line: str) -> None:
@@ -110,6 +111,7 @@ class ComputerAgent:
 
     def run(self, goal: str) -> AgentResult:
         self.cancel.clear()
+        self.declined_pick = False
         self.running = True
         try:
             return self._run(goal)
@@ -158,6 +160,8 @@ class ComputerAgent:
             ok, desc = self._step(hand, do, d, elements)
             steps.append(f"{i + 1}. {desc} -> {'성공' if ok else '실패'}")
             self._tell(f"[화면 조작] {steps[-1]}")
+            if self.declined_pick:
+                return AgentResult(False, steps, "같은 이름이 여러 개라 여쭤봤는데 아니라고 하셔서 멈췄어요. 어느 것인지(예: '아래쪽 로그인') 말씀해 주시면 다시 할게요.")
             self.memory.add("action", f"[화면 조작] {goal} | {view[:300]}", f"agent_{do}", None,
                             1.0 if ok else 0.0, 0.0, 0.3, meta={"text": goal, "result": desc})
             if not ok and self.gate.stopped and not self.gate.allow("computer_task", f"하던 일 이어서 하기: {goal}"):
@@ -167,6 +171,35 @@ class ComputerAgent:
                 self.reg.use(watcher).wait_settled()
         return AgentResult(False, steps, f"{self.max_steps}걸음 안에 끝내지 못했어요.")
 
+    @staticmethod
+    def where_among(el, twins: list) -> str:
+        """같은 이름 요소들 사이에서 el 이 어디 있는지 ('위쪽', '왼쪽에서 2번째' 처럼)."""
+        rows = sorted(twins, key=lambda e: (e.box[1], e.box[0]))
+        ys = [e.center[1] for e in twins]
+        xs = [e.center[0] for e in twins]
+        same_row = max(ys) - min(ys) < 15
+        if same_row:
+            order = sorted(twins, key=lambda e: e.box[0])
+            i = order.index(el)
+            return ("왼쪽" if i == 0 else "오른쪽") if len(twins) == 2 else f"왼쪽에서 {i + 1}번째"
+        i = rows.index(el)
+        if len(twins) == 2:
+            return "위쪽" if i == 0 else "아래쪽"
+        return f"위에서 {i + 1}번째" + (" (오른쪽)" if max(xs) - min(xs) > 40 and el.center[0] == max(xs) else "")
+
+    def _pick_ok(self, el, elements: list) -> bool:
+        """화면에 이름·종류가 같은 요소가 여럿이면 어느 것인지 먼저 물음 (아니라고 하면 멈춤)."""
+        name = (el.name or "").strip()
+        twins = [e for e in elements if (e.name or "").strip() == name and e.kind == el.kind] if name else [el]
+        if len(twins) < 2:
+            return True
+        kind = {"Button": "단추", "Edit": "입력 칸", "Hyperlink": "링크", "MenuItem": "메뉴", "TabItem": "탭", "CheckBox": "체크 칸"}.get(el.kind, "요소")
+        q = f"화면에 '{name}' {kind}이(가) {len(twins)}개 있어요. 그중 {self.where_among(el, twins)} 것({el.number}번)을 누를까요?"
+        if self.gate.allow("agent_pick", q):
+            return True
+        self.declined_pick = True
+        return False
+
     def _step(self, hand, do: str, d: dict, elements: list) -> tuple[bool, str]:
         if do in ("click", "double_click"):
             n = int(d.get("number") or 0)
@@ -174,6 +207,8 @@ class ComputerAgent:
             if el is None:
                 return False, f"{n}번 요소가 없음"
             desc = f"{n}번 '{el.name}' {'두 번 ' if do == 'double_click' else ''}누르기"
+            if not self._pick_ok(el, elements):
+                return False, desc + " (어느 것인지 아니라고 하심)"
             if not self.gate.allow("click", desc):
                 return False, desc + " (허락 안 됨)"
             x, y = el.center
@@ -185,6 +220,8 @@ class ComputerAgent:
                 return False, f"{n}번 요소가 없음"
             text = str(d.get("text", ""))
             desc = f"{n}번 '{el.name}' 칸에 '{text[:60]}' 입력" + (" 후 Enter" if d.get("submit") else "")
+            if not self._pick_ok(el, elements):
+                return False, desc + " (어느 것인지 아니라고 하심)"
             if not self.gate.allow("click", desc) or not self.gate.allow("type_text", desc):
                 return False, desc + " (허락 안 됨)"
             x, y = el.center

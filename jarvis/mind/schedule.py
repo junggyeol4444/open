@@ -4,6 +4,7 @@ every 형식
 - "min:30"         30분마다
 - "daily:09:00"    매일 9시
 - "weekly:0:09:00" 매주 월요일 9시 (월=0 ... 일=6)
+- "once:1766452800" 한 번만 (그 시각, 유닉스 초). 한 번 하고 나면 꺼짐 ("30분 뒤에 거실 불 꺼줘")
 
 말에서 읽기 (규칙)
 - "30분마다 물 마시라고 알려줘"
@@ -65,6 +66,9 @@ def next_due(every: str, after: float | None = None) -> float:
     kind, _, spec = every.partition(":")
     if kind == "min":
         return now + int(spec) * 60
+    if kind == "once":   # 한 번짜리: 이미 했으면 다시 오지 않게 아주 먼 뒤로 (돌린 쪽에서 바로 끔)
+        t = float(spec)
+        return t if t > now else now + 3650 * 86400
     base = datetime.fromtimestamp(now)
     if kind == "daily":
         h, mi = map(int, spec.split(":"))
@@ -83,6 +87,8 @@ def next_due(every: str, after: float | None = None) -> float:
 
 def describe(every: str) -> str:
     kind, _, spec = every.partition(":")
+    if kind == "once":
+        return f"한 번 {datetime.fromtimestamp(float(spec)):%m-%d %H:%M}"
     if kind == "min":
         n = int(spec)
         return f"{n // 60}시간마다" if n % 60 == 0 else f"{n}분마다"

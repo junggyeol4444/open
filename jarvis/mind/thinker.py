@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style",
 ]
 
 
@@ -411,11 +411,16 @@ class Thinker:
             return Outcome(False, f"하다가 문제가 생겼어요: {e}")
 
     def _context_for_chat(self, text: str) -> str:
+        from jarvis.mind import style
+
         facts = self.memory.facts(text, k=5)
+        how = style.prompt_line(style.load(self.data_dir))
         recall = [e for e in self.memory.search(text, k=5) if e.kind in ("fact", "user", "action")]
         lines = ["[알고 있는 사실]", *facts, "[비슷한 기억]"]
         lines += [f"- {e.meta.get('fact') or e.meta.get('text') or e.context} -> {e.meta.get('result', '')[:120]}" for e in recall]
         lines += ["[지금 붙잡고 있는 것]", self.wm.as_text()]
+        if how:   # 정결 님이 정한 말투 (맨 앞에 둠)
+            lines = ["[말투] " + how] + lines
         return "\n".join(lines)
 
     def handle_with_files(self, text: str, paths: list[str]) -> str:
@@ -542,6 +547,21 @@ class Thinker:
         self.last_fact_list = []
         return Outcome(True, f"기억 {n}개를 잊었어요. 지우지 않고 숨겨 뒀어요 ('잊은 기억 보여줘'로 보고 되살릴 수 있어요).")
 
+    def _do_style(self, a, u, text) -> Outcome:
+        from jarvis.mind import style
+
+        if self.data_dir is None:
+            return Outcome(False, "말투를 남길 곳이 없어요.")
+        cur = style.load(self.data_dir)
+        if a.get("show"):
+            return Outcome(True, f"말투 설정: {style.describe(cur)}")
+        if a.get("reset"):
+            style.save(self.data_dir, {})
+            return Outcome(True, "말투를 기본으로 돌렸어요.")
+        new = {**cur, **{k: v for k, v in a.items() if k in ("length", "speech") and v}}
+        style.save(self.data_dir, new)
+        return Outcome(True, f"알겠어요, 다음 대답부터 {style.describe(new)}(으)로 할게요. ('말투 설정 보여줘', '말투 원래대로 해줘')")
+
     def _do_memory_restore(self, a, u, text) -> Outcome:
         n = int(a.get("number") or 0)
         if not (1 <= n <= len(self.last_hidden_list)):
@@ -648,6 +668,10 @@ class Thinker:
         return Outcome(False, "화면 보기 부품이 이 PC에 없어요 (pip install jarvis-open[screen]).")
 
     def _do_act(self, a, u, text) -> Outcome:
+        if a.get("op") == "open_app":
+            home = self._home_for(a.get("target", ""))
+            if home is not None:  # '외출 모드 켜줘', '거실 스탠드 켜줘' 처럼 스마트홈 장면·기기 이름이면 그걸 켬 (조작 부품이 없어도)
+                return self._do_home({"op": "act", "device": a.get("target", ""), "action": "on"}, u, text)
         part = self._part(Kind.ACT)
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
@@ -665,9 +689,6 @@ class Thinker:
             ok = part.call(op="type", text=a.get("text", ""))
             return Outcome(ok, "입력했어요." if ok else "멈춘 상태라 입력하지 않았어요.")
         if op == "open_app":
-            home = self._home_for(a.get("target", ""))
-            if home is not None:  # '거실 스탠드 켜줘' 처럼 스마트홈 기기 이름이면 기기를 켠다
-                return self._do_home({"op": "act", "device": a.get("target", ""), "action": "on"}, u, text)
             ok = part.call(op="open_app", target=a.get("target", ""))
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
         if op == "hotkey":
@@ -1102,6 +1123,24 @@ class Thinker:
             return None
         return found[0] if len(found) == 1 else None
 
+    def _home_later(self, a, found) -> Outcome:
+        """'30분 뒤에 거실 불 꺼줘': 한 번짜리 예약. 그 시각에 같은 말을 자비스가 다시 처리해서 같은 안전 장치를 거침
+        (문 잠금 같은 위험한 기기는 그때 물어봄)."""
+        from datetime import datetime as dt_
+
+        n = int(a["delay_min"])
+        if not (1 <= n <= 24 * 60):
+            return Outcome(False, "1분에서 24시간 사이로 말씀해 주세요.")
+        cmd = str(a.get("command") or "").strip()
+        due = time.time() + n * 60
+        names = ", ".join(d.name for d in found[:3])
+        if not self.gate.allow("home_schedule", f"{dt_.fromtimestamp(due):%H:%M}에 '{cmd}' 하기 예약 ({names})"):
+            return Outcome(False, "알겠어요, 예약하지 않았어요.")
+        sid = self.memory.add_schedule("task", cmd, f"once:{int(due)}", due)
+        risky = any(d.risky for d in found)
+        return Outcome(True, f"{dt_.fromtimestamp(due):%H:%M}에 '{cmd}' 할게요 ({names}). 예약 {sid}번, 취소는 /예약취소 {sid}."
+                       + (" 위험할 수 있는 기기라 그때 한 번 더 여쭤볼게요." if risky else ""))
+
     def _do_home(self, a, u, text) -> Outcome:
         from dataclasses import asdict
         from jarvis.mind.understand import home_args
@@ -1129,6 +1168,8 @@ class Thinker:
         if not found:
             return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요. '집 기기 목록 보여줘'로 이름을 확인해 주세요."
                            + ("\n" + "; ".join(errors) if errors else ""))
+        if a.get("delay_min"):
+            return self._home_later(a, found)
         if len(found) > 1 and not any(w in text for w in ("다", "전부", "모두", "모든")):
             return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))
         action, value = a.get("action", "on"), a.get("value")

@@ -536,6 +536,9 @@ def calendar_args(t: str) -> dict:
     return {"op": "list", "text": t}
 
 
+_DELAY = re.compile(r"(\d{1,4})\s*(분|시간)\s*(뒤|후|있다가|지나면|지나서)\s*(에)?\s*")
+
+
 def home_args(t: str) -> dict | None:
     """'거실 불 꺼줘', '에어컨 24도로 맞춰', '스탠드 밝기 30%' 같은 말."""
     from jarvis.parts.home import KIND_WORDS
@@ -621,6 +624,12 @@ def rule_understand(text: str) -> dict:
         return out
     if re.search(r"첨부\s*(파일)?", t) and re.search(r"(저장|받아|내려\s*받|다운)", t) and not re.search(r"(채팅|디스코드|카톡|텔레그램)", t):
         out.update(intent="mail", args=mail_args(t))
+        return out
+    from jarvis.mind.style import parse as style_parse
+
+    st = style_parse(t)
+    if st:
+        out.update(intent="style", args=st)
         return out
     if re.search(r"(아까|방금|지난번|전에|저번에)\s*(한|했던|해\s*준|해준)\s*(거|것|일|화면\s*조작)\S*\s*(다시|한\s*번\s*더|또)", t):
         out.update(intent="agent_redo", args={})
@@ -1116,6 +1125,14 @@ def rule_understand(text: str) -> dict:
     if _CAL.search(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=calendar_args(t))
         return out
+    m = _DELAY.search(t)
+    if m:   # '30분 뒤에 거실 불 꺼줘': 그때 한 번만
+        rest = (t[:m.start()] + " " + t[m.end():]).strip()
+        h = home_args(rest)
+        if h is not None and h.get("op") == "act":
+            n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
+            out.update(intent="home", args={**h, "delay_min": n, "command": rest})
+            return out
     h = home_args(t)
     if h is not None:
         out.update(intent="home", args=h)

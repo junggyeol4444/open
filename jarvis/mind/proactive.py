@@ -110,13 +110,20 @@ class Proactive:
 
         from jarvis.mind.schedule import next_due
 
-        for sid, kind, text, every, _ in self.j.memory.due_schedules(now):
+        for sid, kind, text, every, due in self.j.memory.due_schedules(now):
             self.j.memory.move_schedule(sid, next_due(every, now))
+            if every.startswith("once:") and now - float(due) > 600:
+                # 한 번짜리가 10분 넘게 늦었으면(자비스가 꺼져 있었으면) 하지 않고 알리기만 (늦게 불을 끄는 일 막기)
+                self.j.memory.stop_schedule(sid)
+                out.append(Message(f"예약한 일 '{text}' 은(는) 그 시각에 자비스가 꺼져 있어서 하지 않았어요.", 1.0, "schedule"))
+                continue
             if kind == "remind":
                 out.append(Message(f"알림: {text}", 1.0, "reminder"))
             else:
                 result = self.j.handle(text, unattended=True)  # 안전 장치를 거치고, 쓰고 계시면 먼저 물어봄
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
+            if every.startswith("once:"):   # 한 번짜리는 하고 나면 끔 (지우지 않음)
+                self.j.memory.stop_schedule(sid)
 
         out += self.connected_news()
 
