@@ -123,7 +123,7 @@ def _small_talk(text: str) -> str:
         (r"^(심심해|심심하다)$", "'오늘 뉴스 알려줘'나 '유튜브에서 ~ 찾아줘'처럼 시켜 보세요. 이야기 상대는 언어 부품(Ollama)이 켜져 있어야 할 수 있어요."),
         (r"^(농담\s*(해\s*줘|해줘|좀|하나)|재밌는\s*얘기\s*해\s*줘)", "농담을 지어내려면 언어 부품(Ollama)이 켜져 있어야 해요."),
         (r"^(오늘\s*)?(기분|컨디션)\s*(어때|좋아)", "저는 기분은 없지만 잘 돌아가고 있어요. 정결 님은 어떠세요?"),
-        (r"(이름|호출어|부르는\s*말)\s*(바꿔|바꿀|바꾸)", "부르는 말(호출어)은 설정 파일의 wake_words 에서 바꿀 수 있어요 (지금은 '자비스'). 자비스가 스스로 바꾸지는 않아요."),
+        (r"^(너\s*|네\s*|니\s*|자비스\s*)?(이름|호출어|부르는\s*말)\s*(을|를|좀)?\s*(바꿔|바꿀|바꾸)", "부르는 말(호출어)은 설정 파일의 wake_words 에서 바꿀 수 있어요 (지금은 '자비스'). 자비스가 스스로 바꾸지는 않아요."),
         # 상태를 말하는 말: 하지는 않고 할 수 있는 말을 알려 줌 (짐작으로 기기를 움직이지 않음)
         (r"(방|여기|집)?\s*(이|가)?\s*(너무\s*)?(어두워|깜깜해)$", "불을 켤까요? '거실 불 켜줘'처럼 말씀해 주시면 켤게요."),
         (r"^(너무\s*)?(더워|덥다)$", "에어컨을 켤까요? '에어컨 켜줘'나 '에어컨 24도로 맞춰줘'라고 하시면 할게요."),
@@ -1588,7 +1588,7 @@ class Thinker:
         메일에 실제로 적힌 날짜·시각만 쓴다 (언어 부품이 뽑은 근거 문장이 메일에 그대로 있어야 함). 일정은 넣기 전에 묻는다."""
         from datetime import datetime as dt_, timedelta as td_
 
-        m = self._mail_pick(number)
+        m = self._mail_pick(number) if number else getattr(self, "last_read_mail", None)   # '이 메일 일정에 넣어줘': 방금 읽은 메일
         if m is None:
             return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
         full = hub.call(op="read", account=m["account"], uid=m["uid"])
@@ -1686,6 +1686,7 @@ class Thinker:
                 t = re_.sub(r"^\s*((거기|그거|그\s*메일|이\s*메일|방금\s*메일|아까\s*메일|그\s*사람|그분)\s*(에|에게|한테|으로|로)?|\S{1,10}?\s*(님|씨)?\s*(한테|에게|께))\s*", " ", t)
             t = re_.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+\s*(으로|로|에게|한테)?", " ", t)
             t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(보내\S*|써\s*줘|작성\S*)", " ", t)
+            t = re_.sub(r"\s*(을|를)?\s*(보내\s*줘|보내줘|보내\s*주세요|전송해\S*|보내)\s*$", " ", t)   # '주소로 회의록 보내줘'의 '보내줘'
             t = re_.sub(r"(답장|회신)\s*(해\s*줘|해줘|해|해서|보내\S*)?\s*(줘)?\s*[.,:]?", " ", t)
             body = re_.sub(r"\s+", " ", t).strip(" .,:")
             body = re_.sub(r"\s*(이?라고|하고)\s*(써\s*서|써서|해서)?$", "", body).strip(" .,'\"“”")   # '~ 라고 메일 보내줘'의 '라고'
@@ -1715,6 +1716,9 @@ class Thinker:
             hint = (f" 또는 '{who.group(1)} 메일 주소는 abc@naver.com 이야 기억해'라고 해 두시면 다음부터 이름으로 보낼 수 있어요"
                     " (받은 메일에서 주소를 몰래 가져다 쓰지는 않아요).") if who else ""
             return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요." + hint)
+        if re.fullmatch(r"(회의록|자료|파일|문서|보고서|사진|첨부\s*파일|첨부|이력서|견적서|계약서)\s*(을|를|좀)?", body.strip()) and not self.carry:
+            return Outcome(False, f"'{body.strip()}' 파일을 붙여 보내기는 아직 못 해요. 메일 앱에서 파일을 붙여 보내 주세요. "
+                                  "내용만 보내려면 '\"내용\" 이라고 메일 보내줘'처럼 말해 주세요.")
         if not body.strip():
             return Outcome(False, "무슨 내용으로 보낼지 말해 주세요. 예: '알겠다고 답장해줘', '\"내일 뵙겠습니다\" 라고 답장해줘'")
         if not subject:  # 제목이 없으면 본문 첫머리로
@@ -3345,6 +3349,21 @@ class Thinker:
                 fname = "바탕 화면" if a["folder"] == "desktop" else "문서"
                 base = P_(getattr(self, "home_dir", None) or P_.home())
                 d = next((c for c in (base / sub_, base / "OneDrive" / sub_, base / "OneDrive" / fname) if c.is_dir()), base / sub_)
+            if a.get("folder") == "all":   # '어제 만든 파일': 바탕 화면·문서·다운로드에서 (하위 폴더는 안 봄)
+                base = P_(getattr(self, "home_dir", None) or P_.home())
+                dirs = [c for c in (base / "Desktop", base / "Documents", base / "OneDrive" / "Desktop", base / "OneDrive" / "Documents", d) if c.is_dir()]
+                day = int(a.get("day", -1))
+                start = dt_.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp() - max(day, 0) * 86400
+                end = start + 86400 if day >= 0 else float("inf")
+                if day < 0:
+                    start = dt_.now().timestamp() - 3 * 86400
+                got = sorted((f for c in dirs for f in c.iterdir() if f.is_file() and not f.name.startswith(".") and start <= f.stat().st_mtime < end),
+                             key=lambda f: f.stat().st_mtime, reverse=True)[:10]
+                when = {0: "오늘", 1: "어제"}.get(day, "최근 3일")
+                if not got:
+                    return Outcome(True, f"{when} 바뀐 파일이 바탕 화면·문서·다운로드 폴더에 없어요 (하위 폴더는 안 봤어요).")
+                return Outcome(True, f"{when} 바뀐 파일 (바탕 화면·문서·다운로드, 최근 것부터)\n" + "\n".join(
+                    f"{i}. {f.name} ({f.parent.name}, {dt_.fromtimestamp(f.stat().st_mtime):%m-%d %H:%M})" for i, f in enumerate(got, 1)))
             if not d.is_dir():
                 return Outcome(False, f"{fname} 폴더를 못 찾았어요 ({d}).")
             files = sorted((f for f in d.iterdir() if f.is_file() and not f.name.startswith(".")), key=lambda f: f.stat().st_mtime, reverse=True)[:10]

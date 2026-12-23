@@ -681,6 +681,10 @@ _MOVE_TO = re.compile(r"((?:(?:오늘|내일|낼|모레|글피|다음\s*주|담�
 
 def move_args(t: str) -> dict | None:
     """'내일 치과 일정 4시로 옮겨줘' → 옮길 일정(앞부분)과 새 시각(뒷부분)."""
+    m = re.search(r"(하루|이틀|사흘|일주일|(\d{1,2})\s*일)\s*(만\s*)?(뒤로|늦게|미뤄|앞으로|일찍|앞당겨|당겨)\s*(미뤄|옮겨|당겨|바꿔|해)?\S*\s*$", t)
+    if m and re.search(r"(일정|약속|스케줄|회의|미팅|진료|치과|병원|수업|면접|미용실|회식|모임)", t[:m.start()]):   # '치과 하루 미뤄줘'
+        n = {"하루": 1, "이틀": 2, "사흘": 3, "일주일": 7}.get(m.group(1)) or int(m.group(2))
+        return {"op": "move", "text": t, "src": t[:m.start()].strip(), "dst": "", "delta_min": (-1 if re.search(r"(앞으로|일찍|당겨)", m.group(4)) else 1) * n * 1440}
     m = re.search(r"(\d{1,3})\s*(시간|분)\s*(만\s*)?(뒤로|늦게|미뤄|앞으로|일찍|앞당겨|당겨)\s*(미뤄|옮겨|당겨|바꿔|해)?\S*\s*$", t)
     if m and re.search(r"(일정|약속|스케줄|회의|미팅|진료|치과|병원|수업|면접)", t[:m.start()]):   # '치과 일정 1시간 뒤로 미뤄줘'
         n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
@@ -1190,6 +1194,20 @@ def rule_understand(text: str) -> dict:
     na = named_act_args(t) or number_act_args(t)
     if na is not None:   # '3번 두 번 눌러줘', '3번 칸에 안녕 써줘', '화면에서 2번 눌러줘': 보여 준 번호로 바로
         out.update(intent="act", args=na)
+        return out
+    m = re.search(r"(이|그|방금|아까)\s*(메일|이메일)\s*(을|를)?\s*(내용\s*)?(으로\s*)?(일정|캘린더|달력|할\s*일)\s*(에|로|으로)?\s*(넣|추가|등록|잡아|만들)", t)
+    if m:   # '이 메일 할 일로 넣어줘': 방금 읽은 메일 (전에는 '이 메일'이라는 할 일을 만들었음)
+        out.update(intent="mail", args={"op": "to_todo" if "할" in m.group(6) else "to_calendar", "number": 0})
+        return out
+    if re.search(r"(일정|회의|약속|미팅|스케줄)\S*\s*(겹치는|겹쳐|겹친|충돌)", t) and not re.search(r"(넣어|추가|잡아)", t):
+        out.update(intent="calendar", args={"op": "conflicts", "text": t})   # '회의 겹치는 거 있어?'
+        return out
+    if re.search(r"(스팸|광고\s*메일|광고성\s*메일)\S*\s*(좀\s*)?(지워|삭제|정리|없애|비워)", t):
+        out.update(intent="mail", args={"op": "delete_refuse"})
+        return out
+    m = _ADDR.search(t)
+    if m and re.search(r"(보내|전송)\S*\s*$", t) and not _MAIL.search(t) and not re.search(r"(디스코드|카톡|문자|채팅)", t):
+        out.update(intent="mail", args={"op": "send", "to": m.group(0), "text": t})   # 'kim@x.com 으로 회의록 보내줘'
         return out
     m = re.search(r"(\d+)\s*번\s*(메일|이메일)", t)
     if m and re.search(r"(일정|캘린더|달력)", t) and re.search(r"(넣|추가|등록|잡아|만들)", t):
@@ -1718,6 +1736,11 @@ def rule_understand(text: str) -> dict:
         return out
     if _SCREEN_TR.search(t):
         out.update(intent="screen_translate", args={})
+        return out
+    m = re.fullmatch(r"(오늘|어제|최근에?|방금)\s*(내가\s*)?(만든|저장한|고친|수정한|작업한|바꾼)\s*(파일|문서|거)\s*(뭐야|뭐\s*있어|보여\s*줘|보여줘|찾아\s*줘|찾아줘|목록)?", t.strip().rstrip("? "))
+    if m:   # '어제 만든 파일': 바탕 화면·문서·다운로드 폴더에서 그날 바뀐 파일 (보기만)
+        out.update(intent="files", args={"op": "recent_downloads", "open": False, "folder": "all",
+                                         "day": {"오늘": 0, "어제": 1}.get(m.group(1), -1)})
         return out
     m = re.fullmatch(r"(바탕\s*화면|데스크톱|문서\s*폴더|내\s*문서)\s*(에|엔|에는)?\s*(뭐|무슨\s*파일)\s*(있|들)\S*", t.strip().rstrip("? "))
     if m:   # '바탕화면에 뭐 있어': 화면이 아니라 바탕 화면 폴더의 파일
