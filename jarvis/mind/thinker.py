@@ -2295,7 +2295,11 @@ class Thinker:
         sid = self.memory.add_schedule(sch["kind"], sch["text"], sch["every"], due)
         what = "알려 드릴게요" if sch["kind"] == "remind" else "할게요"
         when = describe(sch["every"])
-        return Outcome(True, f"{when}{'' if when.endswith('마다') else '에'} '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기)")
+        pm_note = ""
+        hm = re.search(r"(\d{1,2})\s*시", text)
+        if hm and 1 <= int(hm.group(1)) <= 6 and not re.search(r"(오전|오후|새벽|아침|저녁|밤)", text) and re.search(r":1[3-8]:", sch["every"] + ":"):
+            pm_note = f" 오후 {int(hm.group(1))}시로 했어요. 새벽이면 '새벽 {int(hm.group(1))}시'라고 말해 주세요."
+        return Outcome(True, f"{when}{'' if when.endswith('마다') else '에'} '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기){pm_note}")
 
     def _do_code_project(self, a, u, text) -> Outcome:
         from jarvis.mind.project import ProjectCoder
@@ -4803,6 +4807,43 @@ class Thinker:
                 self.memory.set_todo(int(r[0]), 2)
             self.last_todos = []
             return Outcome(True, f"할 일 {len(rows)}개를 뺐어요 (기록은 남아 있어요): " + ", ".join(str(r[1]) for r in rows[:8]))
+        if op == "done_all":
+            rows = self.memory.todos()
+            if not rows:
+                return Outcome(False, "남은 할 일이 없어요.")
+            if not self.gate.allow("todo_done_all", f"남은 할 일 {len(rows)}개를 모두 끝낸 걸로 할까요? " + ", ".join(str(r[1]) for r in rows[:8])):
+                return Outcome(False, "알겠어요, 그대로 둘게요.")
+            for r in rows:
+                self.memory.set_todo(int(r[0]), 1)
+            self.last_todos = []
+            return Outcome(True, f"수고하셨어요. {len(rows)}개를 끝낸 걸로 표시했어요.")
+        if op in ("overdue", "urgent"):
+            now = time.time()
+            rows = self.memory.todos()
+            if op == "overdue":
+                rows = [r for r in rows if r[2] and r[2] < now]
+                return Outcome(True, self._todo_text(rows, "기한이 지난 할 일"))
+            rows = [r for r in rows if r[2]][:5]   # 기한 가까운 것부터 (todos 는 기한 순)
+            return Outcome(True, self._todo_text(rows, "기한이 가까운 할 일") if rows else "기한을 정한 할 일이 없어요.")
+        if op == "set_due":
+            w = parse_when(str(a.get("when", "")), dt_.now())
+            if w is None or w.day is None:
+                return Outcome(False, "언제까지로 할지 모르겠어요. 예: '2번 할 일 금요일까지로 바꿔줘'")
+            rows = getattr(self, "last_todos", None) or self.memory.todos()
+            if a.get("number"):
+                n = int(a["number"])
+                pick = [rows[n - 1]] if 1 <= n <= len(rows) else []
+            else:
+                key = str(a.get("name", "")).replace(" ", "")
+                pick = [r for r in self.memory.todos() if key and key in str(r[1]).replace(" ", "")]
+            if len(pick) != 1:
+                return Outcome(False, "어느 할 일인지 모르겠어요. '할 일 보여줘'로 번호를 보고 말해 주세요." if not pick
+                               else "여러 개가 맞아요: " + ", ".join(str(r[1]) for r in pick[:5]))
+            due = day_range(w)[1].timestamp() - 1
+            self.memory.set_todo_due(int(pick[0][0]), due)
+            from jarvis.mind.when import ko_day
+
+            return Outcome(True, f"'{pick[0][1]}' 기한을 {ko_day(dt_.fromtimestamp(due))}까지로 바꿨어요.")
         if op == "done_id":
             if not self.memory.set_todo(int(a["id"]), 1):
                 return Outcome(False, f"'{a.get('text')}'는 이미 끝냈거나 뺀 일이에요.")

@@ -26,7 +26,7 @@ _HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|�
 
 
 _WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|덥|추워|춥)")
-_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑)|브리핑|상황\s*(보고|알려)|하루\s*정리|"
+_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑)|브리핑|상황\s*(보고|알려)|하루\s*정리|오늘\s*(뭐\s*해야\s*(돼|해|하지)|할\s*거\s*(정리|뭐|알려)|요약)|"
                     r"아침\s*보고|요약\s*보고|좋은\s*아침|굿모닝)")
 _CLIP = re.compile(r"(복사한|복사해\s*둔|클립보드|방금\s*복사|붙여넣은?\s*거)")
 _FILE = re.compile(r"(파일|문서|사진|그림|영상|동영상|음악|pdf|엑셀|워드|한글\s*파일|hwp|ppt|피피티|xlsx|docx)", re.I)
@@ -323,6 +323,17 @@ def todo_args(t: str) -> dict:
         return {"op": "drop", "number": int(m.group(1))}
     if re.search(r"(다|전부|모두|싹)\s*(지워|빼|삭제|없애|비워)", t):
         return {"op": "drop_all"}
+    if re.search(r"(다|전부|모두)\s*(끝냈|끝났|했어|완료)", t):
+        return {"op": "done_all"}
+    if re.search(r"(기한\s*(지난|넘은|지나간)|밀린|늦은|못\s*한)", t):
+        return {"op": "overdue"}
+    if re.search(r"(급한|먼저\s*해야|기한\s*(가까운|빠른|임박))", t):
+        return {"op": "urgent"}
+    dm = re.search(r"((?:오늘|내일|모레|이번\s*주|다음\s*주)?\s*(?:[월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일))\s*까지\s*(로|으로)?\s*(바꿔|해|미뤄|옮겨|변경)?\S*\s*$", t)
+    if dm and (m or re.search(r"할\s*일", t)):   # '2번 할 일 내일까지', '보고서 할 일 금요일까지로 바꿔'
+        name = re.sub(r"\s*(할\s*일|을|를|은|는)\s*$", "", t[:dm.start()].strip())
+        name = re.sub(r"^\d+\s*번\s*", "", name).strip()
+        return {"op": "set_due", "number": int(m.group(1)) if m else 0, "name": "" if m else name, "when": dm.group(1).strip()}
     if re.search(r"(추가|넣어|적어|등록|기억해|만들어)", t):
         if re.search(r"[:：]", t):
             after = re.split(r"[:：]", t, maxsplit=1)[1].strip(" .,")
@@ -1695,18 +1706,22 @@ def rule_understand(text: str) -> dict:
         what = _MIN.sub("", t).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
-    m = re.search(r"^(.+?)\s*(이?라고|하라고|으라고|라고)\s*(좀\s*)?(알려|말해|해)\s*(줘|주세요|줄래)\s*$", t) \
-        or re.search(r"^(.+?)\s+(알려|말해)\s*(줘|주세요|줄래)\s*$", t)
+    t_r = re.sub(r"점심\s*시간", "12시", t)   # '점심시간에 알려줘'
+    m2 = re.match(r"^(.*?\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*에)\s*(.{1,15}?)\s*알림\s*(좀\s*)?(맞춰|해|줘|설정)?\S*\s*$", t_r)
+    if m2:   # '5시에 퇴근 알림'
+        t_r = f"{m2.group(1)} {m2.group(2)} 알려줘"
+    m = re.search(r"^(.+?)\s*(이?라고|하라고|으라고|라고)\s*(좀\s*)?(알려|말해|해)\s*(줘|주세요|줄래)\s*$", t_r) \
+        or re.search(r"^(.+?)\s+(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r) or re.search(r"^(.+?에)\s*()(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r)
     if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후))", t):
         from jarvis.mind.when import parse_when
 
-        w = parse_when(t)
+        w = parse_when(t_r)
         if w.day is not None or w.has_time:   # '저녁 8시에 약 먹으라고 해줘', '금요일에 보고서 내라고 알려줘'
             what = re.sub(r"(오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일|"
                           r"오전|오후|아침|저녁|밤|새벽|낮|점심|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|쯤|에는|에)\s*", " ", m.group(1))
             what = re.sub(r"\s+", " ", what).strip(" .,")
             said = m.group(2) if m.group(2) and m.group(2).endswith("라고") else ""
-            out.update(intent="remind", args={"at_text": t, "text": f"{what}{said} 하셨어요" if what and said else (what or "알림")})
+            out.update(intent="remind", args={"at_text": t_r, "text": f"{what}{said} 하셨어요" if what and said else (what or "알림")})
             return out
     if _SELECT.search(t):
         out.update(intent="selection", args={"task": t})

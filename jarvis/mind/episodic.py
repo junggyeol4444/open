@@ -431,6 +431,11 @@ class EpisodicMemory:
         return self.db.execute("SELECT id, text, due, t FROM todos WHERE state=? ORDER BY due IS NULL, due, id",
                                (state,)).fetchall()
 
+    def set_todo_due(self, todo_id: int, due: float | None) -> bool:
+        cur = self.db.execute("UPDATE todos SET due=? WHERE id=? AND state=0", (due, todo_id))
+        self.db.commit()
+        return cur.rowcount > 0
+
     def set_todo(self, todo_id: int, state: int) -> bool:
         cur = self.db.execute("UPDATE todos SET state=?, done_t=? WHERE id=? AND state=0", (state, time.time(), todo_id))
         self.db.commit()

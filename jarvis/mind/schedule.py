@@ -27,10 +27,12 @@ _WEEKLY = re.compile(r"매주\s*([월화수목금토일])요일")
 _WEEKDAYS = re.compile(r"(평일|주중)(마다|에는|엔)?|매주\s*주말|주말마다|(?<!이번\s)(?<!다음\s)주말(에는|엔)")
 
 
-def _hm(m: re.Match) -> tuple[int, int]:
+def _hm(m: re.Match, text: str = "") -> tuple[int, int]:
     ampm, h, mm, half = m.group(1), int(m.group(2)), m.group(3), m.group(4)
     if ampm in ("오후", "저녁", "밤") and h < 12:
         h += 12
+    elif not ampm and 1 <= h <= 6 and not re.search(r"(새벽|오전|아침)", text):
+        h += 12   # '매일 6시 퇴근': 1~6시는 오후로 (새벽에 맞추는 일은 드묾). 대답에 오후라고 밝힘
     if ampm in ("오전", "아침") and h == 12:
         h = 0
     return h % 24, (int(mm) if mm else (30 if half else 0))
@@ -54,7 +56,7 @@ def parse(text: str) -> dict | None:
             wd = None   # '평일 22시쯤 보통 OBS 를 켬' 같은 기록 말은 예약이 아님
         tm = _TIME.search(t)
         if (w or d or wd) and tm:
-            h, mi = _hm(tm)
+            h, mi = _hm(tm, t)
             if w:
                 every = f"weekly:{_DAYS.index(w.group(1))}:{h:02d}:{mi:02d}"
             elif wd:   # '평일 7시에 깨워줘', '주말마다 10시에'
