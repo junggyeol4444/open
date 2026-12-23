@@ -199,6 +199,8 @@ def system_args(t: str) -> dict | None:
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
         return {"op": "top", "by": "cpu" if re.search(r"(cpu|씨피유)", t, re.I) else "ram" if re.search(r"(램|메모리)", t) else "both"}
+    if re.search(r"배터리\s*(얼마|몇|남았|상태|어때|잔량|충전)", t):
+        return {"op": "battery"}
     if re.fullmatch(r"(소리\s*)?(음소거|뮤트)\s*(해\s*줘|해줘|해|좀)?\s*[.!]?", t.strip()):
         return {"op": "mute"}
     if re.search(r"(절전|슬립)\s*(모드)?\s*(로|으로)?\s*(좀\s*)?(해\s*줘|해$|해\s*봐|들어가\s*줘|바꿔|전환해|시켜|하자|켜\s*줘)|^(컴퓨터|컴|pc|PC|피씨)\s*(절전|재워)", t) and not re.search(r"(취소|하지\s*마)", t):
@@ -284,6 +286,7 @@ def todo_args(t: str) -> dict:
                 return {"op": "add", "text": after}
         what = re.sub(r"(할\s*일|해야\s*할\s*(것|거|일)|투두|todo|목록|리스트)\s*(에|으로|로|에다)?\s*", " ", t, flags=re.I)
         what = re.sub(r"\s*(을|를)?\s*(추가|넣어|적어|등록|기억해|만들어)\S*\s*$", "", what)
+        what = re.sub(r"^\s*(추가|넣어|등록)\S*\s+", "", what)   # '할 일 추가 장보기' -> '장보기'
         what = re.sub(r"^\s*[:：]\s*|\s*[:：]\s*$", "", what.strip())
         return {"op": "add", "text": what.strip(" .,:") }
     return {"op": "list", "all": bool(re.search(r"(끝낸|한\s*일|지난)", t))}
@@ -577,7 +580,8 @@ _FIND_STOP = r"(일정|약속|스케줄|예약|다음|첫|처음|마지막|오�
 def find_word(t: str) -> str | None:
     """'치과 일정 언제야', '다음 치과 언제야', '팀 회의 언제 있어' -> 찾을 말 ('치과'). 아니면 None."""
     s = t.strip().rstrip("?.! ")
-    m = re.match(r"^(?:다음\s*|그\s*다음\s*)?(.+?)\s*(일정|약속|예약|스케줄)?\s*(?:은|는|이|가)?\s*(언제야|언제지|언제예요|언제에요|언제\s*있(어|지|나|더라)?|언제더라|며칠이야|며칠이지|몇\s*일이야|언제|며칠)$", s)
+    m = re.match(r"^(?:다음\s*|그\s*다음\s*)?(.+?)\s*(일정|약속|예약|스케줄)?\s*(?:은|는|이|가)?\s*(언제야|언제지|언제예요|언제에요|언제\s*있(어|지|나|더라)?|언제더라|며칠이야|며칠이지|몇\s*일이야|언제|며칠|"
+                 r"몇\s*시야|몇\s*시지|몇\s*시에\s*(해|있어|시작해|하지|봐)|몇\s*시|어디서\s*(해|하지|있어|봐)|어디야|어디지|어디서)$", s)
     if not m:
         return None
     word = re.sub(r"^((오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(에|에는)?\s*)+", "", m.group(1).strip()).strip()
@@ -696,6 +700,11 @@ _KEYS = [  # (말, 키, 이름) — 앞 창에 누름 (자비스 채팅 창이�
 def key_args(t: str) -> dict | None:
     """'엔터 쳐줘', 'esc 눌러줘', '뒤로 가기', '페이지 맨 위로'. 짧은 말만."""
     s = t.strip()
+    bare = {"엔터": ("enter", "엔터"), "enter": ("enter", "엔터"), "esc": ("esc", "Esc"), "이에스씨": ("esc", "Esc"), "탭": ("tab", "탭"),
+            "뒤로": ("alt+left", "뒤로 가기"), "앞으로": ("alt+right", "앞으로 가기"), "스페이스": ("space", "스페이스"), "백스페이스": ("backspace", "백스페이스")}
+    k = s.rstrip(".! ").lower()
+    if k in bare:   # '엔터', '뒤로' 처럼 키 이름만
+        return {"op": "shortcut", "key": bare[k][0], "label": bare[k][1], "app": ""}
     if len(s) > 24 or re.search(r"(일정|메일|알림|파일|폴더|기억|창\s|채팅|읽어|알려|번역|찾아)", s):
         return None
     m = re.match(r"^((?P<app>\S+)\s*(에서|창에서)\s*)?(?P<rest>.+)$", s)
@@ -718,6 +727,21 @@ def fact_statement(t: str) -> tuple[str, str] | None:
     if not m or re.search(r"(뭐|뭘|어디|언제|누구|몇|어때|어떤|무슨)", m.group(3)):
         return None
     return m.group(1).strip(), s
+
+
+def named_act_args(t: str) -> dict | None:
+    """'검색창에 날씨 쳐줘', '확인 버튼 눌러줘': 화면에서 그 이름이 든 칸·단추 (번호 대신 이름)."""
+    s = t.strip()
+    if s.startswith("화면에서") or re.match(r"^\d{1,3}\s*번", s):   # '화면에서 ~'는 화면 조작, '2번 ~'은 번호로 하기
+        return None
+    m = re.match(r"^(\S{1,12}?)\s*(창|칸|입력\s*창|입력\s*칸|입력란)\s*(에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(이?라고\s*)?(써|쓰|쳐|치|입력|적어)\S*(\s*(엔터|enter))?$", s, re.I)
+    if m and not re.search(r"(채팅|자비스|메일)", m.group(1)):
+        text = re.sub(r"\s*(치고|쓰고|입력하고)$", "", m.group(4)).strip()
+        return {"op": "type_named", "name": m.group(1).strip(), "text": text, "submit": bool(re.search(r"(엔터|enter)", s, re.I))}
+    m = re.match(r"^(\S{1,12}(?:\s\S{1,12})?)\s*(버튼|단추|메뉴|링크|탭|아이콘)\s*(을|를|좀)?\s*(눌러|클릭)\S*$", s)
+    if m and not re.search(r"(새|탭\s*닫|뒤로|앞으로)", m.group(1)) and not re.match(r"^\d", m.group(1)):
+        return {"op": "click_named", "name": m.group(1).strip()}
+    return None
 
 
 def number_act_args(t: str) -> dict | None:
@@ -822,6 +846,18 @@ def home_undo_args(t: str) -> dict | None:
     return {"op": "undo", "expect": expect, "device": noun}
 
 
+def split_devices(dev: str) -> list[str]:
+    """'거실 불이랑 안방 불', '거실하고 안방 불' -> ['거실 불', '안방 불']. 하나면 [dev]."""
+    from jarvis.parts.home import KIND_WORDS
+
+    parts = [p.strip(" ,") for p in re.split(r"(?<=\S)(?:이랑|랑|하고)\s+|\s*,\s*|\s+(?:그리고|및)\s+", dev) if p.strip(" ,")]
+    if len(parts) < 2:
+        return [dev]
+    kinds = [w for ws in KIND_WORDS.values() for w in ws]
+    last_kind = next((w for w in kinds if parts[-1].endswith(w)), "")
+    return [p if any(w in p for w in kinds) or not last_kind else f"{p} {last_kind}" for p in parts]
+
+
 _IF_STATE = re.compile(r"^(?P<dev>.+?)\s*(?:이|가)?\s*(?:지금\s*)?(?P<st>켜져|꺼져|열려|닫혀|잠겨)\s*(?:있|있으)\S*?(?:면|으면)\s*,?\s*(?P<rest>.+)$")
 
 
@@ -904,6 +940,12 @@ def home_args(t: str) -> dict | None:
             name = {"빨간": "red", "빨강": "red", "파란": "blue", "파랑": "blue", "초록": "green", "녹색": "green", "노란": "yellow",
                     "노랑": "yellow", "보라": "purple", "주황": "orange", "분홍": "pink", "핑크": "pink", "하얀": "white", "흰": "white", "하양": "white"}[cm.group(1)]
             return {"op": "act", "device": dev, "action": "color", "value": name}
+    m = re.search(r"(\d{1,2})\s*도\s*(만\s*)?(더\s*)?(올려|높여|내려|낮춰)", t)
+    if m and any(w in low for w in _KW2["climate"]):   # '에어컨 1도 올려': 지금 온도에서 1도 (전에는 1도로 맞췄음)
+        dev = t[:m.start()].strip(" ,.을를은는이가")
+        dev = re.sub(r"\s*(온도)\s*$", "", dev).strip() or dev
+        n = int(m.group(1))
+        return {"op": "act", "device": dev, "action": "temp_step", "value": n if m.group(4) in ("올려", "높여") else -n}
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
     if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
         return None
@@ -967,7 +1009,7 @@ def rule_understand(text: str) -> dict:
     if m:
         out.update(intent="run_code", args={"code": m.group(1)})
         return out
-    na = number_act_args(t)
+    na = named_act_args(t) or number_act_args(t)
     if na is not None:   # '3번 두 번 눌러줘', '3번 칸에 안녕 써줘', '화면에서 2번 눌러줘': 보여 준 번호로 바로
         out.update(intent="act", args=na)
         return out
@@ -1578,6 +1620,10 @@ def rule_understand(text: str) -> dict:
     if re.search(r"(회의|미팅|약속)\S*\s*(몇\s*개|몇\s*번|몇\s*건)", t) and re.search(r"(오늘|내일|모레|이번\s*주|다음\s*주|담주|요일|\d+\s*일)", t):
         out.update(intent="calendar", args=calendar_args(t))
         return out
+    if re.search(r"(오늘|내일|모레|낼)\s*(오전|오후|아침|저녁|밤|낮)\S*\s*(에|엔|에는)?\s*(뭐|무슨\s*(일|약속|일정))\s*(있|해|하)", t) \
+            and not re.search(r"(날씨|먹|하지|할까|하면|방송)", t):
+        out.update(intent="calendar", args={"op": "list", "text": t})
+        return out
     if re.search(r"(주말|이번\s*달|다음\s*달|이달|크리스마스|성탄절|설날|추석|새해)\S*\s*(에|엔|에는)?\s*(뭐|무슨\s*(일|약속|일정))\s*(있|해|하)", t) \
             and not re.search(r"(날씨|방송|게임|영화|할\s*거|먹|하지|할까|하면)", t):
         out.update(intent="calendar", args={"op": "list", "text": t})
@@ -1589,6 +1635,10 @@ def rule_understand(text: str) -> dict:
     m = re.search(r"(오늘|내일|모레|이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달|[월화수목금토일]요일)\S*\s*(\S+)\s*(다|전부|모두)?\s*(보여|알려|뭐\s*있|있어)", t)
     if m and re.fullmatch(r"(회의|미팅|약속|면접|수업|진료|병원)", m.group(2)) and not re.search(r"(메일|파일)", t):
         out.update(intent="calendar", args={"op": "list", "word": m.group(2), "text": t})
+        return out
+    if re.search(r"(회의|미팅|약속|면접|진료|치과|병원|수업|상담)\S*\s*(을|를|도)?\s*(좀\s*)?(잡아|넣어|추가|등록)", t) and re.search(r"(\d{1,2}\s*시|오늘|내일|모레|요일|\d{1,2}\s*일)", t) \
+            and not re.search(r"(메일|할\s*일|알림)", t):
+        out.update(intent="calendar", args={"op": "add", "text": t})
         return out
     if find_word(t) and not re.search(r"(메일|파일|택배|배송|기억)", t):   # '다음 치과 언제야'
         out.update(intent="calendar", args={"op": "find", "word": find_word(t), "text": t})

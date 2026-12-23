@@ -220,6 +220,13 @@ class Thinker:
                     return {**u, "intent": "memory_replace", "args": {"same": True, "old": old[1]}}
                 return {**u, "intent": "memory_replace", "args": {"id": old[0], "old": old[1], "new": said}}
             return u
+        if u["intent"] == "chat":   # '장보기 다 했어': 남은 할 일 이름과 맞으면 끝낸 걸로
+            m = re.match(r"^(.{1,30}?)\s*(은|는|을|를|도)?\s*(다\s*했|끝냈|끝났|완료했|마쳤|했어)\S*$", text.strip())
+            if m and m.group(1).strip():
+                key = m.group(1).strip().replace(" ", "")
+                rows = [r for r in self.memory.todos() if key in str(r[1]).replace(" ", "")]
+                if len(rows) == 1:
+                    return {**u, "intent": "todo", "args": {"op": "done_id", "id": rows[0][0], "text": rows[0][1]}}
         if u["intent"] in ("chat", "act"):
             h = self._home_by_name(text)
             if h is not None:
@@ -994,6 +1001,22 @@ class Thinker:
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
         part.gate = self.gate
+        if a.get("op") in ("type_named", "click_named"):   # 이름으로 찾기: 하나만 맞을 때만 함, 여러 개면 번호로 고르게
+            said = str(a.get("name", ""))
+            if not self.last_elements:
+                self._do_read_screen({}, u, text)
+            key = said.replace(" ", "").lower()
+            hits = [e for e in self.last_elements if key and key in str(e.name).replace(" ", "").lower()]
+            if a["op"] == "type_named":
+                hits = [e for e in hits if re.search(r"(edit|combo|text|search|입력)", str(e.kind), re.I)] or hits
+            if not hits:
+                return Outcome(False, f"화면에서 '{said}'을(를) 못 찾았어요." + ("" if self.last_elements else " 화면 보기 부품이 안 보여요 ('화면 봐줘'로 확인해 주세요)."))
+            if len(hits) > 1:
+                return Outcome(False, f"'{said}'이(가) {len(hits)}개 있어요. 번호로 말해 주세요: " + ", ".join(f"{e.number}번 '{e.name[:20]}'" for e in hits[:6]))
+            e = hits[0]
+            if a["op"] == "click_named":
+                return self._do_act({"op": "click", "number": e.number}, u, text)
+            return self._do_act({"op": "type_into", "number": e.number, "text": a.get("text", ""), "submit": a.get("submit", False)}, u, text)
         if a.get("op") == "click_many":   # '2번이랑 3번 눌러줘': 무엇을 누를지 한 번 묻고 차례로
             nums = [int(n) for n in a.get("numbers", [])]
             els = [next((e for e in self.last_elements if e.number == n), None) for n in nums]
@@ -1676,6 +1699,12 @@ class Thinker:
 
                 start = max(start, dt_.now().replace(second=0, microsecond=0))
             r = hub.call(op="events", start=start, end=end)
+            part = next(((k, h0, h1) for k, h0, h1 in (("오전", 0, 12), ("아침", 5, 12), ("오후", 12, 18), ("낮", 11, 17), ("저녁", 17, 22), ("밤", 19, 24))
+                         if k in text), None)
+            if part and not a.get("after_now"):   # '내일 오후 일정', '오늘 저녁에 뭐 있어': 그때 시작하는 것만
+                r = {**r, "items": [e for e in r["items"] if not e.get("all_day") and part[1] <= _dt_iso(e["start"]).hour < part[2]]}
+                if not r["items"] and not r["errors"]:
+                    return Outcome(True, f"{start:%m-%d} {part[0]}에는 일정이 없어요.")
             if a.get("after_now"):
                 from datetime import datetime as dt_
 
@@ -1713,7 +1742,8 @@ class Thinker:
             ev = hub.call(op="add", title=title, start=start, end=end, account=a.get("account", ""))
             from jarvis.mind.when import ko_day
 
-            return Outcome(True, f"{ev['account']}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
+            acc = ev.get("account", "캘린더") if isinstance(ev, dict) else "캘린더"
+            return Outcome(True, f"{acc}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
         if a["op"] == "move":
             return self._calendar_move(hub, a)
         if a["op"] == "remind_before":
@@ -1861,7 +1891,9 @@ class Thinker:
                 return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요. '집 기기 목록 보여줘'로 이름을 확인해 주세요."
                                + ("\n" + "; ".join(errors) if errors else ""))
             ko = {"on": "켜짐", "off": "꺼짐", "locked": "잠김", "unlocked": "잠금 풀림", "open": "열림", "closed": "닫힘",
-                  "opening": "열리는 중", "closing": "닫히는 중", "unavailable": "연결 안 됨"}
+                  "opening": "열리는 중", "closing": "닫히는 중", "unavailable": "연결 안 됨",
+                  "cool": "켜짐 (냉방)", "heat": "켜짐 (난방)", "dry": "켜짐 (제습)", "fan_only": "켜짐 (송풍)", "auto": "켜짐 (자동)",
+                  "heat_cool": "켜짐 (냉난방 자동)"}   # 홈어시스턴트 에어컨 모드
             return Outcome(True, "\n".join(f"{d.name}: {ko.get(str(d.state).lower(), d.state) or '상태를 알려 주지 않는 기기예요'}" for d in found[:5]))
         if a["op"] == "history":
             return self._home_history(hub, a)
@@ -1878,7 +1910,25 @@ class Thinker:
                                + ("\n(못 읽은 곳: " + "; ".join(r["errors"]) + ")" if r["errors"] else ""))
             lines = [f"- {d['name']} ({d['kind']}{', ' + d['state'] if d['state'] else ''})" for d in r["items"]]
             return Outcome(True, f"기기 {len(lines)}개\n" + "\n".join(lines))
-        found, errors = hub.find(a.get("device", ""))
+        from jarvis.mind.understand import split_devices
+
+        names = split_devices(str(a.get("device", "")))
+        if len(names) > 1:   # '거실 불이랑 안방 불 꺼줘': 이름마다 하나씩 찾음 (전에는 어느 기기인지 물었음)
+            found, errors, unclear = [], [], []
+            for nm in names:
+                f, e = hub.find(nm)
+                errors += e
+                if len(f) == 1 or (f and re.search(r"((^|\s)다(\s|$)|전부|모두|모든)", text)):
+                    found += [d for d in f if d not in found]
+                elif f:
+                    unclear.append(f"{nm}({', '.join(d.name for d in f)})")
+                else:
+                    unclear.append(f"{nm}(못 찾음)")
+            if unclear:
+                return Outcome(False, "어느 기기인지 모르겠어요: " + ", ".join(unclear))
+            text = text + " 다"   # 아래의 '여러 개면 고르기'를 건너뜀
+        else:
+            found, errors = hub.find(a.get("device", ""))
         if not found:
             return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요. '집 기기 목록 보여줘'로 이름을 확인해 주세요."
                            + ("\n" + "; ".join(errors) if errors else ""))
@@ -2123,6 +2173,17 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "battery":
+            try:
+                import psutil
+
+                b = psutil.sensors_battery()
+            except Exception:
+                b = None
+            if b is None:
+                return Outcome(True, "이 PC에서는 배터리를 읽을 수 없어요 (배터리가 없는 데스크톱일 수 있어요).")
+            left = "" if b.power_plugged or b.secsleft in (None, -1, -2) or b.secsleft < 0 else f", 약 {int(b.secsleft // 3600)}시간 {int(b.secsleft % 3600 // 60)}분 남음"
+            return Outcome(True, f"배터리 {b.percent:.0f}%" + (" (충전 중)" if b.power_plugged else left))
         if op == "sleep":
             import sys as sys_
 
@@ -4355,6 +4416,11 @@ class Thinker:
                 due = (w.range_end if w.range_end else day_range(w)[1]).timestamp() - 1
             self.memory.add_todo(what, due)
             return Outcome(True, f"할 일에 넣었어요: {what}" + (f" (기한 {dt_.fromtimestamp(due):%m-%d})" if due else ""))
+        if op == "done_id":
+            if not self.memory.set_todo(int(a["id"]), 1):
+                return Outcome(False, f"'{a.get('text')}'는 이미 끝냈거나 뺀 일이에요.")
+            self.last_todos = self.memory.todos()
+            return Outcome(True, f"수고하셨어요. '{a.get('text')}' 끝낸 걸로 표시했어요.")
         if op in ("done", "drop"):
             rows = getattr(self, "last_todos", None) or self.memory.todos()
             n = int(a.get("number", 0) or 0)
