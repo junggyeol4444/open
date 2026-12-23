@@ -486,6 +486,10 @@ def mail_args(t: str) -> dict:
     m = re.search(r"^(.+?)\s*(메일|이메일)\s*(알림|먼저\s*알리기|중요)\s*(에서)?\s*(빼|그만|꺼|지워|안\s*해)", t)
     if m:
         return {"op": "vip_remove", "name": m.group(1).strip(" ,.")}
+    if re.search(r"첨부", t) and re.search(r"(저장|받아|내려\s*받|다운)", t):
+        m = re.search(r"(\d+)\s*번", t)
+        f = re.search(r"([^\s'\"]+\.[A-Za-z0-9]{1,8})\s*(만|파일만)", t)
+        return {"op": "attach_save", "number": int(m.group(1)) if m else 0, "only": f.group(1).strip() if f else ""}
     if re.search(r"(답장|회신)", t):
         m = re.search(r"(\d+)\s*번", t)
         return {"op": "reply", "number": int(m.group(1)) if m else 0, "text": t}
@@ -615,8 +619,18 @@ def rule_understand(text: str) -> dict:
     if m and re.search(r"할\s*일", t) and re.search(r"(넣|추가|등록|만들|로)", t):
         out.update(intent="mail", args={"op": "to_todo", "number": int(m.group(1))})
         return out
+    if re.search(r"첨부\s*(파일)?", t) and re.search(r"(저장|받아|내려\s*받|다운)", t) and not re.search(r"(채팅|디스코드|카톡|텔레그램)", t):
+        out.update(intent="mail", args=mail_args(t))
+        return out
     if re.search(r"(아까|방금|지난번|전에|저번에)\s*(한|했던|해\s*준|해준)\s*(거|것|일|화면\s*조작)\S*\s*(다시|한\s*번\s*더|또)", t):
         out.update(intent="agent_redo", args={})
+        return out
+    m = re.search(r"(\d+)\s*번\s*(기억)?\s*(을|를|은|는)?\s*(다시\s*)?(살려|되살려|복구|돌려\s*놔|되돌려)", t)
+    if m and (m.group(2) or re.search(r"살려", m.group(5))):
+        out.update(intent="memory_restore", args={"number": int(m.group(1))})
+        return out
+    if re.search(r"(잊은|잊었던|숨긴)\s*기억", t):
+        out.update(intent="memory_view", args={"query": "", "fixed": False, "hidden": True})
         return out
     m = re.search(r"(\d+)\s*번\s*기억\s*(을|를|은|는)?\s*[\"'“‘]?(.+?)[\"'”’]?\s*(으로|로|라고)\s*(고쳐|바꿔|수정)", t)
     if m:

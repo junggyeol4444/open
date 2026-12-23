@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from dataclasses import dataclass, field
 
 from jarvis.core.part import Kind
@@ -39,6 +40,8 @@ class ComputerAgent:
         self.memory = memory
         self.max_steps = max_steps
         self.on_step = None   # 걸음마다 진행을 알릴 곳 (채팅 창 알림)
+        self.cancel = threading.Event()   # 채팅 창에서 '그만'이라고 하면 켜짐
+        self.running = False
 
     def _tell(self, line: str) -> None:
         if self.on_step is not None:
@@ -106,6 +109,14 @@ class ComputerAgent:
         return bool(r.get("ok", True)), str(r.get("why", ""))
 
     def run(self, goal: str) -> AgentResult:
+        self.cancel.clear()
+        self.running = True
+        try:
+            return self._run(goal)
+        finally:
+            self.running = False
+
+    def _run(self, goal: str) -> AgentResult:
         from jarvis.parts.screen import ScreenWatcher
 
         lang = self.reg.get(Kind.LANGUAGE)
@@ -117,6 +128,8 @@ class ComputerAgent:
         recent: list[tuple] = []
         rechecks = 0
         for i in range(self.max_steps):
+            if self.cancel.is_set():
+                return AgentResult(False, steps, "'그만'이라고 하셔서 멈췄어요.")
             if self.gate.stopped and not self.gate.allow("computer_task", f"하던 일 이어서 하기: {goal}"):
                 return AgentResult(False, steps, "마우스를 잡으셔서 멈췄어요.")
             view, elements = self.observe()
@@ -136,6 +149,8 @@ class ComputerAgent:
                 return AgentResult(True, steps, why or "목표를 이뤘어요.")
             if do == "fail":
                 return AgentResult(False, steps, why or "할 수 없다고 판단했어요.")
+            if self.cancel.is_set():   # 생각하는 동안 '그만'이 왔으면 누르지 않음
+                return AgentResult(False, steps, "'그만'이라고 하셔서 멈췄어요.")
             sig = (hash(view), do, str(d.get("number", "")), str(d.get("target", "")), str(d.get("text", "")), str(d.get("key", "")))
             recent.append(sig)
             if len(recent) >= 3 and len(set(recent[-3:])) == 1:

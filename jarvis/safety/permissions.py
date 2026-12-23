@@ -25,7 +25,7 @@ class Level(IntEnum):
 
 _LEVEL0 = {"chat", "answer", "search_web", "read_web", "read_screen", "remember", "recall", "ask_user", "remind", "schedule", "learn"}
 _LEVEL1 = {
-    "run_code", "write_code", "run_skill", "save_skill", "forget",
+    "run_code", "write_code", "run_skill", "save_skill",
     "act", "computer_task", "click", "type_text", "press_key", "hotkey", "scroll", "open_app", "open_url",
     "browse", "code_project", "run_macro",
 }
@@ -35,8 +35,8 @@ _LEVEL1 = {
 # 도어락 같은 위험 기기(home_risky)는 늘 묻는다. 읽기는 '메일'이라는 낱말이 있어도 묻지 않는다.
 _SAFE_READ = {"mail_prepare", "calendar_prepare", "home_prepare", "mail_read", "calendar_read", "home_list",
               "weather", "briefing", "system_status", "find_file", "clipboard", "system_prepare",
-              "todo", "news", "obs_prepare", "obs_status", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "agent_redo"}
-_LEVEL1 |= {"memory_fix", "window_focus_change", "calendar_add", "home", "system_volume", "system_media", "system_lock", "open_file",
+              "todo", "news", "obs_prepare", "obs_status", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "agent_redo", "forget"}   # forget: 숨기기 전에 따로 물음 (forget_fact)
+_LEVEL1 |= {"memory_fix", "memory_restore", "mail_attachment_save", "window_focus_change", "calendar_add", "home", "system_volume", "system_media", "system_lock", "open_file",
             "obs_scene", "obs_record", "obs_mute", "copy_keys", "steam_run", "window_place", "system_monitor", "screen_record_start", "paste_text", "wol_send"}
 # obs_stream(방송 켜기·끄기)는 시청자에게 바로 보여서 늘 묻는다
 # system_close(프로그램 닫기)는 저장 안 한 내용이 있을 수 있어서 늘 묻는다 (아래 목록에 없으면 묻기)
@@ -53,7 +53,7 @@ def classify(action: str, detail: str = "") -> Level:
     base = action.split(":")[0]
     if base in _SAFE_READ:
         return Level.AUTO
-    if base in ("mail_send", "calendar_delete", "calendar_move", "computer_task_redo", "home_risky"):
+    if base in ("mail_send", "calendar_delete", "calendar_move", "forget_fact", "mail_attachment_risky", "computer_task_redo", "home_risky"):
         return Level.ASK
     if _RISKY.search(detail or ""):
         return Level.ASK

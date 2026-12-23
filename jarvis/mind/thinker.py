@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore",
 ]
 
 
@@ -517,11 +517,40 @@ class Thinker:
         return Outcome(True, f"기억할게요: {fact}")
 
     def _do_forget(self, a, u, text) -> Outcome:
+        """잊기: 어떤 기억인지 보여 주고 먼저 물은 뒤 숨김 (지우지 않음, '잊은 기억 보여줘'로 되돌릴 수 있음)."""
+        import re as re_
+
         what = (a.get("what") or "").strip()
-        if not what:
-            return Outcome(False, "무엇을 잊을지 말씀해 주세요.")
-        n = self.memory.forget_fact(what)
-        return Outcome(True, f"'{what}' 관련 기억 {n}개를 지웠어요.")
+        m = re_.match(r"^(\d+)\s*번\s*(기억)?\s*(은|는|을|를)?\s*$", what)
+        if m:
+            n = int(m.group(1))
+            if not (1 <= n <= len(self.last_fact_list)):
+                return Outcome(False, "몇 번 기억인지 모르겠어요. 먼저 '나에 대해 뭐 기억해?'라고 해 주세요.")
+            rows = [self.last_fact_list[n - 1]]
+        else:
+            what = re_.sub(r"\s*(관련|에\s*대한)?\s*(기억|거|것)?\s*(은|는|을|를|좀|다)?\s*$", "", what).strip()
+            if not what:
+                return Outcome(False, "무엇을 잊을지 말씀해 주세요.")
+            rows = [(i, txt) for i, _t, txt in self.memory.fact_rows(what, 20)]
+            if not rows:
+                return Outcome(False, f"'{what}' 이(가) 들어간 기억이 없어요.")
+        shown = "\n".join(f"- {txt[:100]}" for _i, txt in rows)
+        if not self.gate.allow("forget_fact", f"이 기억 {len(rows)}개를 잊을까요? (지우지 않고 숨겨 둬요)\n{shown}"):
+            return Outcome(False, "알겠어요, 잊지 않았어요.")
+        now = time.time()   # 한 번에 잊은 것은 같은 때로 (목록 순서가 보여 준 순서와 같게)
+        n = sum(self.memory.hide_fact(i, now) for i, _ in rows)
+        self.last_fact_list = []
+        return Outcome(True, f"기억 {n}개를 잊었어요. 지우지 않고 숨겨 뒀어요 ('잊은 기억 보여줘'로 보고 되살릴 수 있어요).")
+
+    def _do_memory_restore(self, a, u, text) -> Outcome:
+        n = int(a.get("number") or 0)
+        if not (1 <= n <= len(self.last_hidden_list)):
+            return Outcome(False, "몇 번 기억인지 모르겠어요. 먼저 '잊은 기억 보여줘'라고 해 주세요.")
+        fid, txt = self.last_hidden_list[n - 1]
+        if not self.memory.unhide_fact(fid):
+            return Outcome(False, "그 기억은 이미 되살아나 있어요.")
+        self.last_hidden_list = []
+        return Outcome(True, f"다시 기억할게요: {txt[:100]}")
 
     def _do_remind(self, a, u, text) -> Outcome:
         minutes = float(a.get("minutes", 0))
@@ -656,6 +685,46 @@ class Thinker:
         """메일 본문을 학습 재료로 남기지 않을지 (설정 connect.learn_from_mail, 기본은 안 남김)."""
         return not getattr(self, "learn_from_mail", False)
 
+    last_read_mail: dict | None = None
+
+    def _mail_attach_save(self, hub, a) -> Outcome:
+        """'2번 메일 첨부 파일 저장해줘'. 덮어쓰지 않음, 실행될 수 있는 파일은 먼저 물음."""
+        from pathlib import Path as P_
+
+        from jarvis.mind import mailattach
+        from jarvis.mind.organize import downloads_dir
+
+        n = int(a.get("number") or 0)
+        m = self._mail_pick(n) if n else self.last_read_mail
+        if m is None:
+            return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+        parts = hub.call(op="attachments", account=m["account"], uid=m["uid"])
+        if not parts:
+            return Outcome(False, f"'{m.get('subject', '')}' 메일에는 첨부 파일이 없어요.")
+        only = str(a.get("only") or "").strip().lower()
+        if only:
+            parts = [p for p in parts if only in p[0].lower()]
+            if not parts:
+                return Outcome(False, f"'{a.get('only')}' 이(가) 들어간 첨부 파일이 없어요.")
+        folder = P_(getattr(self.app.cfg.connect, "mail_attach_dir", "") or (downloads_dir() / "자비스 메일 첨부")) if self.app else downloads_dir() / "자비스 메일 첨부"
+        risky = [p for p in parts if mailattach.is_risky(p[0])]
+        safe = [p for p in parts if not mailattach.is_risky(p[0])]
+        sender = m.get("sender", "")
+        if risky and not self.gate.allow("mail_attachment_risky",
+                                         f"실행될 수 있는 첨부 파일이에요. 저장할까요? (보낸 사람: {sender})\n"
+                                         + "\n".join(f"- {nm} ({len(b) // 1024}KB)" for nm, b in risky)
+                                         + "\n모르는 사람이 보낸 거면 열지 마세요."):
+            risky = []
+            if not safe:
+                return Outcome(False, "알겠어요, 저장하지 않았어요.")
+        if safe and not self.gate.allow("mail_attachment_save", f"첨부 파일 {len(safe)}개를 {folder} 에 저장"):
+            safe = []
+        saved = mailattach.save(folder, safe + risky)
+        if not saved:
+            return Outcome(False, "저장하지 않았어요.")
+        lines = [f"- {p.name} ({p.stat().st_size // 1024}KB)" for p in saved]
+        return Outcome(True, f"첨부 파일 {len(saved)}개를 {folder} 에 저장했어요 (같은 이름이 있으면 덮어쓰지 않고 새 이름으로):\n" + "\n".join(lines))
+
     def _mail_pick(self, n: int) -> dict | None:
         return self.last_mails[n - 1] if 1 <= n <= len(self.last_mails) else None
 
@@ -681,10 +750,13 @@ class Thinker:
                 return Outcome(not r["errors"], what + err)
             title = f"안 읽은 메일 {len(items)}통" if op == "recent" and a.get("unread_only", True) else f"메일 {len(items)}통"
             return Outcome(True, self._mail_list_text(items, title) + err)
+        if op == "attach_save":
+            return self._mail_attach_save(hub, a)
         if op == "read":
             m = self._mail_pick(int(a.get("number", 0)))
             if m is None:
                 return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            self.last_read_mail = m
             full = hub.call(op="read", account=m["account"], uid=m["uid"])
             body = full["text"][:3000]
             att = ("\n첨부: " + ", ".join(full["attachments"])) if full["attachments"] else ""
@@ -2185,11 +2257,19 @@ class Thinker:
         return Outcome(True, f"'{title[:40]}' 창을 앞으로 가져왔어요." + (f" (같은 프로그램 창이 {len(wins)}개라 첫 번째)" if len(wins) > 1 else ""))
 
     last_fact_list: list = []   # '나에 대해 뭐 기억해?'로 보여 준 (id, 글)
+    last_hidden_list: list = []   # '잊은 기억 보여줘'로 보여 준 (id, 글)
 
     def _do_memory_view(self, a, u, text) -> Outcome:
         """기억한 것을 번호와 함께 보여 줌 ('3번 기억 ~로 고쳐줘'로 고침)."""
         from datetime import datetime as dt_
 
+        if a.get("hidden"):
+            rows = self.memory.hidden_facts(30)
+            if not rows:
+                return Outcome(True, "잊은(숨긴) 기억이 없어요.")
+            self.last_hidden_list = [(i, txt) for i, _t, txt in rows]
+            return Outcome(True, f"잊은 기억 {len(rows)}개 (지우지 않고 숨겨 둔 것, 되살리려면 '2번 기억 다시 살려줘'):\n" + "\n".join(
+                f"{k}. {txt[:100]} ({dt_.fromtimestamp(t):%m-%d} 숨김)" for k, (_i, t, txt) in enumerate(rows, 1)))
         if a.get("fixed"):
             rows = self.memory.fixed_facts(10)
             if not rows:

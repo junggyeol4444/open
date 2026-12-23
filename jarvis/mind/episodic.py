@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS fact_fixes (
     new_text TEXT NOT NULL,
     t REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS fact_hidden (
+    old_id INTEGER PRIMARY KEY,
+    t REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS vectors (
     owner TEXT NOT NULL,
     ref_id INTEGER NOT NULL,
@@ -92,6 +96,9 @@ CREATE TABLE IF NOT EXISTS reminders (
     done INTEGER NOT NULL DEFAULT 0
 );
 """
+
+
+_VIS = "id NOT IN (SELECT old_id FROM fact_fixes) AND id NOT IN (SELECT old_id FROM fact_hidden)"
 
 
 class EpisodicMemory:
@@ -302,10 +309,16 @@ class EpisodicMemory:
                 self.db.commit()
             return True
         except sqlite3.IntegrityError:
-            return False
+            # 숨긴(잊은) 기억을 다시 기억하라고 하면 다시 보이게 함
+            row = self.db.execute("SELECT id FROM long_term WHERE text=? AND id IN (SELECT old_id FROM fact_hidden)", (text,)).fetchone()
+            if row is None:
+                return False
+            self.db.execute("DELETE FROM fact_hidden WHERE old_id=?", (row[0],))
+            self.db.commit()
+            return True
 
     def facts(self, query: str | None = None, k: int = 5) -> list[str]:
-        rows = self.db.execute("SELECT id, text FROM long_term WHERE id NOT IN (SELECT old_id FROM fact_fixes) ORDER BY id DESC").fetchall()
+        rows = self.db.execute("SELECT id, text FROM long_term WHERE id NOT IN (SELECT old_id FROM fact_fixes) AND id NOT IN (SELECT old_id FROM fact_hidden) ORDER BY id DESC").fetchall()
         if query is None:
             return [t for _, t in rows[:k]]
         score = {i: overlap(query, t) for i, t in rows}
@@ -321,7 +334,7 @@ class EpisodicMemory:
 
     def fact_rows(self, query: str | None = None, limit: int = 30) -> list[tuple[int, float, str]]:
         """(id, 시각, 글) 고쳐서 바뀐 것은 뺌, 최근 것부터. query 가 있으면 그 말이 들어간 것만."""
-        sql = "SELECT id, t, text FROM long_term WHERE id NOT IN (SELECT old_id FROM fact_fixes)"
+        sql = "SELECT id, t, text FROM long_term WHERE id NOT IN (SELECT old_id FROM fact_fixes) AND id NOT IN (SELECT old_id FROM fact_hidden)"
         args: tuple = ()
         if query:
             sql += " AND text LIKE ?"
@@ -331,7 +344,7 @@ class EpisodicMemory:
     def fix_fact(self, old_id: int, new_text: str) -> bool:
         """기억 고치기: 예전 기억은 지우지 않고 '고쳐짐' 표시만 하고(fact_fixes), 새 기억을 넣는다."""
         new_text = new_text.strip()
-        row = self.db.execute("SELECT text FROM long_term WHERE id=? AND id NOT IN (SELECT old_id FROM fact_fixes)", (old_id,)).fetchone()
+        row = self.db.execute("SELECT text FROM long_term WHERE id=? AND id NOT IN (SELECT old_id FROM fact_fixes) AND id NOT IN (SELECT old_id FROM fact_hidden)", (old_id,)).fetchone()
         if row is None or not new_text:
             return False
         self.db.execute("INSERT OR REPLACE INTO fact_fixes(old_id,new_text,t) VALUES(?,?,?)", (old_id, new_text, time.time()))
@@ -346,17 +359,34 @@ class EpisodicMemory:
         return self.db.execute("SELECT l.text, f.new_text, f.t FROM fact_fixes f JOIN long_term l ON l.id=f.old_id ORDER BY f.t DESC LIMIT ?",
                                (limit,)).fetchall()
 
-    def forget_fact(self, text_part: str) -> int:
-        cur = self.db.execute("DELETE FROM long_term WHERE text LIKE ?", (f"%{text_part}%",))
-        self.db.execute("DELETE FROM vectors WHERE owner='fact' AND ref_id NOT IN (SELECT id FROM long_term)")
+    def hide_fact(self, fact_id: int, t: float | None = None) -> bool:
+        """잊기: 기억을 지우지 않고 숨김(fact_hidden). 숨긴 기억은 대답·기억 파일에 쓰지 않음."""
+        row = self.db.execute("SELECT id FROM long_term WHERE id=? AND " + _VIS, (fact_id,)).fetchone()
+        if row is None:
+            return False
+        self.db.execute("INSERT OR REPLACE INTO fact_hidden(old_id,t) VALUES(?,?)", (fact_id, t or time.time()))
         self.db.commit()
-        return cur.rowcount
+        return True
 
-    def forget_fact_exact(self, text: str) -> bool:
-        cur = self.db.execute("DELETE FROM long_term WHERE text=?", (text,))
-        self.db.execute("DELETE FROM vectors WHERE owner='fact' AND ref_id NOT IN (SELECT id FROM long_term)")
+    def unhide_fact(self, fact_id: int) -> bool:
+        cur = self.db.execute("DELETE FROM fact_hidden WHERE old_id=?", (fact_id,))
         self.db.commit()
         return cur.rowcount > 0
+
+    def hidden_facts(self, limit: int = 30) -> list[tuple[int, float, str]]:
+        """(id, 숨긴 때, 글) 최근에 숨긴 것부터."""
+        return self.db.execute("SELECT l.id, h.t, l.text FROM fact_hidden h JOIN long_term l ON l.id=h.old_id ORDER BY h.t DESC, h.old_id DESC LIMIT ?",
+                               (limit,)).fetchall()
+
+    def forget_fact(self, text_part: str) -> int:
+        """그 말이 들어간 기억을 숨김 (지우지 않음). 숨긴 개수."""
+        ids = [i for i, _t, _x in self.fact_rows(text_part, 1_000_000)]
+        now = time.time()
+        return sum(self.hide_fact(i, now) for i in ids)
+
+    def forget_fact_exact(self, text: str) -> bool:
+        row = self.db.execute("SELECT id FROM long_term WHERE text=?", (text,)).fetchone()
+        return bool(row) and self.hide_fact(row[0])
 
     # --- 알림 ------------------------------------------------------------
     def add_reminder(self, due: float, text: str) -> int:

@@ -91,6 +91,19 @@ def _attachments(msg) -> list[str]:
     return out
 
 
+def _attachment_parts(msg) -> list[tuple[str, bytes]]:
+    """(파일 이름, 내용). 이름 있는 부분만 (본문에 붙은 그림처럼 이름 없는 건 뺌)."""
+    out = []
+    for part in msg.walk():
+        fn = part.get_filename()
+        if not fn or part.get_content_maintype() == "multipart":
+            continue
+        data = part.get_payload(decode=True)
+        if data is not None:
+            out.append((_dec(fn), data))
+    return out
+
+
 @dataclass
 class MailItem:
     account: str
@@ -221,6 +234,22 @@ class Mailbox:
         hit = [i for i in items if all(w.lower() in (i.subject + " " + i.sender).lower() for w in words)]
         return hit[:limit]
 
+    def attachments(self, uid: str) -> list[tuple[str, bytes]]:
+        """메일을 '읽음'으로 바꾸지 않고(BODY.PEEK) 통째로 받아서 첨부 파일만 꺼냄."""
+        m = self._imap()
+        try:
+            m.select("INBOX", readonly=True)
+            typ, data = m.uid("fetch", uid.encode(), "(BODY.PEEK[])")
+            raw = next((d[1] for d in data or [] if isinstance(d, tuple)), None)
+            if raw is None:
+                raise RuntimeError(f"{self.name}#{uid} 메일을 못 찾았어요")
+            return _attachment_parts(email.message_from_bytes(raw))
+        finally:
+            try:
+                m.logout()
+            except Exception:
+                pass
+
     def read(self, uid: str) -> dict:
         m = self._imap()
         try:
@@ -317,6 +346,8 @@ class MailHub(Part):
             return {"items": [asdict(i) for i in items], "errors": errors}
         if op == "read":
             return self.box(account).read(str(kw["uid"]))
+        if op == "attachments":
+            return self.box(account).attachments(str(kw["uid"]))
         if op == "send":
             return self.box(account).send(kw["to"], kw.get("subject", ""), kw.get("body", ""), kw.get("in_reply_to", ""))
         if op == "new_since_last":
