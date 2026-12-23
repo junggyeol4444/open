@@ -22,11 +22,11 @@ _CAL = re.compile(r"(일정|스케줄|약속|캘린더|달력)")
 _ADDR = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _HOME_ON = re.compile(r"(켜|틀어|열어|올려|돌려)")
 _HOME_OFF = re.compile(r"(꺼|끄|닫아|잠가|잠궈|멈춰)")
-_HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|돌려|실행|해)\S*(\s*(줄래|줘요|줘|주세요|줄\s*수\s*있어)\S*)?\s*\??\s*$")
+_HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|돌려|실행|해)\S*(\s*(줄래|줘요|줘|주세요|줄\s*수\s*있(어|니|나|을까)|놔|둬|봐|놓아|두어)\S*)*\s*\??\s*$")
 
 
 _WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|덥|추워|춥)")
-_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑)|브리핑|상황\s*(보고|알려)|하루\s*정리|오늘\s*(뭐\s*해야\s*(돼|해|하지)|할\s*거\s*(정리|뭐|알려)|요약)|"
+_BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑|뭐\s*해\s*\??$|뭐\s*하지\s*\??$)|브리핑|상황\s*(보고|알려)|하루\s*정리|오늘\s*(뭐\s*해야\s*(돼|해|하지)|할\s*거\s*(정리|뭐|알려)|요약)|"
                     r"아침\s*보고|요약\s*보고|좋은\s*아침|굿모닝)")
 _CLIP = re.compile(r"(복사한|복사해\s*둔|클립보드|방금\s*복사|붙여넣은?\s*거)")
 _FILE = re.compile(r"(파일|문서|사진|그림|영상|동영상|음악|pdf|엑셀|워드|한글\s*파일|hwp|ppt|피피티|xlsx|docx)", re.I)
@@ -1113,6 +1113,8 @@ def home_args(t: str) -> dict | None:
         warm = bool(re.search(r"(따뜻|노랗|주황)", m.group(1)))
         return {"op": "act", "device": dev, "action": "color_temp", "value": 2700 if warm else 6500}
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
+    if re.match(r"^(현관\s*)?문\s*(좀\s*)?(잠가|잠궈|잠가\s*줘|잠가\s*둬|잠궈\s*줘|잠가줘)", t.strip()):
+        return {"op": "act", "device": "현관문" if "현관" in t else "도어락", "action": "off", "value": None}   # '문 잠가 둬': 도어락 잠그기
     if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
         return None
     m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t) or re.search(r"밝기\s*(\d{1,3})\s*(으로|로)?", t)
@@ -1175,8 +1177,22 @@ def shortcut_args(t: str) -> dict | None:
     return None
 
 
+def _casual(t: str) -> str:
+    """줄임말·말끝 바꾸기 ('크롬 꺼주셈', '오늘 머해', '볼륨업'). 따옴표나 쓰기 말이 있으면 손대지 않음 (쓸 글이 바뀌지 않게)."""
+    if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
+        return t
+    t = re.sub(r"(주셈|줘염|주세염|줘용|주라)\s*$", "줘", t)
+    t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
+    t = re.sub(r"(볼륨|소리)\s*업\s*$", r"\1 키워줘", t)
+    t = re.sub(r"(볼륨|소리)\s*다운\s*$", r"\1 줄여줘", t)
+    m = re.fullmatch(r"메모\s+(.+)", t)
+    if m and not re.search(r"(보여|뭐|목록|지워|빼|있어|읽어|찾아|몇|다\s*보|열어|장|앱)", m.group(1)):
+        t = "메모해줘 " + m.group(1)   # '메모 우유'
+    return t
+
+
 def rule_understand(text: str) -> dict:
-    t = text.strip()
+    t = _casual(text.strip())
     if re.search(r"(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(번째|번\s*째)", t):
         t = ordinals(t)   # '첫 번째 메일 읽어줘' -> '1번 메일 읽어줘'
     out = {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}
