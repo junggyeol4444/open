@@ -74,4 +74,6 @@ def split_with_lang(text: str, lang) -> list[str]:
 
 
 def looks_multi(text: str) -> bool:
+    if re.search(r"루틴\S*\s*(만들|저장|등록|추가|정해)\S*\s*[:：]", text):
+        return False   # '아침 루틴 만들어줘: 불 켜고 날씨 알려줘'는 루틴 하나 (단계는 루틴이 나눔)
     return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭)$|고\s+\S+도\s*$)", text)) and len(text) >= 10

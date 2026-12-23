@@ -118,6 +118,20 @@ def _small_talk(text: str) -> str:
         (r"^(도와줘|도와\s*줘|어떻게\s*해|뭐\s*해야\s*돼)$", "무엇을 도와 드릴까요? '뭐 할 수 있어'라고 하시면 할 수 있는 걸 보여 드려요."),
         (r"^(안녕|하이|반가워)$", "안녕하세요, 정결 님."),
         (r"^(수고했어|수고해|고생했어)", "정결 님도 수고하셨어요."),
+        # 상태를 말하는 말: 하지는 않고 할 수 있는 말을 알려 줌 (짐작으로 기기를 움직이지 않음)
+        (r"(방|여기|집)?\s*(이|가)?\s*(너무\s*)?(어두워|깜깜해)$", "불을 켤까요? '거실 불 켜줘'처럼 말씀해 주시면 켤게요."),
+        (r"^(너무\s*)?(더워|덥다)$", "에어컨을 켤까요? '에어컨 켜줘'나 '에어컨 24도로 맞춰줘'라고 하시면 할게요."),
+        (r"^(너무\s*)?(추워|춥다)$", "난방을 켤까요? '보일러 켜줘'나 '에어컨 1도 올려'라고 하시면 할게요."),
+        (r"에어컨\s*(이|가)?\s*(너무\s*)?(세|세다|추워|차가워)$", "'에어컨 1도 올려'라고 하시면 1도 올릴게요."),
+        (r"^(나\s*)?(나간다|나갈게|나갔다\s*올게|다녀올게)$", "다녀오세요. '불 다 꺼줘'라고 하시면 집 불을 끌게요."),
+        (r"^(다녀왔어|왔어|집\s*왔어)$", "어서 오세요, 정결 님."),
+        (r"^(일어났어|깼어)$", "좋은 아침이에요. '오늘 뭐 해야 돼'라고 하시면 오늘 일정과 할 일을 알려 드려요."),
+        (r"^(출근했어)$", "출근하셨네요. 오늘도 힘내세요."),
+        (r"^(퇴근할게|퇴근한다|퇴근했어)$", "수고하셨어요, 정결 님."),
+        (r"^(배고파|배고프다)$", "식사 챙기세요. '점심 뭐 먹지'는 언어 부품이 켜져 있어야 같이 고를 수 있어요."),
+        (r"^(피곤해|졸려|힘들어)$", "조금 쉬어 가세요. '30분 동안 말 걸지 마'라고 하시면 그동안 조용히 있을게요."),
+        (r"^(내일\s*)?(일찍|새벽에)\s*일어나야\s*(돼|해|하는데)$", "몇 시에 깨워 드릴까요? '6시에 깨워줘'처럼 말씀해 주세요."),
+        (r"^(회의|약속)\S*\s*(늦을\s*것\s*같아|늦겠다|늦어)$", "알릴 분이 있으면 '김팀장한테 늦는다고 메일 보내줘'처럼 말씀해 주세요 (주소가 있어야 해요)."),
     ]
     for pat, say in table:
         if re.search(pat, t):
@@ -355,6 +369,7 @@ class Thinker:
             return None
         intent, args, prev, _ = ctx
         pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
+        pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip())))   # 불 바로 뒤 '밝기 30으로'는 그 불 (화면 밝기가 아님)
         if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
             return None
         t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))
@@ -681,6 +696,12 @@ class Thinker:
             facts = self.memory.facts(text, k=3)
             if facts:
                 return Outcome(True, "기억하는 것: " + " / ".join(facts))
+            qm = re.match(r"^(내|제|나의|저의|우리\s*\S+)\s+(.{1,12}?)\s*(은|는|이|가)?\s*(언제|뭐|어디|몇\s*\S*|누구)(야|예요|에요|였지|더라|지)?\s*\??$", text.strip())
+            if qm:   # '내 생일 언제야': 기억에 없으면 그렇다고 말하고 알려 주는 법을 안내
+                what = f"{qm.group(1)} {qm.group(2)}"
+                c = ord(what[-1]) - 0xAC00
+                josa = "은" if 0 <= c < 11172 and c % 28 else "는"
+                return Outcome(False, f"'{what}'에 대해 기억하는 게 없어요. '{what}{josa} ~야 기억해'처럼 알려 주시면 기억해 둘게요.")
             return Outcome(False, "지금은 대화용 언어 부품이 꺼져 있어요. Ollama를 켜면 대화할 수 있어요.")
         kw = {"stream": self.stream_cb} if self.stream_cb is not None else {}
         return Outcome(True, str(lang.call(mode="chat", text=text, context=self._context_for_chat(text), **kw)))
@@ -977,7 +998,16 @@ class Thinker:
                 return res
         return []
 
+    _SITE_SEARCH = {"유튜브": "https://www.youtube.com/results?search_query=", "네이버": "https://search.naver.com/search.naver?query=",
+                    "구글": "https://www.google.com/search?q=", "다음": "https://search.daum.net/search?q=", "빙": "https://www.bing.com/search?q="}
+
     def _do_search_web(self, a, u, text) -> Outcome:
+        site = str(a.get("site") or "")
+        if site in self._SITE_SEARCH and a.get("query"):   # '유튜브에서 고양이 영상 찾아줘': 그 사이트의 검색 결과 화면을 엶
+            import urllib.parse
+
+            return self._do_act({"op": "open_url", "url": self._SITE_SEARCH[site] + urllib.parse.quote(str(a["query"])),
+                                 "label": f"{site}에서 '{a['query']}' 검색 결과"}, u, text)
         results = self.search(a.get("query") or u.get("goal") or text)
         if not results:
             return Outcome(False, "검색 결과가 없어요 (검색 엔진이 모두 막혔거나 결과가 없음).")
@@ -1245,7 +1275,8 @@ class Thinker:
             if not self.gate.allow("open_url", f"{url} 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")
             ok = part.call(op="open_url", target=url)
-            return Outcome(ok, f"{url} 을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
+            said = str(a.get("label") or "")
+            return Outcome(ok, (f"{said}를 열었어요." if said else f"{url} 을(를) 열었어요.") if ok else "멈춘 상태라 열지 않았어요.")
         if op == "open_app":
             ok = part.call(op="open_app", target=a.get("target", ""))
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
@@ -1435,9 +1466,29 @@ class Thinker:
             self.last_mails = []   # 보낸 메일은 번호로 읽기·답장하지 않음 (받은 메일 목록과 섞이지 않게)
             lines = [f"보낸 메일 {len(r['items'])}통 (최근 {days}일)"] + [f"- 받는 사람 {m['sender']} - {m['subject']} ({m['date']}, {m['account']})" for m in r["items"]]
             return Outcome(True, "\n".join(lines) + err)
+        if op == "read" and not a.get("number"):   # '방금 메일 요약해줘': 방금 읽은 메일, 없으면 가장 최근 안 읽은 메일
+            m = getattr(self, "last_read_mail", None)
+            if m is None:
+                r = hub.call(op="recent", limit=10, unread_only=True)
+                if not r["items"]:
+                    return Outcome(True, "안 읽은 메일이 없어요. '메일 확인해줘'라고 하시면 최근 메일을 보여 드려요.")
+                self.last_mails = r["items"]
+                m = r["items"][0]
+            self.last_mails = [m] + [x for x in self.last_mails if x is not m]
+            a = dict(a, number=1)
         if op == "from":
             who = str(a.get("name", "")).strip()
             r = hub.call(op="from", name=who, days=14, limit=10)
+            if a.get("read") and r["items"]:   # '김팀장 메일 읽어줘': 그 사람이 보낸 가장 최근 메일을 읽음
+                self.last_mails = r["items"]
+                a = {"op": "read", "number": 1, "summary": a.get("summary")}
+                op = "read"
+                more = len(r["items"]) - 1
+                res = self._do_mail(a, u, text)
+                if res.ok and more > 0:
+                    return Outcome(True, f"'{who}' 메일 {len(r['items'])}통 중 가장 최근 것이에요. 다른 건 '2번 메일 읽어줘'처럼 말해 주세요.\n\n" + res.say)
+                return res
+        if op == "from":
             err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             if not r["items"]:
                 return Outcome(not r["errors"], f"최근 2주 동안 '{who}'이(가) 보낸 메일이 없어요 (보낸 사람 이름·주소로 찾음)." + err)
@@ -1549,6 +1600,11 @@ class Thinker:
             if m is None:
                 return Outcome(False, "몇 번 메일에 답장할지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
             orig = hub.call(op="read", account=m["account"], uid=m["uid"])
+            named = re_.match(r"^\s*(\S{1,10}?)\s*(님|씨)?\s*(한테|에게|께)\s", text)
+            if named and not re_.fullmatch(r"(거기|그거|그|이|방금|아까|그\s*사람|그분)", named.group(1)) \
+                    and named.group(1) not in str(orig.get("from", "")):   # 말한 사람과 방금 읽은 메일의 보낸 사람이 다르면 답장하지 않음
+                return Outcome(False, f"방금 읽은 메일은 {orig.get('from', '다른 사람')} 이(가) 보낸 거예요. "
+                                      f"'{named.group(1)} 메일 읽어줘' 하고 나서 답장해 달라고 해 주세요.")
         lang = self._part(Kind.LANGUAGE)
         to = a.get("to", "")
         if to and to not in text:  # 언어 부품이 지어낸 주소는 쓰지 않는다
@@ -1579,11 +1635,19 @@ class Thinker:
                     break
         if not body:  # 언어 부품이 없으면 정결 님 말에서 본문만 떼어 낸다
             t = re_.sub(r"\d+\s*번\s*(메일|이메일)?\s*(에|에게|으로|로)?", " ", text)
+            if orig is not None:   # '거기에 ~', '김팀장한테 ~ 답장해줘': 받는 곳을 가리키는 앞말은 본문이 아님
+                t = re_.sub(r"^\s*((거기|그거|그\s*메일|이\s*메일|방금\s*메일|아까\s*메일|그\s*사람|그분)\s*(에|에게|한테|으로|로)?|\S{1,10}?\s*(님|씨)?\s*(한테|에게|께))\s*", " ", t)
             t = re_.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+\s*(으로|로|에게|한테)?", " ", t)
             t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(보내\S*|써\s*줘|작성\S*)", " ", t)
             t = re_.sub(r"(답장|회신)\s*(해\s*줘|해줘|해|해서|보내\S*)?\s*(줘)?\s*[.,:]?", " ", t)
             body = re_.sub(r"\s+", " ", t).strip(" .,:")
             body = re_.sub(r"\s*(이?라고|하고)\s*(써\s*서|써서|해서)?$", "", body).strip(" .,'\"“”")   # '~ 라고 메일 보내줘'의 '라고'
+            if re_.search(r"다고$", body):   # '알겠다고 답장해줘': 옮겨 말한 꼴을 그대로 보내지 않게 자주 쓰는 말만 바꿈
+                said = {"알겠다고": "알겠습니다.", "알았다고": "알겠습니다.", "고맙다고": "감사합니다.", "감사하다고": "감사합니다.",
+                        "확인했다고": "확인했습니다.", "괜찮다고": "괜찮습니다.", "좋다고": "좋습니다.", "늦는다고": "조금 늦을 것 같습니다.",
+                        "늦을 것 같다고": "조금 늦을 것 같습니다.", "참석한다고": "참석하겠습니다.", "못 간다고": "죄송하지만 참석하지 못합니다."}
+                key = next((k for k in sorted(said, key=len, reverse=True) if body.endswith(k)), "")
+                body = (body[: -len(key)] + said[key]).strip() if key else body[:-1].rstrip() + "."   # 모르는 말은 '~다.'로 (보내기 전에 늘 보여 드림)
             if self.carry and re_.search(r"(그거|그걸|이거|이걸|결과|위\s*내용|그\s*내용|일정|목록)", text):
                 body = re_.sub(r"^(그거|그걸|이거|이걸)\s*", "", body).strip()
                 body = (body + "\n\n" if body else "") + self.carry[:3000]
@@ -1604,6 +1668,8 @@ class Thinker:
             hint = (f" 또는 '{who.group(1)} 메일 주소는 abc@naver.com 이야 기억해'라고 해 두시면 다음부터 이름으로 보낼 수 있어요"
                     " (받은 메일에서 주소를 몰래 가져다 쓰지는 않아요).") if who else ""
             return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요." + hint)
+        if not body.strip():
+            return Outcome(False, "무슨 내용으로 보낼지 말해 주세요. 예: '알겠다고 답장해줘', '\"내일 뵙겠습니다\" 라고 답장해줘'")
         if not subject:  # 제목이 없으면 본문 첫머리로
             subject = body.splitlines()[0][:30] if body else ""
         acc = (orig or {}).get("account") or a.get("account", "")
@@ -1758,6 +1824,8 @@ class Thinker:
             day = f"{le['start'].month}월 {le['start'].day}일 {le['title']} "   # 그 일정의 날짜도 같이 (다른 날 같은 이름 일정과 헷갈리지 않게)
             text = ref.sub(day, text, 1)
             a = {**a, **{k: ref.sub(day, str(a[k]), 1) for k in ("src", "text") if a.get(k)}}
+        if a.get("op") == "list" and a.get("text") == "이번 주 일정":   # '일정 다 보여줘'
+            text = "이번 주 일정"
         w = parse_when(text)
         if w.unknown_name and not (w.day or w.range_start):
             return Outcome(False, f"'{w.unknown_name}'은 음력 날이라 날짜를 셀 꾸러미(korean-lunar-calendar)가 있어야 해요. 날짜로 말해 주세요 (예: 2월 7일 일정).")
@@ -2276,7 +2344,8 @@ class Thinker:
         """자비스가 30분 안에 켜거나 끈 기기 하나만 반대로 (전 상태가 on/off 면 그 상태로). 늘 평소 안전 장치를 거침."""
         lh = self.last_home
         if lh is None or time.time() - lh[0] > 1800:
-            return Outcome(False, "되돌릴 게 없어요. 되돌리기는 자비스가 30분 안에 켜거나 끈 집 기기 하나만 할 수 있어요.")
+            return Outcome(False, "되돌릴 게 없어요. 되돌리기는 자비스가 30분 안에 켜거나 끈 집 기기 하나만 할 수 있어요. "
+                                  "앞 창에서 방금 한 걸 되돌리려면 '실행 취소'라고 해 주세요 (Ctrl+Z).")
         t0, dev, did, before = lh
         expect = a.get("expect") or ""
         if not expect and self.last_action_name != "home":
@@ -2324,6 +2393,15 @@ class Thinker:
     def _do_schedule(self, a, u, text) -> Outcome:
         from jarvis.mind.schedule import describe, next_due, parse
 
+        if a.get("op") == "list":   # '예약된 거 뭐 있어' (/예약 과 같음)
+            import time as time_
+
+            rows = self.memory.schedules()
+            if not rows:
+                return Outcome(True, "반복 예약이 없어요. '매일 9시에 ~'처럼 말씀하시면 만들어요.")
+            return Outcome(True, "반복 예약:\n" + "\n".join(
+                f"{sid}. {describe(every)} {'알림' if kind == 'remind' else '할 일'}: {txt} (다음 {time_.strftime('%m-%d %H:%M', time_.localtime(due))})"
+                for sid, kind, txt, every, due in rows) + "\n끄려면 '1번 예약 취소'라고 해 주세요.")
         if a.get("op") == "cancel":   # '1번 예약 취소': 지우지 않고 끔 (/예약취소 와 같음)
             sid = int(a.get("id", 0))
             rows = {r[0]: r for r in self.memory.schedules()}
@@ -3192,11 +3270,17 @@ class Thinker:
             from jarvis.mind.organize import downloads_dir
 
             d = P_(getattr(self.app.cfg.connect, "downloads_dir", "") or str(downloads_dir()))
+            fname = "다운로드"
+            if a.get("folder") in ("desktop", "documents"):   # '바탕화면에 뭐 있어', '문서 폴더에 뭐 있어'
+                sub_ = "Desktop" if a["folder"] == "desktop" else "Documents"
+                fname = "바탕 화면" if a["folder"] == "desktop" else "문서"
+                base = P_(getattr(self, "home_dir", None) or P_.home())
+                d = next((c for c in (base / sub_, base / "OneDrive" / sub_, base / "OneDrive" / fname) if c.is_dir()), base / sub_)
             if not d.is_dir():
-                return Outcome(False, f"다운로드 폴더를 못 찾았어요 ({d}).")
+                return Outcome(False, f"{fname} 폴더를 못 찾았어요 ({d}).")
             files = sorted((f for f in d.iterdir() if f.is_file() and not f.name.startswith(".")), key=lambda f: f.stat().st_mtime, reverse=True)[:10]
             if not files:
-                return Outcome(True, "다운로드 폴더가 비어 있어요.")
+                return Outcome(True, f"{fname} 폴더에 파일이 없어요.")
             if a.get("open"):   # '최근에 받은 파일 열어줘': 실행 파일이 아닌 것 중 가장 새 것
                 from jarvis.mind.mailattach import RISKY_EXT
 
@@ -3212,7 +3296,7 @@ class Thinker:
                 return Outcome(True, f"'{f0.name}'을(를) 열었어요.")
             def size(n):
                 return f"{n / 1024 ** 3:.1f}GB" if n >= 1024 ** 3 else (f"{n / 1024 ** 2:.1f}MB" if n >= 1024 ** 2 else f"{max(1, n // 1024)}KB")
-            return Outcome(True, "다운로드 폴더 새 파일 (최근 받은 것부터)\n" + "\n".join(
+            return Outcome(True, f"{fname} 폴더 새 파일 (최근 것부터)\n" + "\n".join(
                 f"{i}. {f.name} ({size(f.stat().st_size)}, {dt_.fromtimestamp(f.stat().st_mtime):%m-%d %H:%M})" for i, f in enumerate(files, 1)))
         if op in ("big", "dupes"):
             if path == "downloads":
@@ -3585,7 +3669,7 @@ class Thinker:
 
         be = self.win_backend or winlayout.backend()
         if be is None:
-            return Outcome(False, "창 옮기기는 윈도우에서만 할 수 있어요.")
+            return Outcome(False, "창 다루기(옮기기·닫기)는 윈도우에서만 할 수 있어요.")
         how = str(a.get("how") or "")
         word = {"max": "최대화", "min": "최소화", "restore": "원래 크기로", "left": "왼쪽 반으로", "right": "오른쪽 반으로",
                 "top": "위쪽 반으로", "bottom": "아래쪽 반으로", "close": "닫기"}.get(how)
