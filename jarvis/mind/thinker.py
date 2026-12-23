@@ -2410,6 +2410,61 @@ class Thinker:
                 return Outcome(True, sysm.status_text())
             except Exception as e:
                 return Outcome(False, f"PC 상태를 못 읽었어요: {e}")
+        if op == "cpu_temp":   # psutil.sensors_temperatures: 리눅스·FreeBSD 만 (psutil 문서)
+            try:
+                import psutil
+
+                temps = psutil.sensors_temperatures() if hasattr(psutil, "sensors_temperatures") else {}
+            except Exception:
+                temps = {}
+            if not temps:
+                return Outcome(False, "이 PC에서는 CPU 온도를 읽을 수 없어요 (윈도우에서는 psutil 이 온도를 못 읽어요. HWiNFO 같은 프로그램으로 봐 주세요).")
+            vals = [f"{x.label or name} {x.current:.0f}도" for name, xs in temps.items() for x in xs][:6]
+            return Outcome(True, "온도: " + ", ".join(vals))
+        if op == "proc_mem":
+            import psutil
+
+            said = str(a.get("name", "")).strip()
+            exe = {"크롬": "chrome", "엣지": "msedge", "디스코드": "discord", "카톡": "kakaotalk", "카카오톡": "kakaotalk", "obs": "obs",
+                   "스팀": "steam", "마크": "javaw", "마인크래프트": "javaw", "자바": "java", "메모장": "notepad", "웨일": "whale"}.get(said.lower(), said.lower())
+            total, n = 0, 0
+            for p in psutil.process_iter(["name", "memory_info"]):
+                try:
+                    if exe and exe in (p.info["name"] or "").lower():
+                        total += p.info["memory_info"].rss
+                        n += 1
+                except Exception:
+                    continue
+            if not n:
+                return Outcome(False, f"'{said}' 프로그램이 지금 안 켜져 있어요.")
+            return Outcome(True, f"{said}: 메모리 {total / 1024 ** 2:,.0f}MB (프로세스 {n}개 합)")
+        if op == "ip":   # 이 PC 안쪽(공유기 안) 주소만. 바깥 주소는 다른 누리집에 물어야 해서 하지 않음
+            import socket
+
+            import psutil
+
+            ips = [f"{nic}: {x.address}" for nic, xs in psutil.net_if_addrs().items() for x in xs
+                   if x.family == socket.AF_INET and not x.address.startswith(("127.", "169.254."))]
+            return Outcome(bool(ips), ("이 PC 주소 (집 공유기 안쪽):\n" + "\n".join(ips[:5])) if ips else "연결된 네트워크 주소가 없어요.")
+        if op == "uptime":
+            from datetime import datetime as dt_
+
+            import psutil
+
+            bt = dt_.fromtimestamp(psutil.boot_time())
+            up = int(time.time() - psutil.boot_time())
+            return Outcome(True, f"마지막으로 켠(다시 시작한) 때: {bt:%m-%d %H:%M}, 켜진 지 {up // 86400}일 {up % 86400 // 3600}시간 {up % 3600 // 60}분")
+        if op == "display":   # GetSystemMetrics: SM_CXSCREEN 0, SM_CYSCREEN 1, SM_CMONITORS 80 (Microsoft 문서)
+            try:
+                import ctypes
+
+                u32 = ctypes.windll.user32
+            except Exception:
+                return Outcome(False, "화면 해상도는 윈도우에서만 볼 수 있어요.")
+            return Outcome(True, f"주 모니터 {u32.GetSystemMetrics(0)}x{u32.GetSystemMetrics(1)}, 모니터 {u32.GetSystemMetrics(80)}개 "
+                                 "(윈도우 배율이 100%가 아니면 실제보다 작게 나올 수 있어요)")
+        if op == "wifi_name":
+            return Outcome(False, "와이파이 이름 보기는 아직 못 해요. 작업 표시줄의 와이파이 아이콘에서 확인해 주세요.")
         if op == "empty_trash":   # 되돌릴 수 없는 지우기는 하지 않음
             return Outcome(False, "휴지통 비우기는 되돌릴 수 없어서 자비스가 하지 않아요. 휴지통을 열어 직접 '휴지통 비우기'를 눌러 주세요.")
         if op == "settings_page":   # 윈도우 설정 화면 (ms-settings: 주소, Microsoft 문서). 무선·테마를 직접 바꾸지는 않음

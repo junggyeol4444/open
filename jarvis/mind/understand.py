@@ -204,6 +204,25 @@ def system_args(t: str) -> dict | None:
         return {"op": "volume_set", "value": int(m.group(3))}
     if re.fullmatch(r"(소리|볼륨|음량)\s*(다시\s*)?(켜|살려|풀어)\S*|음소거\s*(풀어|꺼|해제)\S*", t.strip()):
         return {"op": "unmute"}
+    if re.search(r"(cpu|씨피유)\s*(의\s*)?온도", t, re.I):   # 그래픽카드 온도는 상태 보기(nvidia-smi)에서
+        return {"op": "cpu_temp"}
+    m = re.match(r"^(.{1,12}?)\s*(이|가|은|는)?\s*(메모리|램|cpu|씨피유)\s*(를|을)?\s*(얼마나|몇|얼마)\s*(써|먹어|잡아|차지)", t, re.I)
+    if m and not re.search(r"(컴퓨터|컴|pc|피씨|전체|지금)", m.group(1), re.I):   # '크롬이 메모리 얼마나 써'
+        return {"op": "proc_mem", "name": m.group(1).strip()}
+    if re.search(r"(제일|가장)\s*(무거운|많이\s*먹는|느린)\s*(프로그램|앱)", t):
+        return {"op": "top", "by": "both"}
+    if re.fullmatch(r"(디스크|저장\s*공간|하드|용량|c\s*드라이브)\s*(공간|용량)?\s*(얼마|남았어|어때|확인|몇)?\S*\s*\??", t.strip(), re.I):
+        return {"op": "status"}
+    if re.search(r"(인터넷|와이파이|wifi|네트워크)\s*속도", t, re.I):
+        return {"op": "net"}
+    if re.search(r"(아이피|ip)\s*(주소)?\s*(뭐|알려|몇|확인)", t, re.I):
+        return {"op": "ip"}
+    if re.search(r"(컴퓨터|컴|pc|피씨)\s*(켜진\s*지|켠\s*지)\s*(얼마|몇)|(마지막으로\s*)?(재부팅|다시\s*시작|껐다\s*켠)\S*\s*(게|거|건|것)?\s*(언제|몇)", t, re.I):
+        return {"op": "uptime"}
+    if re.search(r"(화면|모니터)\s*(해상도|크기)|모니터\s*(몇\s*개|개수)", t):
+        return {"op": "display"}
+    if re.search(r"(와이파이|wifi)\s*(이름|ssid)", t, re.I):
+        return {"op": "wifi_name"}
     if re.search(r"배터리\s*(얼마|몇|남았|상태|어때|잔량|충전)", t):
         return {"op": "battery"}
     if re.fullmatch(r"(소리\s*)?(음소거|뮤트)\s*(해\s*줘|해줘|해|좀)?\s*[.!]?", t.strip()):
@@ -652,7 +671,7 @@ def calendar_args(t: str) -> dict:
         m = re.search(r"(\S+?)\s*(?:일정|약속)?\s*(몇\s*개|몇\s*번|몇\s*건|몇\s*개나|얼마나\s*있)", t)
         if m:
             w = m.group(1).strip()
-            stop = re.fullmatch(r"(일정|약속|스케줄|주|오늘|내일|낼|모레|이번|다음|담주|이번주|다음주|\S*요일|\d+\s*일)", w)
+            stop = re.fullmatch(r"(일정|약속|스케줄|주|달|오늘|내일|낼|모레|이번|다음|담주|이번주|다음주|이번달|다음달|\S*요일|\d+\s*일)", w)
             return {"op": "count", "word": "" if stop else w, "text": t}
         fw = find_word(t)
         if fw:
@@ -1267,7 +1286,8 @@ def rule_understand(text: str) -> dict:
 
     sch = parse_schedule(t)
     if sch:
-        if sch.get("kind") == "remind" and (_CAL.search(t) or _MAIL.search(t)):
+        if sch.get("kind") == "remind" and (_CAL.search(t) or _MAIL.search(t)) and re.search(r"알려\s*(줘|주세요|줄래)?\s*$", t) \
+                and re.match(r"^\s*(오늘|내일|그날|새|안\s*읽은)?\s*(일정|스케줄|메일|이메일)", sch["text"]):
             # '매일 아침 9시에 일정 알려줘' 는 그 시각에 실제로 일정을 보고 알려 주는 일
             sch["kind"], sch["text"] = "task", ("오늘 일정 알려줘" if _CAL.search(t) else "새 메일 확인해줘")
         out.update(intent="schedule", args=sch)
@@ -1663,7 +1683,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="timer", args={"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))})
         return out
     m = re.match(r"^(.{1,10}?)\s*(은|는|이|가)?\s*(다\s*됐어|다\s*됐나|얼마나\s*남았어|몇\s*분\s*남았어|언제\s*돼|아직이야)\s*\??$", t.strip())
-    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림)", m.group(1)):
+    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지)", m.group(1)):
         out.update(intent="timer", args={"op": "left", "label": m.group(1).strip()})   # '라면 다 됐어?': 그 이름 타이머 남은 시간
         return out
     if _TIMER.search(t) and not _CAL.search(t):
