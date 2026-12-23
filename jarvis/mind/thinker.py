@@ -1093,7 +1093,8 @@ class Thinker:
         return []
 
     _SITE_SEARCH = {"유튜브": "https://www.youtube.com/results?search_query=", "네이버": "https://search.naver.com/search.naver?query=",
-                    "구글": "https://www.google.com/search?q=", "다음": "https://search.daum.net/search?q=", "빙": "https://www.bing.com/search?q="}
+                    "구글": "https://www.google.com/search?q=", "다음": "https://search.daum.net/search?q=", "빙": "https://www.bing.com/search?q=",
+                    "위키백과": "https://ko.wikipedia.org/w/index.php?search="}
 
     def _do_search_web(self, a, u, text) -> Outcome:
         site = str(a.get("site") or "")
@@ -2912,6 +2913,8 @@ class Thinker:
             a = find_file_args(text)
         if a["op"] in ("read", "open"):
             n = int(a.get("number", 0) or 0)
+            if n == 0 and len(self.last_files) == 1:   # '그 파일 열어줘': 찾은 게 하나면 그것
+                n = 1
             if not (1 <= n <= len(self.last_files)):
                 return Outcome(False, "몇 번 파일인지 모르겠어요. 먼저 '…파일 찾아줘'라고 해 주세요.")
             f = self.last_files[n - 1]
@@ -3451,7 +3454,7 @@ class Thinker:
                 return Outcome(False, why)
             path = str(p)
         if op == "resize" and not path:   # '가로 1280으로 줄여줘': 방금 다룬 사진
-            path = str(getattr(self, "last_file", "") or "")
+            path = str(getattr(self, "last_file", "") or "") or (str(self.last_files[0]) if len(self.last_files) == 1 else "")
             if not path:
                 return Outcome(False, "어느 사진을 줄일지 말해 주세요. 예: '썸네일.png 가로 1280으로 줄여줘'")
         if op == "resize":
@@ -4323,6 +4326,11 @@ class Thinker:
             if p is None:
                 return Outcome(False, why)
             a = dict(a, path=str(p))
+        if not a.get("path"):   # '이 파일 png로 바꿔': 방금 다룬 파일
+            last = str(getattr(self, "last_file", "") or "") or (str(self.last_files[0]) if len(self.last_files) == 1 else "")
+            if not last:
+                return Outcome(False, "어느 파일을 바꿀지 말해 주세요. 예: '썸네일.png jpg로 바꿔줘'")
+            a = dict(a, path=last)
         self.last_file = str(a.get("path", ""))
         try:
             out = convert(P_(a.get("path", "")), a.get("fmt", ""))
@@ -4729,12 +4737,19 @@ class Thinker:
 
         logs = P_(self.data_dir or ".") / "organize_logs"
         if a.get("op") == "undo":
-            if not self.gate.allow("organize_undo", "마지막 다운로드 폴더 정리를 되돌릴까요? (옮긴 파일을 원래 자리로)"):
+            if not self.gate.allow("organize_undo", "마지막 폴더 정리를 되돌릴까요? (옮긴 파일을 원래 자리로)"):
                 return Outcome(False, "알겠어요, 그대로 둘게요.")
             n, errs = org.undo_last(logs)
             return Outcome(n > 0, f"{n}개를 원래 자리로 되돌렸어요." + ("\n" + "\n".join(errs[:5]) if errs else ""))
-        folder = P_(self.downloads_folder) if self.downloads_folder else org.downloads_dir()
-        moves = org.plan(folder, older_days=float(a.get("older_days") or 0))
+        skip: tuple = ()
+        if a.get("folder") == "desktop":   # '바탕화면 정리해': 바로 가기(.lnk·.url)는 그대로 두고 파일만 종류별로
+            from jarvis.parts.control import resolve_folder
+
+            folder = P_(self.desktop_folder) if getattr(self, "desktop_folder", None) else P_(resolve_folder("바탕화면") or ".")
+            skip = (".lnk", ".url")
+        else:
+            folder = P_(self.downloads_folder) if self.downloads_folder else org.downloads_dir()
+        moves = org.plan(folder, older_days=float(a.get("older_days") or 0), skip=skip)
         if not moves:
             return Outcome(True, f"{folder} 에 옮길 파일이 없어요 (받는 중이거나 10분 안에 바뀐 파일은 건드리지 않아요).")
         q = f"{folder} 의 파일 {len(moves)}개를 종류별 폴더로 옮길까요? ({org.summary(moves)}) 지우지는 않아요."

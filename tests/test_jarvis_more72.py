@@ -64,4 +64,4 @@ def test_recent_changed_files(cfg, tmp_path):
 
 
 def test_name_change_words():
-    assert rule_understand("파일 이름 바꿔줘")["intent"] == "chat"   # 호출어 바꾸기 안내로 가지 않음
+    assert rule_understand("파일 이름 바꿔줘")["intent"] in ("chat", "notyet")   # 호출어 바꾸기 안내로 가지 않음

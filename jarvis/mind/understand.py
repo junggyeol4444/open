@@ -1944,6 +1944,12 @@ def rule_understand(text: str) -> dict:
             or re.fullmatch(r"최근\s*(다운로드|다운\s*받은\s*거)\s*(목록|보여\s*줘|보여줘|뭐야)?", t.strip().rstrip("? ")):
         out.update(intent="files", args={"op": "recent_downloads", "open": bool(re.search(r"(열어|띄워)", t))})
         return out
+    if re.fullmatch(r"(바탕\s*화면|데스크톱)\s*(에\s*있는\s*)?(파일\s*)?(좀\s*)?정리\s*(해\s*줘|해줘|해|하자)?", t.strip()):
+        out.update(intent="organize", args={"op": "downloads", "older_days": 0, "folder": "desktop"})   # 전에는 화면 조작으로 갔음
+        return out
+    if re.fullmatch(r"최근\s*(다운로드|다운\s*받은|받은)\s*(파일|거)\s*(목록|보여\s*줘|보여줘|뭐야)?", t.strip().rstrip("? ")):
+        out.update(intent="files", args={"op": "recent_downloads", "open": False})
+        return out
     if re.fullmatch(r"(파일|다운로드)\s*(폴더\s*)?(좀\s*)?정리\s*(해\s*줘|해줘|해)?", t.strip()):
         out.update(intent="organize", args={"op": "downloads", "older_days": 0})
         return out
@@ -1996,6 +2002,30 @@ def rule_understand(text: str) -> dict:
     m = re.fullmatch(r"((?:오늘|내일|모레|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(?:오전|오후|아침|점심|저녁|밤)?\s*\d{1,2}\s*시(?:\s*반|\s*\d{1,2}\s*분)?)\s*(에)?\s+(.{1,20}?(약속|예약|회의|미팅|모임|저녁\s*약속|점심\s*약속|진료))", s)
     if m:   # '모레 저녁 7시 친구 약속': 넣을지 물어봄 (전에는 그 시간 일정 찾기로 갔음)
         out.update(intent="calendar", args={"op": "add", "text": s + " 넣어줘"})
+        return out
+    m = re.fullmatch(r"(네이버|구글|유튜브|다음|빙|위키|위키백과|위키피디아)\s*(에서|에)?\s*(검색|찾기)\s*[:：]?\s*(.+)", s) \
+        or re.fullmatch(r"(위키|위키백과|위키피디아)\s*(에서|에)\s*(.+?)\s*(을|를)?\s*(검색|찾아)\S*", s)
+    if m:   # '유튜브 검색 마크 건축', '위키에서 자비스 찾아': 그 사이트 검색 결과 화면
+        site = "위키백과" if m.group(1).startswith("위키") else m.group(1)
+        q = m.group(4) if m.re.pattern.startswith("(네이버") else m.group(3)
+        out.update(intent="search_web", args={"query": q.strip(), "site": site})
+        return out
+    m = re.fullmatch(r"(이|그|방금|아까)\s*(파일|사진|이미지|그림|영상|동영상|소리)\s*(을|를)?\s*(png|jpe?g|webp|bmp|gif|mp4|mp3|wav|m4a|gif)\s*(파일)?\s*(으로|로)\s*(바꿔|변환)\S*", s, re.I)
+    if m:
+        out.update(intent="convert", args={"path": "", "fmt": m.group(4).lower()})
+        return out
+    if re.fullmatch(r"(이|그|방금|아까)?\s*(사진|이미지|그림)\s*(크기)?\s*(를|을|좀)?\s*(반으로\s*)?(줄여|작게\s*해|축소해)\S*", s):
+        out.update(intent="files", args={"op": "resize", "path": "", "percent": None, "width": None})   # 방금 다룬 사진을 반으로
+        return out
+    if re.fullmatch(r"(이|그|방금|아까)\s*(찾은\s*)?(파일|문서)\s*(을|를|좀)?\s*(열어|열어줘|띄워|띄워줘)", s):
+        out.update(intent="find_file", args={"op": "open", "number": 0})
+        return out
+    if re.search(r"(새\s*폴더|폴더)\s*(를|을|좀|하나)?\s*(만들어|생성)|(파일|폴더|문서)\S*\s*이름\s*(을|를)?\s*(바꿔|변경)|(파일|폴더)\s*(을|를|좀)?\s*(옮겨|이동|복사)", s) \
+            and not re.search(r"(일정|알람|탭|창|방송|제목|카테고리|정리|노래|목록)", s):
+        out.update(intent="notyet", args={"say": "새 폴더 만들기·파일 이름 바꾸기·옮기기·복사는 아직 못 해요. 탐색기에서 직접 해 주세요. 다운로드·바탕 화면은 '다운로드 폴더 정리해줘'처럼 종류별로 옮길 수 있어요."})
+        return out
+    if re.fullmatch(r"(네이버\s*지도|지도)\s*(좀\s*)?(열어|켜|띄워)\S*", s):
+        out.update(intent="act", args={"op": "open_url", "url": "https://map.naver.com"})   # 전에는 '네이버 지도' 프로그램을 열려 했음
         return out
     if re.fullmatch(r"(내일|모레)\s*뭐\s*해야\s*(돼|해|하지|되지)", s):
         out.update(intent="calendar", args={"op": "list", "text": s.split()[0] + " 일정"})

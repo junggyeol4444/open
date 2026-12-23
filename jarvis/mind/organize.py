@@ -51,13 +51,13 @@ def _free_name(dst: Path, taken: set[Path]) -> Path:
     raise RuntimeError(f"이름을 못 정했어요: {dst.name}")
 
 
-def plan(folder: Path, older_days: float = 0, now: float | None = None) -> list[tuple[Path, Path]]:
+def plan(folder: Path, older_days: float = 0, now: float | None = None, skip: tuple = ()) -> list[tuple[Path, Path]]:
     now = now or time.time()
     out, taken = [], set()
     if not folder.is_dir():
         return out
     for f in sorted(folder.iterdir()):
-        if not f.is_file() or f.name.startswith(".") or f.suffix.lower() in PARTIAL or f.name.lower() == "desktop.ini":
+        if not f.is_file() or f.name.startswith(".") or f.suffix.lower() in PARTIAL or f.name.lower() == "desktop.ini" or f.suffix.lower() in skip:
             continue
         age = now - f.stat().st_mtime
         if age < 600 or age < older_days * 86400:
