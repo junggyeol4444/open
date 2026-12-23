@@ -1881,6 +1881,7 @@ class Thinker:
 
         from jarvis.mind.when import ko_day
 
+        items = sorted(items, key=lambda e: (str(e.get("start", ""))[:10], not e.get("all_day"), str(e.get("start", ""))))   # 시작 순서 (번호가 시간 순서와 같게)
         self.last_events = items
         span = start.strftime("%m-%d") if (end - start).days <= 1 else f"{start:%m-%d}~{(end - td_(days=1)):%m-%d}"
         if not items:
@@ -1907,8 +1908,8 @@ class Thinker:
             day = f"{le['start'].month}월 {le['start'].day}일 {le['title']} "   # 그 일정의 날짜도 같이 (다른 날 같은 이름 일정과 헷갈리지 않게)
             text = ref.sub(day, text, 1)
             a = {**a, **{k: ref.sub(day, str(a[k]), 1) for k in ("src", "text") if a.get(k)}}
-        if a.get("op") == "list" and a.get("text") == "이번 주 일정":   # '일정 다 보여줘'
-            text = "이번 주 일정"
+        if a.get("op") == "list" and a.get("text"):   # '일정 다 보여줘' -> '이번 주 일정', '31일에 뭐 있어' -> '31일 일정'
+            text = str(a["text"])
         w = parse_when(text)
         if w.unknown_name and not (w.day or w.range_start):
             return Outcome(False, f"'{w.unknown_name}'은 음력 날이라 날짜를 셀 꾸러미(korean-lunar-calendar)가 있어야 해요. 날짜로 말해 주세요 (예: 2월 7일 일정).")
@@ -3189,7 +3190,26 @@ class Thinker:
         cal = self._part(Kind.CALENDAR)
         if cal is None:
             return Outcome(False, "연결된 일정이 없어요. `연결.bat` 2번에서 일정을 연결해 주세요.")
-        start, end = day_range(parse_when(text))
+        w0 = parse_when(text)
+        now_q = bool(re.match(r"^(나\s*)?(지금|현재)\s*(회의|일정|약속|미팅)", text.strip()))   # '지금 회의 중이야?'
+        if now_q or (w0 is not None and w0.has_time and w0.start is not None):   # '3시에 시간 돼?', '내일 3시 비어있어?': 그 시각부터 한 시간만 봄
+            s0 = (dt_.now() if now_q else w0.start).replace(second=0, microsecond=0)
+            e0 = s0 + (td_(minutes=1) if now_q else td_(hours=1))
+            try:
+                evs = cal.call(op="events", start=s0 - td_(hours=12), end=e0 + td_(hours=12))["items"]
+            except Exception as e:
+                return Outcome(False, f"일정을 못 읽었어요: {e}")
+            hit = [e for e in evs if not e.get("all_day")
+                   and dt_.fromisoformat(e["start"]).replace(tzinfo=None) < e0 and dt_.fromisoformat(e["end"]).replace(tzinfo=None) > s0]
+            when = f"{ko_day(s0)} {s0:%H:%M}~{e0:%H:%M}"
+            if now_q:
+                return Outcome(True, "지금은 일정이 없어요." if not hit else "지금 일정 중이에요: " + ", ".join(
+                    f"{e.get('title', '')} ({dt_.fromisoformat(e['end']).replace(tzinfo=None):%H:%M}까지)" for e in hit))
+            if not hit:
+                return Outcome(True, f"{when}은 비어 있어요.")
+            return Outcome(True, f"{when}에는 일정이 있어요: " + ", ".join(
+                f"{dt_.fromisoformat(e['start']).replace(tzinfo=None):%H:%M}~{dt_.fromisoformat(e['end']).replace(tzinfo=None):%H:%M} {e.get('title', '')}" for e in hit))
+        start, end = day_range(w0)
         # '내일 오후 비어 있어?' 처럼 때를 말하면 그때만 봄 (기본 9시~24시)
         part = next(((k, h0, h1) for k, h0, h1 in (("오전", 9, 12), ("아침", 7, 12), ("오후", 12, 18), ("저녁", 18, 24), ("밤", 20, 24))
                      if k in text), None)
@@ -5172,6 +5192,9 @@ class Thinker:
             w = parse_when(what, dt_.now())
             if w is not None and w.day is not None and re.search(r"(까지|전에|오늘|내일|모레|요일|\d+\s*일)", what):
                 due = (w.range_end if w.range_end else day_range(w)[1]).timestamp() - 1
+            if due:   # '다음 주 수요일까지 보고서' -> 이름은 '보고서' (기한은 따로 보여 줌)
+                name = re.sub(r"^\s*((오늘|내일|모레|이번\s*주|다음\s*주|담주)?\s*([월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일))\s*(까지|전에)\s*", "", what).strip()
+                what = name or what
             self.memory.add_todo(what, due)
             return Outcome(True, f"할 일에 넣었어요: {what}" + (f" (기한 {dt_.fromtimestamp(due):%m-%d})" if due else ""))
         if op == "drop_all":   # 지우지 않고 '뺀 일'로 (되돌릴 수 있게)

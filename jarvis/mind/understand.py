@@ -1283,6 +1283,18 @@ def rule_understand(text: str) -> dict:
     if m:   # '이 메일 할 일로 넣어줘': 방금 읽은 메일 (전에는 '이 메일'이라는 할 일을 만들었음)
         out.update(intent="mail", args={"op": "to_todo" if "할" in m.group(6) else "to_calendar", "number": 0})
         return out
+    if re.fullmatch(r"(나\s*)?(지금|현재)\s*(회의|일정|약속|미팅)\s*(중|중이야|중인가|중이지|있어|있나|있는\s*시간이야)\S*", t.strip().rstrip("? ")):
+        out.update(intent="free_time", args={})   # '지금 회의 중이야?': 지금부터 한 시간 (아래에서 '지금 시간 돼?'로 봄)
+        out["goal"] = t
+        return out
+    m = re.fullmatch(r"((?:오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|이번\s*주말|다음\s*달|이번\s*달|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일)(?:\s*(?:오전|오후|저녁|아침))?)\s*(에|엔|에는)?\s*(뭐|무슨\s*(일|일정|약속))\s*(있어|있지|있나|있더라)\S*", t.strip().rstrip("? "))
+    if m:   # '다음 주에 뭐 있어', '31일에 뭐 있어': 그때 일정
+        out.update(intent="calendar", args={"op": "list", "text": m.group(1) + " 일정"})
+        return out
+    if re.search(r"매년|해마다", t) and re.search(r"(알려|알림|깨워|해\s*줘)", t):
+        out.update(intent="notyet", args={"say": "매년 반복하는 알림은 아직 못 해요. 캘린더 앱에서 '매년 반복' 일정으로 넣어 주세요. "
+                                                   "한 번만이면 '3월 5일에 생일 알려줘'처럼 말씀해 주세요."})
+        return out
     if re.search(r"(일정|회의|약속|미팅|스케줄)\S*\s*(겹치는|겹쳐|겹친|충돌)", t) and not re.search(r"(넣어|추가|잡아)", t):
         out.update(intent="calendar", args={"op": "conflicts", "text": t})   # '회의 겹치는 거 있어?'
         return out
@@ -1937,6 +1949,9 @@ def rule_understand(text: str) -> dict:
     m2 = re.match(r"^(.*?\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*에)\s*(.{1,15}?)\s*알림\s*(좀\s*)?(맞춰|해|줘|설정)?\S*\s*$", t_r)
     if m2:   # '5시에 퇴근 알림'
         t_r = f"{m2.group(1)} {m2.group(2)} 알려줘"
+    mm = re.match(r"^(.+?에)\s*(알려|말해)\s*(줘|주세요)\s+(.+)$", t_r)
+    if mm and not re.search(r"(메일|날씨|일정|뉴스)", mm.group(4)):   # '1월 1일에 알려줘 새해 인사': 내용이 뒤에 옴
+        t_r = f"{mm.group(1)} {mm.group(4)} 알려줘"
     m = re.search(r"^(.+?)\s*(이?라고|하라고|으라고|라고)\s*(좀\s*)?(알려|말해|해)\s*(줘|주세요|줄래)\s*$", t_r) \
         or re.search(r"^(.+?)\s+(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r) or re.search(r"^(.+?에)\s*()(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r)
     if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후))", t):
