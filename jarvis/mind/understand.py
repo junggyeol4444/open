@@ -292,6 +292,11 @@ def system_args(t: str) -> dict | None:
     m = re.search(r"^(.+?)\s*(?:꺼|닫아|종료해|끝내)\s*(?:줘|주세요)?\s*$", t)
     if m and not re.search(r"(불|조명|전등|에어컨|tv|티비|보일러|히터|선풍기|플러그)", t, re.I):
         target = re.sub(r"\s*(프로그램|창|앱)\s*(을|를)?$", "", m.group(1).strip(" 을를")).strip()
+        target = re.sub(r"\s*(전부|다|모두)$", "", target).strip()   # '크롬 전부 닫아' -> 크롬
+        if re.fullmatch(r"(전부|다|모두|모든|모든\s*(프로그램|창|앱)?|프로그램|창|앱|당장|지금|빨리|그냥|싹|싹\s*다|당장\s*다)?", target):
+            return None   # '다 꺼줘', '모든 창 닫아': 무엇인지 모르는 말로 프로그램을 닫지 않음 (규칙에서 따로 답함)
+        if re.fullmatch(r"(자비스|너|니|당신)", target):
+            return None
         if target:
             return {"op": "close_app", "target": target}
     return None
@@ -1812,6 +1817,30 @@ def rule_understand(text: str) -> dict:
         return out
     if _SREPORT.search(t):
         out.update(intent="stream_report", args={})
+        return out
+    s = t.strip().rstrip(".!? ")
+    say = None
+    if re.fullmatch(r"(모든|모두|전부|다)\s*(창|프로그램|앱)\s*(을|를|다)?\s*(닫아|꺼|종료|끝내)\S*|(창|프로그램|앱)\s*(을|를)?\s*(다|전부|모두)\s*(닫아|꺼|종료|끝내)\S*", s):
+        say = "여러 프로그램을 한 번에 닫지는 않아요 (저장 안 한 게 날아갈 수 있어요). '크롬 꺼줘'처럼 하나씩 말해 주세요. 바탕 화면만 보려면 '바탕 화면 보여줘'라고 해 주세요."
+    elif re.fullmatch(r"(다|전부|모두|당장|싹\s*다|당장\s*다|지금\s*다)\s*(꺼|꺼줘|끄자|닫아|닫아줘|종료해)", s):
+        say = "무엇을 끌지 말씀해 주세요. 예: '불 다 꺼줘', '크롬 꺼줘', '컴퓨터 꺼줘'"
+    elif re.fullmatch(r"(자비스|너|니)\s*(좀\s*)?(꺼|꺼줘|꺼져|종료|종료해|끝내|그만\s*꺼)\S*", s):
+        say = "자비스를 끄려면 채팅 창에 '/끝'이라고 하시거나 창을 닫아 주세요. 잠깐 조용히만 하려면 '30분 동안 말 걸지 마'라고 해 주세요."
+    elif re.fullmatch(r"(이거|그거|이\s*파일|그\s*파일|파일|폴더|이\s*폴더|그\s*폴더|다|모두|전부|다운로드\s*폴더)\s*(을|를|좀)?\s*(다\s*)?(지워|삭제|삭제해|비워|휴지통으로\s*보내|없애)\S*|휴지통으로\s*보내\S*|모두\s*삭제\S*", s):
+        say = "파일이나 폴더를 지우는 일은 자비스가 하지 않아요 (되돌리기 어려워서요). 탐색기에서 직접 지워 주세요. 다운로드 폴더는 '다운로드 폴더 정리해줘'로 종류별로 옮길 수 있어요."
+    elif re.fullmatch(r"(기억|기억한\s*거|기억\s*전부)\s*(을|를)?\s*(다|전부|모두)?\s*(지워|삭제|없애|잊어)\S*|(다|전부|모두)\s*잊어\S*", s):
+        say = "기억을 한꺼번에 잊지는 않아요. '나에 대해 뭐 기억해?'로 보고 '2번 기억 잊어줘'처럼 하나씩 말해 주세요 (지우지 않고 숨겨요)."
+    elif re.fullmatch(r"(설정\s*)?초기화\s*(해\s*줘|해줘|해)?|(자비스\s*)?(설정|전부)\s*(을|를)?\s*(처음|원래)\s*(대로|으로)\s*(돌려|되돌려)\S*", s):
+        say = "설정 초기화는 자비스가 하지 않아요. 말투만 되돌리려면 '말투 원래대로 해줘'라고 해 주세요."
+    elif re.fullmatch(r"(로그\s*아웃|로그오프|사용자\s*전환)\s*(해\s*줘|해줘|해)?", s):
+        say = "로그아웃은 아직 못 해요. '화면 잠가줘'로 잠글 수는 있어요."
+    elif re.fullmatch(r"(전체\s*답장|모두에게\s*(답장|메일)|다\s*같이\s*답장)\s*(해\s*줘|해줘|보내\S*)?", s):
+        say = "전체 답장은 아직 못 해요 (받는 사람이 늘어나는 일이라 만들지 않았어요). 보낸 사람에게만 답장하려면 '답장해줘'라고 해 주세요."
+    if say:
+        out.update(intent="notyet", args={"say": say})
+        return out
+    if re.fullmatch(r"(지금\s*바로\s*|당장\s*)?(시스템\s*종료|컴퓨터\s*종료|종료)\s*(해\s*줘|해줘|해)?", s) and not re.search(r"(프로그램|창|앱)", s):
+        out.update(intent="system", args={"op": "shutdown", "minutes": 1})   # '시스템 종료': 늘 먼저 물음
         return out
     if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(몇\s*명|얼마|몇)", t):
         out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
