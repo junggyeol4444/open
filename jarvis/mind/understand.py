@@ -1560,6 +1560,9 @@ def rule_understand(text: str) -> dict:
         else:
             out.update(intent="recall", args={"text": t})
         return out
+    if re.search(r"기억해야\s*(할|될|하는)|기억할\s*(거|것|게|일)\s*(뭐|있어|알려)", t):
+        out.update(intent="briefing", args={})   # '오늘 기억해야 할 거': 저장이 아니라 오늘 할 일·일정 (전에는 '오늘 할 거'를 기억으로 저장했음)
+        return out
     if "기억해" in t:
         fact = re.sub(r"\s+", " ", re.sub(r"(이거\s*)?기억해\S*", "", t)).strip(" .,:")
         fact = re.sub(r"^(내|제)\s*이름\s+(\S+?)(이야|야|예요|에요|입니다)$", r"\1 이름은 \2", fact)
@@ -1918,6 +1921,40 @@ def rule_understand(text: str) -> dict:
         return out
     s = t.strip().rstrip(".!? ")
     say = None
+    if re.fullmatch(r"(오늘\s*)?(컴퓨터|컴|pc|PC|피씨)\s*(를|을)?\s*몇\s*시간\s*(했어|썼어|켜\s*놨어|했지)", s):
+        out.update(intent="system", args={"op": "uptime"})   # '오늘 컴퓨터 몇 시간 했어': 켜진 지 얼마나 (전에는 상태 보기)
+        return out
+    if re.fullmatch(r"(지금\s*|아까\s*|방금\s*)(내가\s*)?(뭐\s*하고\s*있었지|뭐\s*하고\s*있었어|뭐\s*했지|열어\s*둔\s*(거|게)\s*뭐였지)|이번\s*주(에)?\s*(내가\s*)?뭐\s*했(어|지)", s):
+        out.update(intent="activity", args={"days_ago": 0, "week": "이번" in s})   # 화면 활동 기록 (보고 배우기가 켜져 있어야 남음)
+        return out
+    if re.fullmatch(r"(지금\s*)?(집에\s*)?(켜진|켜져\s*있는)\s*(거|것|기기)|(나갈|자기|잘)\s*(때|전에)\s*(끌|꺼야\s*할)\s*(거|것|게)\s*(있어|뭐야|있나)?", s):
+        out.update(intent="home", args={"op": "list", "on_only": True})   # '지금 집에 켜진 거', '나갈 때 끌 거 있어?'
+        return out
+    if re.fullmatch(r"(퇴근|퇴근\s*시간)\S*\s*(까지\s*)?(얼마나|몇\s*시간|몇\s*분)\s*남았(어|지|나)|몇\s*시에\s*퇴근(이야|하지|해)?|(내\s*)?퇴근\s*시간\s*(이\s*)?(언제야|몇\s*시야)", s):
+        out.update(intent="worktime", args={})   # 기억한 퇴근 시간으로만 셈 (모르면 모른다고)
+        return out
+    if re.fullmatch(r"(내일|모레)\s*뭐\s*해야\s*(돼|해|하지|되지)", s):
+        out.update(intent="calendar", args={"op": "list", "text": s.split()[0] + " 일정"})
+        return out
+    if re.fullmatch(r"(급한|제일\s*급한|가장\s*급한)\s*(거|것|일|할\s*일)\s*(뭐야|뭐|있어|알려\s*줘|알려줘)?", s):
+        out.update(intent="todo", args={"op": "urgent"})
+        return out
+    if re.fullmatch(r"(오늘|내일)\s*바쁜\s*날이야|(오늘|내일)\s*일정\s*많아", s):
+        out.update(intent="calendar", args={"op": "list", "text": s.split()[0] + " 일정"})
+        return out
+    m = re.fullmatch(r"(\d{1,3})\s*분\s*(만|동안)?\s*(집중할게|집중하자|집중|공부할게|일할게)", s)
+    if m:   # '30분만 집중할게': 그동안 먼저 말 걸지 않음
+        out.update(intent="focus", args={"op": "quiet", "minutes": int(m.group(1))})
+        return out
+    m = re.fullmatch(r"(휴식|쉬는\s*시간|쉴게)\s*(\d{1,3})\s*분|(\d{1,3})\s*분\s*(만\s*)?(쉴게|휴식)", s)
+    if m:   # '휴식 5분': 5분 타이머 (휴식)
+        n = int(m.group(2) or m.group(3))
+        out.update(intent="timer", args={"op": "add", "seconds": n * 60, "label": "휴식"})
+        return out
+    m = re.fullmatch(r"(\d{1,3})\s*(분|시간)\s*(뒤에|후에|있다가)\s*(다시\s*)?(불러|불러줘|깨워|깨워줘|말\s*걸어|말\s*걸어줘)", s)
+    if m:   # '10분 뒤에 다시 불러줘'
+        out.update(intent="remind", args={"minutes": int(m.group(1)) * (60 if m.group(2) == "시간" else 1), "text": "불러 달라고 하셨어요."})
+        return out
     if re.fullmatch(r"(모든|모두|전부|다)\s*(창|프로그램|앱)\s*(을|를|다)?\s*(닫아|꺼|종료|끝내)\S*|(창|프로그램|앱)\s*(을|를)?\s*(다|전부|모두)\s*(닫아|꺼|종료|끝내)\S*", s):
         say = "여러 프로그램을 한 번에 닫지는 않아요 (저장 안 한 게 날아갈 수 있어요). '크롬 꺼줘'처럼 하나씩 말해 주세요. 바탕 화면만 보려면 '바탕 화면 보여줘'라고 해 주세요."
     elif re.fullmatch(r"(다|전부|모두|당장|싹\s*다|당장\s*다|지금\s*다)\s*(꺼|꺼줘|끄자|닫아|닫아줘|종료해)", s):
@@ -1992,7 +2029,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="timer", args=timer_args(t))   # 이름이 있으면 그 알림만 ('물 알림 그만')
         return out
     m = re.match(r"^(.{1,10}?)\s*(은|는|이|가)?\s*(다\s*됐어|다\s*됐나|얼마나\s*남았어|몇\s*분\s*남았어|언제\s*돼|아직이야)\s*\??$", t.strip())
-    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지|공간|용량|디스크|배터리|저장|하드|램|메모리)", m.group(1)):
+    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지|공간|용량|디스크|배터리|저장|하드|램|메모리|준비|출근|퇴근|숙제|공부|일|청소)", m.group(1)):
         out.update(intent="timer", args={"op": "left", "label": m.group(1).strip()})   # '라면 다 됐어?': 그 이름 타이머 남은 시간
         return out
     if _TIMER.search(t) and not _CAL.search(t):

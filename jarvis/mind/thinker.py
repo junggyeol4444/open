@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned", "memory_replace", "remember_offer", "clock", "notyet",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned", "memory_replace", "remember_offer", "clock", "notyet", "worktime",
 ]
 
 
@@ -140,6 +140,12 @@ def _small_talk(text: str) -> str:
         (r"에어컨\s*(이|가)?\s*(너무\s*)?(세|세다|추워|차가워)$", "'에어컨 1도 올려'라고 하시면 1도 올릴게요."),
         (r"^(나\s*)?(나간다|나갈게|나갔다\s*올게|다녀올게)$", "다녀오세요. '불 다 꺼줘'라고 하시면 집 불을 끌게요."),
         (r"^(다녀왔어|왔어|집\s*왔어)$", "어서 오세요, 정결 님."),
+        (r"^(운동|산책|헬스|조깅)\s*(하러\s*)?(다녀올게|갔다\s*올게|하고\s*올게|간다|갈게)$", "다녀오세요. 오래 걸리면 '1시간 뒤에 알려줘'처럼 맞춰 드릴게요."),
+        (r"^(샤워|씻고|밥\s*먹고|화장실)\s*(하고\s*)?(올게|오겠다|다녀올게)$", "다녀오세요."),
+        (r"^(물|약|밥)\s*(마셨어|먹었어|챙겼어)$", "잘하셨어요. 정해서 알려 드리길 바라면 '두 시간마다 물 마시라고 알려줘'처럼 말씀해 주세요."),
+        (r"^(출근\s*)?준비\s*(다\s*)?(됐어|끝났어|했어)$", "좋아요. '출근길 날씨'나 '오늘 일정'을 물어보시면 알려 드려요."),
+        (r"^(공부|일|작업)\s*(시작|시작할게|시작한다)$", "힘내세요. '25분 집중'이라고 하시면 집중 시간을 재 드려요."),
+        (r"^(점심|저녁|아침|야식)\s*(뭐\s*먹지|뭐\s*먹을까|추천\s*해\s*줘|추천해줘)$", "메뉴를 같이 고르려면 언어 부품(Ollama)이 켜져 있어야 해요. '네이버에서 근처 맛집 찾아줘'라고 하시면 네이버 검색을 열어 드려요."),
         (r"^(일어났어|깼어)$", "좋은 아침이에요. '오늘 뭐 해야 돼'라고 하시면 오늘 일정과 할 일을 알려 드려요."),
         (r"^(출근했어)$", "출근하셨네요. 오늘도 힘내세요."),
         (r"^(퇴근할게|퇴근한다|퇴근했어)$", "수고하셨어요, 정결 님."),
@@ -2628,6 +2634,34 @@ class Thinker:
             return Outcome(False, f"날씨를 못 가져왔어요 (인터넷 연결 확인): {e}")
         return Outcome(True, r["text"])
 
+    def _do_worktime(self, a, u, text) -> Outcome:
+        """'퇴근까지 얼마나 남았어': 정결 님이 말한 퇴근 시간(기억)으로만 셈. 짐작하지 않음."""
+        from datetime import datetime as dt_
+
+        from jarvis.mind.understand import korean_numbers
+
+        hit = None
+        for f in self.memory.facts("퇴근", k=10):
+            if "퇴근" not in f:
+                continue
+            m = re.search(r"(오전|오후|저녁|밤)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?", korean_numbers(f))
+            if m:
+                h = int(m.group(2)) % 24
+                if m.group(1) in ("오후", "저녁", "밤") and h < 12:
+                    h += 12
+                elif not m.group(1) and 1 <= h <= 9:
+                    h += 12   # '6시 퇴근': 아침 6시 퇴근은 드물어서 저녁으로 (말에 오전이 있으면 오전)
+                hit = (h, 30 if m.group(3) == "반" else int(m.group(4) or 0), f)
+                break
+        if not hit:
+            return Outcome(False, "퇴근 시간을 아직 몰라요. '나 6시 퇴근이야 기억해'라고 하시면 다음부터 셈해 드려요.")
+        now = dt_.now()
+        end = now.replace(hour=hit[0], minute=hit[1], second=0, microsecond=0)
+        if end <= now:
+            return Outcome(True, f"퇴근 시간({end:%H:%M})이 지났어요. 수고하셨어요.")
+        mins = int((end - now).total_seconds() // 60)
+        return Outcome(True, f"{end:%H:%M} 퇴근까지 {mins // 60}시간 {mins % 60}분 남았어요 (기억한 말: {hit[2]}).")
+
     def _do_notyet(self, a, u, text) -> Outcome:
         """아직 만들지 않은 일: 언어 부품이 지어내지 않게 규칙으로 바로 못 한다고 답함."""
         return Outcome(False, str(a.get("say") or "그건 아직 못 해요."))
@@ -4382,6 +4416,12 @@ class Thinker:
     def _do_activity(self, a, u, text) -> Outcome:
         from jarvis.mind.screenlog import day_summary
 
+        if a.get("week"):   # '이번 주에 뭐 했어': 월요일부터 오늘까지 남은 날만
+            from datetime import date as d_
+
+            parts = [day_summary(self.memory, days_ago=k) for k in range(d_.today().weekday(), -1, -1)]
+            parts = [p for p in parts if "활동이 없어요" not in p]
+            return Outcome(True, "\n".join(parts) if parts else "이번 주에 남긴 화면 활동이 없어요 ('보고 배우기'가 켜져 있어야 남아요).")
         return Outcome(True, day_summary(self.memory, days_ago=int(a.get("days_ago") or 0)))
 
     # --- 방송 공지 초안 ---------------------------------------------------------
