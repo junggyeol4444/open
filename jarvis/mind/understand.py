@@ -631,6 +631,10 @@ def rule_understand(text: str) -> dict:
     if st:
         out.update(intent="style", args=st)
         return out
+    if re.search(r"(멈춘|멈췄던|그만한|그만했던|하다\s*만|하다가\s*만|중단한|끊긴)\s*(거|것|일|화면\s*조작)\S*\s*(이어서|계속|마저|다시)", t) \
+            or re.search(r"(화면\s*조작|누르던|하던\s*화면)\S*\s*(이어서|계속|마저)", t):
+        out.update(intent="agent_resume", args={})
+        return out
     if re.search(r"(아까|방금|지난번|전에|저번에)\s*(한|했던|해\s*준|해준)\s*(거|것|일|화면\s*조작)\S*\s*(다시|한\s*번\s*더|또)", t):
         out.update(intent="agent_redo", args={})
         return out
@@ -968,7 +972,8 @@ def rule_understand(text: str) -> dict:
         out.update(intent="pagewatch", args={"op": op, "url": url.group(0) if url else "",
                                                "hours": int(hours.group(1)) if hours else 3})
         return out
-    if _FREE.search(t):
+    if _FREE.search(t) or (re.search(r"(비어\s*(있어|있나|있니|있는지|있을까|있어요)|비었어|한가해|한가한가|시간\s*괜찮)", t)
+                           and re.search(r"(오늘|내일|낼|모레|글피|요일|이번\s*주|다음\s*주|담주|\d{1,2}\s*일|오전|오후|저녁|아침)", t)):
         out.update(intent="free_time", args={})
         return out
     if _ACTIVITY.search(t):
@@ -1118,6 +1123,11 @@ def rule_understand(text: str) -> dict:
         return out
     if _FILE.search(t) and re.search(r"(찾아|어디|있어\?|찾기)", t):
         out.update(intent="find_file", args=find_file_args(t))
+        return out
+    m = re.search(r"^(.+?)\s*(\d{1,3})\s*(분|시간)\s*전에\s*(미리\s*)?(알려|알림|말해|깨워)", t)
+    if m and not re.search(r"(매일|매주|마다)", t):   # '회의 30분 전에 알려줘': 그 일정만 따로
+        n = int(m.group(2)) * (60 if m.group(3) == "시간" else 1)
+        out.update(intent="calendar", args={"op": "remind_before", "minutes": n, "src": m.group(1).strip(), "text": t})
         return out
     if move_args(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=move_args(t))

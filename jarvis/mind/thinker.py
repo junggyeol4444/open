@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume",
 ]
 
 
@@ -198,6 +198,9 @@ class Thinker:
             h = self._home_by_name(text)
             if h is not None:
                 return h
+        if u["intent"] == "chat" and self.agent.last_stopped is not None \
+                and re.search(r"(아까|방금|하던)\s*(하던)?\s*(거|것|일)\S*\s*(이어서|계속|마저)", text):
+            u = {**u, "intent": "agent_resume", "args": {}}   # 멈춘 화면 조작이 있을 때만 '하던 거 이어서'를 그 뜻으로
         # 규칙으로 분명히 잡힌 건 그대로 쓰고, 애매한 대화만 언어 부품에게 맡긴다
         if u["intent"] != "chat":
             return u
@@ -259,7 +262,11 @@ class Thinker:
     last_chat = None   # (정결 님 말, 자비스 대답, 시각): 바로 다음에 고쳐 주시면 다시 대답
     pending_remember = None   # (기억할지 물어본 정결 님 말, 시각)
 
+    said_now = None    # (이번 말, 시각)
+    said_before = None   # (바로 앞에 하신 말, 시각): '방금 말한 거 기억해줘'
+
     def handle_one(self, text: str) -> str:
+        self.said_before, self.said_now = self.said_now, (text.strip(), time.time())
         self.last_input_time = time.time()
         self.wm.push("user", text, 0.7)
         if self.pending_remember is not None:
@@ -513,7 +520,14 @@ class Thinker:
         return Outcome(True, str(lang.call(mode="chat", text=text, context=self._context_for_chat(text), **kw)))
 
     def _do_remember(self, a, u, text) -> Outcome:
+        import re as re_
+
         fact = (a.get("fact") or u.get("goal") or text).strip()
+        if re_.fullmatch(r"(방금|아까|조금\s*전에?|좀\s*전에?|앞에서|지금)?\s*(내가|제가)?\s*(말한|한\s*말|얘기한|이야기한|한)\s*(거|것|말|얘기|내용)?|그거|그\s*말|그\s*얘기", fact):
+            prev = self.said_before
+            if prev is None or time.time() - prev[1] > 600 or not prev[0] or re_.search(r"기억", prev[0]):
+                return Outcome(False, "바로 앞에 하신 말을 못 찾았어요. 기억할 내용을 직접 말씀해 주세요 (예: '기억해줘: 난 매운 거 못 먹어').")
+            fact = prev[0]
         if not fact:
             return Outcome(False, "무엇을 기억할지 말씀해 주세요.")
         self.memory.add("fact", fact, meta={"fact": fact, "remember": True}, importance=1.0)
@@ -939,6 +953,43 @@ class Thinker:
         return Outcome(True, f"{to} 에게 메일을 보냈어요. (제목: {subject or '(제목 없음)'})")
 
     # --- 일정 ------------------------------------------------------------
+    def _calendar_remind_before(self, hub, a) -> Outcome:
+        """'회의 30분 전에 알려줘': 그 일정 하나만 말한 시간 전에 알림 (모든 일정 15분 전 알림과 따로)."""
+        import re as re_
+        from datetime import timedelta as td_
+
+        from jarvis.mind.when import day_range, ko_day, parse_when
+
+        src = str(a.get("src") or "")
+        n = int(a.get("minutes") or 0)
+        if not (1 <= n <= 7 * 24 * 60):
+            return Outcome(False, "몇 분 전에 알려 드릴지 말씀해 주세요.")
+        sw = parse_when(src)
+        if sw.day or sw.range_start:
+            start, end = day_range(sw)
+        else:
+            start, end = _dt_now(), _dt_now() + td_(days=14)
+        title = re_.sub(r"\s*(일정|약속|스케줄)\s*(을|를|은|는|이|가)?\s*$", "", self._event_title(src)).strip()
+        items = [e for e in hub.call(op="events", start=start, end=end)["items"] if not e.get("all_day") and _dt_iso(e["start"]) > _dt_now()]
+        if sw.has_time:
+            items = [e for e in items if _dt_iso(e["start"]).strftime("%H:%M") == sw.start.strftime("%H:%M")]
+        cands = [e for e in items if title and (title in e["title"] or e["title"] in title)] if title else []
+        if not cands:
+            return Outcome(False, f"'{title or src}' 일정을 못 찾았어요 (앞으로 2주, 하루 종일 일정은 빼고).")
+        if len(cands) > 1:
+            cands.sort(key=lambda e: e["start"])
+            if len({e["title"] for e in cands}) > 1:
+                return Outcome(False, "여러 개가 맞아요. 날짜나 제목을 더 자세히 말해 주세요.\n" + self._events_text(cands, start, end))
+            cands = cands[:1]   # 같은 제목이 여러 번이면 가장 가까운 것
+        e = cands[0]
+        s = _dt_iso(e["start"])
+        due = s - td_(minutes=n)
+        if due <= _dt_now():
+            return Outcome(False, f"'{e['title']}'은(는) {ko_day(s)} {s:%H:%M} 시작이라 그만큼 전은 이미 지났어요.")
+        span = f"{n // 60}시간" if n % 60 == 0 else f"{n}분"
+        self.memory.add_reminder(due.timestamp(), f"{span} 뒤 '{e['title']}' 시작 ({s:%H:%M})")
+        return Outcome(True, f"'{e['title']}' ({ko_day(s)} {s:%H:%M}) {span} 전인 {ko_day(due)} {due:%H:%M}에 알려 드릴게요.")
+
     def _calendar_move(self, hub, a) -> Outcome:
         """'내일 치과 일정 4시로 옮겨줘'. 늘 먼저 묻고 옮김. 길이는 그대로, 날을 말하지 않으면 원래 날 그대로."""
         import re as re_
@@ -1093,6 +1144,8 @@ class Thinker:
             return Outcome(True, f"{ev['account']}에 일정을 넣었어요: {ko_day(start)} {start:%H:%M}~{end:%H:%M} {title}")
         if a["op"] == "move":
             return self._calendar_move(hub, a)
+        if a["op"] == "remind_before":
+            return self._calendar_remind_before(hub, a)
         if a["op"] == "delete":
             start, end = day_range(w)
             title = self._event_title(text)
@@ -1742,6 +1795,10 @@ class Thinker:
         if cal is None:
             return Outcome(False, "연결된 일정이 없어요. `연결.bat` 2번에서 일정을 연결해 주세요.")
         start, end = day_range(parse_when(text))
+        # '내일 오후 비어 있어?' 처럼 때를 말하면 그때만 봄 (기본 9시~24시)
+        part = next(((k, h0, h1) for k, h0, h1 in (("오전", 9, 12), ("아침", 7, 12), ("오후", 12, 18), ("저녁", 18, 24), ("밤", 20, 24))
+                     if k in text), None)
+        h_lo, h_hi = (part[1], part[2]) if part else (9, 24)
         days = []
         d = start
         while d < end and len(days) < 7:
@@ -1750,7 +1807,8 @@ class Thinker:
         now = dt_.now()
         lines = []
         for d0 in days:
-            lo, hi = d0.replace(hour=9), d0.replace(hour=23, minute=59)
+            lo = d0.replace(hour=h_lo)
+            hi = d0.replace(hour=23, minute=59) if h_hi >= 24 else d0.replace(hour=h_hi)
             if d0.date() == now.date():
                 lo = max(lo, now.replace(second=0, microsecond=0))
             try:
@@ -1773,7 +1831,8 @@ class Thinker:
             allday = [e["title"] for e in evs if e.get("all_day")]
             txt = ", ".join(f"{a_:%H:%M}~{b_:%H:%M}" for a_, b_ in free) or "빈 시간 없음"
             lines.append(f"- {ko_day(d0)}: {txt}" + (f" (종일 일정: {', '.join(allday)})" if allday else ""))
-        return Outcome(True, "일정 사이 30분 넘게 빈 시간이에요 (9시~24시 기준):\n" + "\n".join(lines))
+        span = f"{part[0]} {h_lo}시~{h_hi}시" if part else "9시~24시"
+        return Outcome(True, f"일정 사이 30분 넘게 빈 시간이에요 ({span} 기준):\n" + "\n".join(lines))
 
     # --- 웹페이지 바뀜 알림 -------------------------------------------------------
     def _do_pagewatch(self, a, u, text) -> Outcome:
@@ -2351,6 +2410,21 @@ class Thinker:
         self.memory.add("fact", new, meta={"fact": new, "fixed_from": old}, importance=1.0)
         self.last_fact_list = []
         return Outcome(True, f"고쳤어요: '{old[:60]}' → '{new[:80]}' (예전 기억은 지우지 않고 '고쳐짐'으로 남겨 뒀어요)")
+
+    def _do_agent_resume(self, a, u, text) -> Outcome:
+        """'아까 멈춘 거 이어서 해줘': '그만'·마우스·'아니오'로 멈춘 화면 조작을 지금 화면에서 이어서 함."""
+        st = self.agent.last_stopped
+        if st is None or time.time() - st[2] > 6 * 3600:
+            return Outcome(False, "멈춘 화면 조작이 없어요.")
+        goal, done, _ = st
+        if self._part(Kind.LANGUAGE) is None:
+            return Outcome(False, "여러 걸음 화면 조작은 언어 부품(Ollama)이 켜져 있어야 해요.")
+        if not self.gate.allow("computer_task", f"멈췄던 화면 조작 이어서 하기: {goal}"):
+            return Outcome(False, "알겠어요, 이어서 하지 않았어요.")
+        self.gate.stopped = False   # 마우스로 멈춘 것도 말로 이어서 하라고 하셨으니 풂
+        r = self.agent.run(goal, done_before=done)
+        body = "\n".join(r.steps) or "(한 일 없음)"
+        return Outcome(r.ok, f"'{goal}' 이어서 했어요: {r.reason}\n{body}" if r.ok else f"'{goal}' 이어서 하다가 멈췄어요: {r.reason}\n{body}")
 
     def _do_agent_redo(self, a, u, text) -> Outcome:
         """'아까 한 거 다시 해줘': 마지막으로 끝까지 해낸 화면 조작의 목표와 걸음을 보여 주고, 다시 할지 묻는다.

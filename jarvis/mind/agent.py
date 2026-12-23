@@ -43,6 +43,7 @@ class ComputerAgent:
         self.cancel = threading.Event()   # 채팅 창에서 '그만'이라고 하면 켜짐
         self.declined_pick = False
         self.running = False
+        self.last_stopped = None   # (목표, 한 걸음들, 시각): '그만'·마우스·'아니오'로 멈춘 일 ('아까 멈춘 거 이어서 해줘')
 
     def _tell(self, line: str) -> None:
         if self.on_step is not None:
@@ -109,24 +110,33 @@ class ComputerAgent:
             return True, ""
         return bool(r.get("ok", True)), str(r.get("why", ""))
 
-    def run(self, goal: str) -> AgentResult:
+    _STOP_REASONS = ("'그만'이라고 하셔서", "마우스를 잡으셔서", "아니라고 하셔서")
+
+    def run(self, goal: str, done_before: list[str] | None = None) -> AgentResult:
+        import time as _t
+
         self.cancel.clear()
         self.declined_pick = False
         self.running = True
         try:
-            return self._run(goal)
+            r = self._run(goal, done_before or [])
         finally:
             self.running = False
+        stopped_by_user = not r.ok and any(w in r.reason for w in self._STOP_REASONS)
+        self.last_stopped = (goal, r.steps[-12:], _t.time()) if stopped_by_user else None
+        return r
 
-    def _run(self, goal: str) -> AgentResult:
+    def _run(self, goal: str, done_before: list[str]) -> AgentResult:
         from jarvis.parts.screen import ScreenWatcher
 
         lang = self.reg.get(Kind.LANGUAGE)
         hand = self.reg.get(Kind.ACT)
         hand.gate = self.gate
         steps: list[str] = []
+        before = ("\n\n멈추기 전에 이미 한 걸음 (화면을 다시 보고 남은 것만 해):\n" + "\n".join(done_before[-8:])) if done_before else ""
         recipe = self.recipe_for(goal)
         hint = ("\n\n전에 비슷한 일을 끝까지 했던 걸음 (참고만, 화면이 다르면 따르지 마):\n" + "\n".join(recipe[:12])) if recipe else ""
+        hint = before + hint
         recent: list[tuple] = []
         rechecks = 0
         for i in range(self.max_steps):
