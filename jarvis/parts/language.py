@@ -21,7 +21,7 @@ INTENTS = [
     "remember", "forget", "remind", "feedback", "act",
     "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
-    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands",
+    "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned",
 ]
 
 _UNDERSTAND = (
@@ -94,6 +94,7 @@ _UNDERSTAND = (
     'help(자비스가 할 수 있는 말 목록 보여 주기): args {}. '
     'window_list(앞 창 이름이나 열린 창 이름 목록 보기만): args {"front": true|false}. '
     'last_commands(정결 님이 방금·마지막으로 시킨 말 보기): args {"n": 3}. '
+    'learned(자비스가 기억하거나 배운 것, 정결 님이 고쳐 준 것 보기): args {}. '
     'usage_stats(정결 님이 요즘 자주 시킨 일의 종류와 횟수): args {"days": 7}. '
     'nickname(별명 배우기·보기·빼기, 정결 님이 직접 정한 별명만): args {"op": "set"|"list"|"remove", "alias": 별명, "target": 원래 이름}. '
     'snooze(바로 앞에 울린 알림을 N분 뒤에 다시): args {"minutes": 분}. '

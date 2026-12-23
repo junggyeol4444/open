@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned",
 ]
 
 
@@ -682,6 +682,36 @@ class Thinker:
         lines += [f"- {dt_.fromtimestamp(e.t):%m-%d %H:%M} {e.context[:100]}" for e in eps]
         return Outcome(True, "\n".join(lines))
 
+    def _do_learned(self, a, u, text) -> Outcome:
+        """'뭐 배웠어', '내가 고쳐준 거 뭐야': 남겨 둔 것을 그대로 (지어내지 않음)."""
+        from datetime import datetime as dt_
+
+        out = []
+        rows = self.memory.fact_rows(limit=5)
+        if rows:
+            out.append("최근 기억한 것:")
+            out += [f"- {dt_.fromtimestamp(t):%m-%d} {txt[:80]}" for _, t, txt in rows]
+        fixed = self.memory.fixed_facts(limit=3)
+        if fixed:
+            out.append("정결 님이 고쳐 준 기억:")
+            out += [f"- '{old[:40]}' → '{new[:40]}'" for old, new, _ in fixed]
+        n_fix, last_fix = 0, []
+        if self.data_dir is not None:
+            from jarvis.mind.corpus import read
+
+            for r in read(self.data_dir, "fix"):
+                n_fix += 1
+                last_fix = (last_fix + [r])[-3:]
+        if n_fix:
+            out.append(f"고쳐 주신 대답 {n_fix}개 (다음 학습 때 더 무겁게 배워요). 최근 것:")
+            out += [f"- '{str(r.get('user', ''))[:40]}' → 고쳐 주신 말 '{str(r.get('note', ''))[:40]}'" for r in reversed(last_fix)]
+        pend = list(getattr(self.learner, "pending", []) or [])
+        if pend:
+            out.append("답을 못 해서 배우려고 적어 둔 주제: " + ", ".join(pend[:5]))
+        if not out:
+            return Outcome(True, "아직 기억하거나 배운 게 없어요. '기억해줘: ~'라고 하시거나 틀린 대답을 고쳐 주시면 남겨 둬요.")
+        return Outcome(True, "\n".join(out))
+
     def _do_usage_stats(self, a, u, text) -> Outcome:
         """'요즘 나 뭐 많이 시켰어': 종류와 횟수만 (말 내용은 보여 주지 않음)."""
         from jarvis.mind.usage import report
@@ -1052,6 +1082,36 @@ class Thinker:
             else:
                 what = "최근 7일 동안 안 읽은 메일"
             return Outcome(not (r["errors"] and not r["count"]), f"{what}은 {r['count']}통이에요." + err)
+        if op == "day":   # '어제 온 메일 보여줘', '이번 주 메일': 그 기간 전부. 서버 날짜 검색(BEFORE)은 안 쓰고 메일 날짜로 골라냄
+            from datetime import datetime as dt_, timedelta as td_
+
+            today = dt_.now().date()
+            when = a.get("when", "today")
+            if when == "week":
+                first = today - td_(days=today.weekday())
+                days, label = (today - first).days + 1, "이번 주"
+                keep = {(first + td_(days=i)).strftime("%m-%d") for i in range(days)}
+            else:
+                back = {"today": 0, "yesterday": 1, "2days": 2}.get(when, 0)
+                days, label = back + 1, {"today": "오늘", "yesterday": "어제", "2days": "그저께"}[when if when in ("today", "yesterday", "2days") else "today"]
+                keep = {(today - td_(days=back)).strftime("%m-%d")}
+            r = hub.call(op="recent", limit=60, unread_only=False, days=days + 1)
+            items = [i for i in r["items"] if str(i.get("date", ""))[:5] in keep]
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not items:
+                return Outcome(not r["errors"], f"{label} 온 메일이 없어요." + err)
+            items = sorted(items, key=lambda i: str(i.get("date", "")), reverse=True)[:20]
+            return Outcome(True, self._mail_list_text(items, f"{label} 온 메일 {len(items)}통 (읽은 것 포함)") + err)
+        if op == "attach_list":   # '2번 메일 첨부 파일 뭐야': 이름만 (저장하지 않음, 메일을 읽음으로 바꾸지 않음)
+            m = self._mail_pick(int(a.get("number", 0)))
+            if m is None:
+                return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            full = hub.call(op="read", account=m["account"], uid=m["uid"])
+            names = full.get("attachments") or []
+            if not names:
+                return Outcome(True, f"{a.get('number')}번 메일에는 첨부 파일이 없어요.")
+            return Outcome(True, f"{a.get('number')}번 메일 첨부 파일 {len(names)}개:\n" + "\n".join(f"- {n}" for n in names)
+                           + f"\n저장하려면 '{a.get('number')}번 메일 첨부 파일 저장해줘'라고 해 주세요.")
         if op == "info":   # '2번 메일 누가 보냈어': 보여 드린 목록에서만 (서버에 다시 묻지 않음)
             m = self._mail_pick(int(a.get("number", 0)))
             if m is None:
@@ -1415,6 +1475,10 @@ class Thinker:
             s = _dt_iso(e["start"])
             when = ko_day(s) + (" 하루 종일" if e.get("all_day") else f" {s:%H:%M}")
             more = f" (그 뒤로 {len(items) - 1}개 더 있어요)" if len(items) > 1 else ""
+            if a.get("remain"):   # '다음 회의까지 얼마나 남았어'
+                mins = int((s - now).total_seconds() // 60)
+                left = "지금 진행 중이에요" if mins < 0 else (f"{mins}분 남았어요" if mins < 120 else (f"{mins // 60}시간 {mins % 60}분 남았어요" if mins < 2880 else f"{mins // 1440}일 남았어요"))
+                return Outcome(True, f"'{word}' 일정까지 {left}: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + err)
             return Outcome(True, f"'{word}' 일정: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + more + err)
         if a["op"] == "next":
             from datetime import datetime as dt_, timedelta as td_
@@ -1445,9 +1509,33 @@ class Thinker:
             err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             head = f"{span} " + (f"'{word}' 들어간 " if word else "") + f"일정 {len(items)}개예요."
             return Outcome(not (r["errors"] and not r["items"]), head + ("\n" + self._events_text(items, start, end) if items else "") + err)
+        if a["op"] == "now":   # '지금 진행 중인 일정 뭐야': 지금 시각에 걸친 것만
+            from datetime import datetime as dt_, timedelta as td_
+
+            now = dt_.now()
+            day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            r = hub.call(op="events", start=day0, end=day0 + td_(days=1))
+            cur = [e for e in r["items"] if not e.get("all_day") and _dt_iso(e["start"]) <= now < _dt_iso(e["end"])]
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not cur:
+                return Outcome(not r["errors"], "지금 진행 중인 일정은 없어요." + err)
+            lines = [f"지금 진행 중인 일정 {len(cur)}개:"] + [f"- {_dt_iso(e['start']):%H:%M}~{_dt_iso(e['end']):%H:%M} {e['title']} "
+                                                       f"(끝나기까지 {max(1, int((_dt_iso(e['end']) - now).total_seconds() // 60))}분)" for e in cur]
+            return Outcome(True, "\n".join(lines) + err)
         if a["op"] == "list":
             start, end = day_range(w)
+            if a.get("after_now"):   # '오늘 남은 일정': 지금 이후 (진행 중인 것 포함)
+                from datetime import datetime as dt_
+
+                start = max(start, dt_.now().replace(second=0, microsecond=0))
             r = hub.call(op="events", start=start, end=end)
+            if a.get("after_now"):
+                from datetime import datetime as dt_
+
+                now = dt_.now()
+                r = {**r, "items": [e for e in r["items"] if _dt_iso(e["end"]) > now]}
+                if not r["items"] and not r["errors"]:
+                    return Outcome(True, "남은 일정이 없어요.")
             if a.get("word"):   # '내일 일정 중에 회의만 보여줘'
                 r = {**r, "items": [e for e in r["items"] if a["word"] in e["title"]]}
                 if not r["items"] and not r["errors"]:
@@ -1584,17 +1672,25 @@ class Thinker:
         (문 잠금 같은 위험한 기기는 그때 물어봄)."""
         from datetime import datetime as dt_
 
-        n = int(a["delay_min"])
-        if not (1 <= n <= 24 * 60):
-            return Outcome(False, "1분에서 24시간 사이로 말씀해 주세요.")
+        if "at_ts" in a:   # '10시에 꺼줘': 말한 시각 (오전·오후를 안 말하면 가장 가까운 때)
+            due = float(a["at_ts"])
+            if not (30 <= due - time.time() <= 48 * 3600):
+                return Outcome(False, "그 시각은 이미 지났거나 너무 멀어요. 지금부터 48시간 안의 시각으로 말씀해 주세요 (바로 하지 않았어요).")
+        else:
+            n = int(a["delay_min"])
+            if not (1 <= n <= 24 * 60):
+                return Outcome(False, "1분에서 24시간 사이로 말씀해 주세요.")
+            due = time.time() + n * 60
         cmd = str(a.get("command") or "").strip()
-        due = time.time() + n * 60
         names = ", ".join(d.name for d in found[:3])
         if not self.gate.allow("home_schedule", f"{dt_.fromtimestamp(due):%H:%M}에 '{cmd}' 하기 예약 ({names})"):
             return Outcome(False, "알겠어요, 예약하지 않았어요.")
         sid = self.memory.add_schedule("task", cmd, f"once:{int(due)}", due)
         risky = any(d.risky for d in found)
-        return Outcome(True, f"{dt_.fromtimestamp(due):%H:%M}에 '{cmd}' 할게요 ({names}). 예약 {sid}번, 취소는 /예약취소 {sid}."
+        from jarvis.mind.when import ko_day
+
+        when = f"{ko_day(dt_.fromtimestamp(due))} {dt_.fromtimestamp(due):%H:%M}" if "at_ts" in a else f"{dt_.fromtimestamp(due):%H:%M}"
+        return Outcome(True, f"{when}에 '{cmd}' 할게요 ({names}). 예약 {sid}번, 취소는 /예약취소 {sid}."
                        + (" 위험할 수 있는 기기라 그때 한 번 더 여쭤볼게요." if risky else ""))
 
     def _do_home(self, a, u, text) -> Outcome:
@@ -1635,7 +1731,7 @@ class Thinker:
         if not found:
             return Outcome(False, f"'{a.get('device', '')}' 기기를 못 찾았어요. '집 기기 목록 보여줘'로 이름을 확인해 주세요."
                            + ("\n" + "; ".join(errors) if errors else ""))
-        if a.get("delay_min"):
+        if a.get("delay_min") or "at_ts" in a:
             return self._home_later(a, found)
         if len(found) > 1 and not re.search(r"((^|\s)다(\s|$)|전부|모두|모든)", text):   # '다시'의 '다'는 아님
             return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))

@@ -450,7 +450,7 @@ class MailHub(Part):
                         got = b.recent(limit=400, unread_only=False, days=int(kw.get("days", 14)))
                         items += [i for i in got if who and who in i.sender.lower().replace(" ", "")][: kw.get("limit", 10)]
                     elif op == "recent":
-                        items += b.recent(limit=kw.get("limit", 10), unread_only=kw.get("unread_only", True))
+                        items += b.recent(limit=kw.get("limit", 10), unread_only=kw.get("unread_only", True), days=int(kw.get("days", 7)))
                     else:
                         items += b.search(kw.get("query", ""), limit=kw.get("limit", 10))
                 except Exception as e:

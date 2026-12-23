@@ -491,6 +491,8 @@ def mail_args(t: str) -> dict:
     m = re.search(r"(\d+)\s*번\s*(메일|이메일)?", t)
     if m and re.search(r"요약", t):
         return {"op": "read", "number": int(m.group(1)), "summary": True}
+    if m and re.search(r"첨부", t) and re.search(r"(뭐|뭔지|무슨|어떤|목록|이름|있어|있나|몇\s*개|보여|알려)", t) and not re.search(r"(저장|받아|내려\s*받|다운|열어)", t):
+        return {"op": "attach_list", "number": int(m.group(1))}
     if m and re.search(r"(누가|누구|보낸\s*사람|언제|몇\s*시|며칠|제목\s*(이|은|뭐|알려))", t) and not re.search(r"(답장|회신|보내\s*줘|첨부)", t):
         return {"op": "info", "number": int(m.group(1))}
     if re.search(r"(몇\s*(개|통|건|개나|통이나)|얼마나\s*(왔|있|쌓))", t) and not re.search(r"(보낸\s*(메일|이메일)|첨부)", t):
@@ -533,6 +535,10 @@ def mail_args(t: str) -> dict:
         q = _MAIL.sub("", t)
         q = re.sub(r"(에서|중에|관련|온|받은|찾아\S*|검색\S*|줘|좀)", " ", q)
         return {"op": "search", "query": re.sub(r"\s+", " ", q).strip(" .,")}
+    dm = re.search(r"(오늘|어제|그저께|그제|이번\s*주)\s*(에)?\s*(온|받은|들어온|도착한)?\s*(메일|이메일)", t)
+    if dm and not re.search(r"(안\s*읽은|읽지\s*않은)", t):   # '어제 온 메일 보여줘': 그날 온 것 전부 (읽은 것도)
+        w = dm.group(1).replace(" ", "")
+        return {"op": "day", "when": {"오늘": "today", "어제": "yesterday", "그저께": "2days", "그제": "2days"}.get(w, "week")}
     m = re.search(r"^(.+?)\s*(한테서|에게서|에서|으로부터|한테|에게|이|가|님|씨)?\s*(온\s*|보낸\s*)?(메일|이메일)\s*(왔|있|온\s*거|없|와\s*있|들어왔)", t)
     if m:
         who = re.sub(r"(님|씨)$", "", m.group(1).strip(" ,."))
@@ -579,6 +585,15 @@ def calendar_args(t: str) -> dict:
     if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
         return {"op": "conflicts", "text": t}
     if not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제|옮겨)", t):
+        if re.search(r"(지금|현재)\s*(진행\s*중|하는\s*중|하고\s*있는)\S*\s*(일정|약속|회의|미팅)|지금\s*(무슨|어떤)\s*(일정|회의)", t):
+            return {"op": "now", "text": t}
+        if re.search(r"(남은|남아\s*있는|아직\s*안\s*한|이따가?|앞으로\s*있는)\s*(일정|약속|스케줄|회의)", t):
+            return {"op": "list", "after_now": True, "text": t}
+        m = re.search(r"^(?:다음|그\s*다음)?\s*(.+?)\s*(?:일정|약속)?\s*(?:까지|시작까지)\s*(?:얼마나|몇\s*(?:분|시간))\s*(?:남았|남아|있어|걸려)", t)
+        if m and not re.fullmatch(r"(일정|약속|스케줄|퇴근|점심|저녁|방송|오늘|내일)", m.group(1).strip()):
+            return {"op": "find", "word": m.group(1).strip(), "remain": True, "text": t}
+        if re.search(r"(다음\s*(일정|약속|스케줄))\S*\s*까지\s*(얼마나|몇)", t):
+            return {"op": "next", "text": t}
         m = re.search(r"(?:일정\s*(?:중에|중|에서)\s*)?(\S+?)\s*(?:일정)?\s*만\s*(보여|알려|골라)", t)
         if m and m.group(1) not in ("일정", "오늘", "내일", "이번", "주"):
             return {"op": "list", "word": m.group(1).strip(), "text": t}
@@ -602,6 +617,38 @@ def calendar_args(t: str) -> dict:
     if re.search(r"(취소|지워|삭제|빼\s*줘|없애)", t):
         return {"op": "delete", "text": t}
     return {"op": "list", "text": t}
+
+
+_AT = re.compile(r"((?:오늘|내일|낼|모레)\s*)?((?:오전|오후|아침|저녁|밤|새벽|낮)\s*)?(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?\s*(?:에|쯤에?|쯤|정각에?|되면)?\s*")
+
+
+def at_time(t: str, now=None):
+    """'10시에', '밤 10시에', '내일 아침 7시 반에' -> (그 시각 timestamp, 시각 말을 뺀 나머지). 오전·오후를 안 말하면 지금부터 가장 가까운 때."""
+    from datetime import datetime, timedelta
+
+    m = _AT.search(t)
+    if not m:
+        return None
+    now = now or datetime.now()
+    day, part, h = (m.group(1) or "").strip(), (m.group(2) or "").strip(), int(m.group(3))
+    mi = 30 if m.group(5) else int(m.group(4) or 0)
+    if h > 24 or mi > 59:
+        return None
+    base = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days={"오늘": 0, "내일": 1, "낼": 1, "모레": 2}.get(day, 0))
+    if part in ("오전", "아침", "새벽"):
+        hours = [h % 12]
+    elif part in ("오후", "저녁", "밤", "낮"):
+        hours = [24 if (part == "밤" and h == 12) else (h if h >= 12 else h + 12)]
+    elif h >= 13 or h == 0:
+        hours = [h]
+    else:
+        hours = [h % 12, h % 12 + 12]   # '10시': 10시와 22시 중 지금부터 가까운 쪽
+    cands = sorted(base + timedelta(hours=hh, minutes=mi) for hh in hours)
+    if not day:
+        cands += [c + timedelta(days=1) for c in cands]
+    future = [c for c in cands if c > now]
+    rest = re.sub(r"\s+", " ", (t[:m.start()] + " " + t[m.end():]).strip())
+    return (future[0].timestamp() if future else 0.0), rest   # 0: 이미 지난 시각 (바로 하지 않고 다시 말해 달라고 함)
 
 
 _DELAY = re.compile(r"(\d{1,4})\s*(분|시간)\s*(뒤|후|있다가|지나면|지나서)\s*(에)?\s*")
@@ -907,6 +954,10 @@ def rule_understand(text: str) -> dict:
     sa = snap_args(t)
     if sa is not None:
         out.update(intent="window_snap", args=sa)
+        return out
+    if re.search(r"((뭐|뭘|무엇을?|무슨\s*걸?)\s*(새로\s*|요즘\s*|좀\s*)?배웠|배운\s*(거|것|게)\s*(뭐|있|알려|보여|좀)|(내가|제가)\s*고쳐\s*(준|줬던|준\s*거|줬)\S*\s*(거|것|게)?\s*(뭐|있|알려|보여)?)", t) \
+            and not re.search(r"(학교|수업|강의|학원|책|오늘\s*나|내가\s*뭐\s*배웠)", t):
+        out.update(intent="learned", args={})
         return out
     if re.search(r"((방금|아까|마지막으로|조금\s*전에|최근에)\s*(내가|제가)?\s*(뭐|뭘|무슨\s*(말|일|거))\s*(시켰|시킨|부탁|말했|했)|(내가|제가)\s*(마지막|방금|아까)\S*\s*(시킨|부탁한|말한)\s*(거|것|게|말)\S*\s*(뭐|뭐야|뭐였|알려))", t):
         out.update(intent="last_commands", args={"n": 3})
@@ -1448,6 +1499,10 @@ def rule_understand(text: str) -> dict:
             and not re.search(r"(날씨|방송|게임|영화|할\s*거|먹|하지|할까|하면)", t):
         out.update(intent="calendar", args={"op": "list", "text": t})
         return out
+    if re.search(r"(다음|그\s*다음)\s*\S+(\s*\S+)?\s*까지\s*(얼마나|몇\s*(분|시간))\s*(남았|남아)", t) \
+            or re.search(r"(남은|남아\s*있는|앞으로\s*있는)\s*(일정|약속|스케줄)|(지금|현재)\s*(진행\s*중|하는\s*중)\S*\s*(일정|회의|약속)", t):
+        out.update(intent="calendar", args=calendar_args(t))
+        return out
     if find_word(t) and not re.search(r"(메일|파일|택배|배송|기억)", t):   # '다음 치과 언제야'
         out.update(intent="calendar", args={"op": "find", "word": find_word(t), "text": t})
         return out
@@ -1464,6 +1519,12 @@ def rule_understand(text: str) -> dict:
         if h is not None and h.get("op") == "act":
             n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
             out.update(intent="home", args={**h, "delay_min": n, "command": rest})
+            return out
+    at = at_time(t) if not re.search(r"(매일|매주|마다|평일|주말마다)", t) else None
+    if at is not None:   # '거실 불 10시에 꺼줘': 그 시각에 한 번 (전에는 시각을 무시하고 바로 껐음)
+        h = home_args(at[1])
+        if h is not None and h.get("op") == "act" and not h.get("if_state"):
+            out.update(intent="home", args={**h, "at_ts": int(at[0]), "command": at[1]})
             return out
     h = home_args(t)
     if h is not None:
