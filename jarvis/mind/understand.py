@@ -1058,6 +1058,12 @@ def rule_understand(text: str) -> dict:
     if re.search(r"(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(번째|번\s*째)", t):
         t = ordinals(t)   # '첫 번째 메일 읽어줘' -> '1번 메일 읽어줘'
     out = {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}
+    if re.match(r"^(\d{1,2}\s*번\s*(메일\s*)?(에\s*)?)?(답장|회신)", t):   # '답장해줘 고맙습니다'가 고맙다는 말로 가지 않게
+        out.update(intent="mail", args=mail_args(t))
+        return out
+    if re.fullmatch(r"뭐라고\s*(요|했어|했지|그랬어)?\s*\??", t):
+        out.update(intent="repeat", args={})
+        return out
 
     m = _CODE.search(t)
     if m:

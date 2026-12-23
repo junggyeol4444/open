@@ -114,7 +114,8 @@ def _small_talk(text: str) -> str:
         (r"(너|넌|니)\s*(이름|누구|뭐야|정체)|이름이\s*뭐", "저는 자비스예요. 정결 님 PC에서 돌아가는 비서예요."),
         (r"^(잘\s*자|굿\s*나잇|좋은\s*밤|자러\s*갈게)", "안녕히 주무세요, 정결 님."),
         (r"^(미안|미안해|죄송)", "괜찮아요."),
-        (r"^(그만|그만해|됐어|조용히\s*해|쉿)$", "네, 알겠어요."),
+        (r"^(그만|그만해|됐어|조용히\s*해|쉿|멈춰)$", "네, 알겠어요."),
+        (r"^(도와줘|도와\s*줘|어떻게\s*해|뭐\s*해야\s*돼)$", "무엇을 도와 드릴까요? '뭐 할 수 있어'라고 하시면 할 수 있는 걸 보여 드려요."),
         (r"^(안녕|하이|반가워)$", "안녕하세요, 정결 님."),
         (r"^(수고했어|수고해|고생했어)", "정결 님도 수고하셨어요."),
     ]
@@ -320,10 +321,88 @@ class Thinker:
                         used = []   # 바꿔도 못 알아듣거나 뜻이 달라지면 원래 말 그대로
                     else:
                         text = new
+        fu = self._follow_up(text)
+        if fu:   # '안방도' -> '안방 불 켜줘' (앞 말에 이어서)
+            text = fu
         out = self._handle_one(text)
+        if fu and not out.startswith("("):
+            out += f"\n(앞 말에 이어서 '{fu}'로 알아들었어요)"
         if used:
             out += "\n(별명: " + ", ".join(f"'{a}' = {b}" for a, b in used) + ")"
         return out
+
+    def _follow_up(self, text: str) -> str | None:
+        """바로 앞(3분 안) 명령에 이어서 하는 짧은 말을 온전한 말로 바꿈. 못 바꾸면 None."""
+        ctx = getattr(self, "last_ctx", None)
+        if not ctx or time.time() - ctx[3] > 180:
+            return None
+        intent, args, prev, _ = ctx
+        pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
+        if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
+            return None
+        t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))
+        if re.fullmatch(r"(다시|한\s*번\s*더|또)\s*(해|해\s*줘|해줘|해\s*봐)", t):
+            return prev   # '다시 해': 앞 명령 그대로 (묻는 일은 다시 물음)
+        if intent == "home" and args.get("device"):
+            from jarvis.parts.home import KIND_WORDS
+
+            dev = str(args["device"])
+            kinds = [w for ws in KIND_WORDS.values() for w in ws]
+            m = re.fullmatch(r"(.{1,10}?)\s*(도|두)", t)
+            if m and dev in prev and not re.search(r"\d", m.group(1)):   # '안방도': 같은 것을 다른 기기에
+                other = m.group(1).strip()
+                kind = next((w for w in sorted(kinds, key=len, reverse=True) if dev.endswith(w)), "")
+                if kind and not any(w in other for w in kinds):
+                    other = f"{other} {kind}"
+                return prev.replace(dev, other, 1)
+            if not any(w in t.lower() for w in kinds) and re.search(r"(켜|꺼|끄|밝게|어둡게|밝기|\d\s*도|올려|내려|낮춰|높여|열어|닫아|잠가)", t):
+                t2 = re.sub(r"^(그거|그것|그것도|그|이거)\s*", "", t)
+                t2 = re.sub(r"^다시\s+", "", t2)
+                if re.fullmatch(r"\d{1,2}(\.\d)?\s*도(로)?", t2):
+                    t2 = re.sub(r"도(로)?$", "도로 맞춰줘", t2)
+                m2 = re.fullmatch(r"밝기\s*(\d{1,3})\s*(%|퍼센트|프로)?\s*(으로|로)?", t2)
+                if m2:
+                    t2 = f"밝기 {m2.group(1)}%로 맞춰줘"
+                return f"{dev} {t2}"
+        if intent == "calendar" and args.get("op") in ("list", None):
+            from datetime import timedelta as td_
+
+            from jarvis.mind.when import parse_when
+
+            if re.fullmatch(r"(그\s*)?다음\s*날(은|는)?|그\s*다음(은|는)?", t):
+                w = parse_when(prev)
+                if w.day:
+                    d = w.day + td_(days=1)
+                    return f"{d.month}월 {d.day}일 일정"
+            m = re.fullmatch(r"(.{1,12}?)\s*(은|는|엔|에는)", t)
+            if m and parse_when(m.group(1)).day:
+                return f"{m.group(1)} 일정"
+        if intent == "mail":
+            m = re.fullmatch(r"(\d{1,2})\s*번\s*(은|는|도)?(\s*읽어\S*)?", t)
+            if m:
+                return f"{m.group(1)}번 메일 읽어줘"
+        if intent == "timer" and args.get("op") == "add" and args.get("seconds"):
+            secs = int(args["seconds"])
+            if re.fullmatch(r"(하나|한\s*개)\s*더(\s*맞춰\S*)?", t):
+                return f"{secs // 60}분 타이머" if secs % 60 == 0 else f"{secs}초 타이머"
+            m = re.fullmatch(r"(\d{1,3})\s*(분|초|시간)\s*(으로|로)\s*(바꿔|변경|해)\S*", t)
+            if m:
+                rows = self.memory.pending_reminders()
+                if rows:
+                    self.memory.cancel_reminder(max(rows, key=lambda r: r[0])[0])   # 방금 맞춘 것을 끄고 새로
+                return f"{m.group(1)}{m.group(2)} 타이머"
+        if intent == "todo" and args.get("op") == "add" and re.fullmatch(r"(그것도|그거|그것|그것두)\s*(끝|다\s*했어|했어|끝냈어|완료)", t):
+            rows = self.memory.todos()
+            if rows:
+                return f"{max(rows, key=lambda r: r[0])[1]} 다 했어"
+        if intent == "act" and args.get("op") == "open_app" and args.get("target"):
+            app = str(args["target"])
+            if re.fullmatch(r"(그거\s*|이거\s*)?(닫아|꺼|끄)\S*", t):
+                return f"{app} 닫아줘"
+            m = re.fullmatch(r"['\"“]?(.+?)['\"”]?\s*(이?라고\s*)?(써|쓰|입력|적어)\S*", t)
+            if m and re.fullmatch(r"(메모장|노트패드|notepad|워드패드|워드|한글|엑셀)", app, re.I):
+                return f"{app}에 {m.group(1).strip()} 적어줘"
+        return None
 
     def _handle_one(self, text: str) -> str:
         self.said_before, self.said_now = self.said_now, (text.strip(), time.time())
@@ -387,6 +466,8 @@ class Thinker:
         if action != "repeat":
             self.last_reply = (out.text, private)
         self.last_action_name = action   # '방금 한 거 되돌려줘'가 바로 앞 일이 집 기기였는지 볼 때
+        if out.ok and action not in ("chat", "repeat", "feedback", "recall", "help"):
+            self.last_ctx = (action, dict(u.get("args") or {}), text, time.time())   # '안방도', '모레는?' 같은 이어 말하기
         if action == "chat" and not private and is_self_statement(text) \
                 and not any(text.strip() in f for f in self.memory.facts(text, k=5)):
             self.pending_remember = (text.strip(), time.time())
