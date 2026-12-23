@@ -404,12 +404,22 @@ class Thinker:
         if intent == "home" and re.fullmatch(r"(방금|아까)\s*(거|것|그거)\s*(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
             return "방금 거 되돌려"   # 집 기기 바로 뒤의 '방금 거 취소'는 Ctrl+Z 가 아니라 그 기기 되돌리기
         pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
-        pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip())))   # 불 바로 뒤 '밝기 30으로'는 그 불 (화면 밝기가 아님)
+        pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip())))
+        pointing = pointing or (intent == "calendar" and bool(args.get("word")) and bool(re.match(r"^(그거|그것|그\s*일정|그\s*약속|거기)\s", text.strip())))
+        pointing = pointing or (intent not in ("agent", "browse", "agent_redo") and bool(re.fullmatch(r"(방금|아까)\s*(한\s*)?(거|것)\s*(다시|한\s*번\s*더)\s*(해|해\s*줘|해줘)?", text.strip().rstrip(".!? "))))
+        if intent == "home" and args.get("device") and re.match(r"^(그거|그것|걔)\s*(은|는)?\s*(몇\s*도|상태|켜져|꺼져|어때)", text.strip()):
+            return re.sub(r"^(그거|그것|걔)\s*(은|는)?\s*", str(args["device"]) + " ", text.strip(), count=1)   # 그거 몇 도야   # 불 바로 뒤 '밝기 30으로'는 그 불 (화면 밝기가 아님)
         if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
             return None
         t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))
-        if re.fullmatch(r"(다시|한\s*번\s*더|또)\s*(해|해\s*줘|해줘|해\s*봐)", t):
-            return prev   # '다시 해': 앞 명령 그대로 (묻는 일은 다시 물음)
+        if re.fullmatch(r"(다시|한\s*번\s*더|또)\s*(해|해\s*줘|해줘|해\s*봐)|(그거|그것|방금\s*(한\s*)?거)\s*(다시|한\s*번\s*더)(\s*(해|해\s*줘|해줘|해\s*봐))?", t):
+            return prev   # '다시 해', '그거 다시', '방금 한 거 다시 해': 앞 명령 그대로 (묻는 일은 다시 물음)
+        if intent == "mail" and re.fullmatch(r"(그거|그것|그\s*메일|이거|이\s*메일|방금\s*거)\s*(을|를)?\s*(좀\s*)?(요약|요약해\S*|정리해\S*|세\s*줄로\S*)", t):
+            return "방금 메일 요약해줘"
+        if intent == "calendar" and args.get("word"):   # '팀 회의 언제야' 다음 '그거 30분 미뤄줘', '거기 몇 시에 끝나'
+            m = re.match(r"^(그거|그것|그\s*일정|그\s*약속|거기)\s*(은|는|을|를)?\s+(.+)$", t)
+            if m:
+                return f"{args['word']} 일정 {m.group(3)}"
         if intent == "home" and args.get("device"):
             from jarvis.parts.home import KIND_WORDS
 
@@ -464,6 +474,13 @@ class Thinker:
             rows = self.memory.todos()
             if rows:
                 return f"{max(rows, key=lambda r: r[0])[1]} 다 했어"
+        if intent == "act" and args.get("op") in ("open_app", "open_url"):
+            m = re.match(r"^(거기서|거기에서|거기에|여기서|여기에|그\s*창에서|그\s*창에)\s+(.+)$", t)
+            if m and args.get("op") == "open_app" and re.fullmatch(r"(메모장|노트패드|notepad|워드패드|워드|한글|엑셀)", str(args.get("target", "")), re.I) \
+                    and re.search(r"(써|쓰|입력|적어)\S*$", m.group(2)):
+                t = m.group(2)   # '거기에 안녕 써': 앞의 '거기에'는 쓸 글이 아님
+            elif m:
+                return m.group(2)   # '크롬 열어' 다음 '거기서 네이버 열어' -> '네이버 열어'
         if intent == "act" and args.get("op") == "open_app" and args.get("target"):
             app = str(args["target"])
             if re.fullmatch(r"(그거\s*|이거\s*)?(닫아|꺼|끄)\S*", t):

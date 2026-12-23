@@ -1211,6 +1211,7 @@ def _casual(t: str) -> str:
     if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
         return t
     t = re.sub(r"(주셈|줘염|주세염|줘용|주라)\s*$", "줘", t)
+    t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
     t = re.sub(r"(볼륨|소리)\s*업\s*$", r"\1 키워줘", t)
     t = re.sub(r"(볼륨|소리)\s*다운\s*$", r"\1 줄여줘", t)
@@ -1222,6 +1223,9 @@ def _casual(t: str) -> str:
 
 def rule_understand(text: str) -> dict:
     t = _casual(text.strip())
+    m = re.fullmatch(r"(\d{1,2})\s*번\s*(거|것|할\s*일)?\s*(은|는|도)?\s*(다\s*)?(했어|끝냈어|끝났어|완료|완료했어|마쳤어)", ordinals(t).rstrip(".!? "))
+    if m:   # '첫 번째 거 했어' (ordinals 뒤 '1번 거 했어'): 할 일 번호
+        return {"intent": "todo", "goal": t, "topic": "할 일", "args": {"op": "done", "number": int(m.group(1))}, "feedback": 0}
     sa = _shop_args(t)
     if sa is not None:   # '장보기 목록에 계란 추가'
         return {"intent": "todo", "goal": t, "topic": "장보기", "args": sa, "feedback": 0}
