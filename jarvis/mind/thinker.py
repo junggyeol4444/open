@@ -2665,15 +2665,31 @@ class Thinker:
                 return Outcome(False, "몇 번 파일인지 모르겠어요. 먼저 '…파일 찾아줘'라고 해 주세요.")
             f = self.last_files[n - 1]
             if a["op"] == "open":
+                from jarvis.mind.mailattach import RISKY_EXT
+
+                if os.path.splitext(str(f.path))[1].lower() in RISKY_EXT:   # 실행 파일은 자비스가 열지 않음
+                    return Outcome(False, f"'{os.path.basename(str(f.path))}'은(는) 실행 파일이라 자비스가 열지 않아요. 믿을 수 있는 파일이면 직접 열어 주세요.")
                 if not self.gate.allow("open_file", f"파일 열기: {f.path}"):
                     return Outcome(False, "알겠어요.")
-                if not hasattr(os, "startfile"):
+                opener = getattr(self, "file_opener", None) or getattr(os, "startfile", None)   # 시험에서는 file_opener
+                if opener is None:
                     return Outcome(False, "파일 열기는 윈도우에서만 돼요.")
-                os.startfile(f.path)  # 윈도우가 정한 프로그램으로 엶
+                opener(str(f.path))  # 윈도우가 정한 프로그램으로 엶
                 return Outcome(True, f"열었어요: {os.path.basename(f.path)}")
             ask = re.sub(r"\d+\s*번\s*(파일|문서)?", "", str(a.get("task", text))).strip() or "이 파일을 요약해줘"
             return Outcome(True, self.handle_with_files(ask, [f.path]))
-        found, scanned = find(a.get("query", ""), a.get("exts") or [], a.get("days"), roots=self.file_roots)
+        roots = self.file_roots
+        dl_cfg = getattr(getattr(self.app, "cfg", None), "connect", None) and getattr(self.app.cfg.connect, "downloads_dir", "")
+        if roots is None and dl_cfg:
+            from pathlib import Path as P_
+
+            from jarvis.mind.findfile import default_roots
+
+            roots = default_roots() + ([P_(dl_cfg)] if P_(dl_cfg).is_dir() else [])   # 설정에서 바꾼 다운로드 폴더도
+        found, scanned = find(a.get("query", ""), a.get("exts") or [], a.get("days"), roots=roots)
+        if a.get("open_one") and len(found) == 1:   # '보고서 파일 열어줘': 하나만 맞으면 그걸 엶 (먼저 물음)
+            self.last_files = found
+            return self._do_find_file({"op": "open", "number": 1}, u, text)
         self.last_files = found
         if not found:
             return Outcome(False, f"못 찾았어요 (바탕 화면·다운로드·문서 등 {scanned:,}개 살펴봄).")
@@ -2920,9 +2936,34 @@ class Thinker:
             with open(d / f"{now:%Y-%m}.md", "a", encoding="utf-8") as fh:
                 fh.write(f"- {now:%Y-%m-%d %H:%M} {body}\n")
             return Outcome(True, f"메모했어요: {body}")
-        lines = []
+        lines, where = [], []
         for f in sorted(d.glob("*.md")) if d.exists() else []:
-            lines += [x for x in f.read_text(encoding="utf-8").splitlines() if x.startswith("- ")]
+            for i, x in enumerate(f.read_text(encoding="utf-8").splitlines()):
+                if x.startswith("- ") and not x.startswith("- (뺀 메모)"):
+                    lines.append(x)
+                    where.append((f, i))
+        if op == "drop":
+            shown = lines[-15:]
+            n = int(a.get("number", 0) or 0)
+            if a.get("all"):
+                pick = list(range(len(lines)))
+                if pick and not self.gate.allow("memo_drop_all", f"메모 {len(pick)}개를 모두 뺄까요? (파일에는 '뺀 메모'로 남아요)"):
+                    return Outcome(False, "알겠어요, 그대로 둘게요.")
+            elif 1 <= n <= len(shown):
+                pick = [len(lines) - len(shown) + n - 1]
+            else:
+                return Outcome(False, "몇 번 메모인지 모르겠어요. 먼저 '메모 보여줘'라고 해 주세요.")
+            if not pick:
+                return Outcome(False, "뺄 메모가 없어요.")
+            by_file = {}
+            for k in pick:
+                by_file.setdefault(where[k][0], []).append(where[k][1])
+            for f, idxs in by_file.items():
+                rows = f.read_text(encoding="utf-8").splitlines()
+                for i in idxs:
+                    rows[i] = "- (뺀 메모) " + rows[i][2:]
+                f.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            return Outcome(True, f"메모 {len(pick)}개를 뺐어요 (파일에는 '뺀 메모'로 남겨 둬요)" + (f": {lines[pick[0]][2:]}" if len(pick) == 1 else "."))
         if op == "find":
             words = [w for w in str(a.get("query") or "").split() if w]
             hit = [x for x in lines if all(w.lower() in x.lower() for w in words)]
@@ -2931,7 +2972,7 @@ class Thinker:
             return Outcome(True, f"찾은 메모 {len(hit)}개:\n" + "\n".join(hit[-15:]))
         if not lines:
             return Outcome(True, "아직 메모가 없어요.")
-        return Outcome(True, f"최근 메모 (모두 {len(lines)}개):\n" + "\n".join(lines[-15:]))
+        return Outcome(True, f"최근 메모 (모두 {len(lines)}개, '2번 메모 지워줘'로 빼기):\n" + "\n".join(f"{i}. {x[2:]}" for i, x in enumerate(lines[-15:], 1)))
 
     # --- 날짜 계산 -------------------------------------------------------------
     def _do_date_calc(self, a, u, text) -> Outcome:
@@ -3144,6 +3185,19 @@ class Thinker:
             files = sorted((f for f in d.iterdir() if f.is_file() and not f.name.startswith(".")), key=lambda f: f.stat().st_mtime, reverse=True)[:10]
             if not files:
                 return Outcome(True, "다운로드 폴더가 비어 있어요.")
+            if a.get("open"):   # '최근에 받은 파일 열어줘': 실행 파일이 아닌 것 중 가장 새 것
+                from jarvis.mind.mailattach import RISKY_EXT
+
+                f0 = files[0]
+                if f0.suffix.lower() in RISKY_EXT:
+                    return Outcome(False, f"가장 최근 파일 '{f0.name}'은(는) 실행 파일이라 자비스가 열지 않아요. 믿을 수 있는 파일이면 직접 열어 주세요.")
+                if not self.gate.allow("open_file", f"파일 열기: {f0}"):
+                    return Outcome(False, "알겠어요.")
+                opener = getattr(self, "file_opener", None) or getattr(__import__("os"), "startfile", None)
+                if opener is None:
+                    return Outcome(False, "파일 열기는 윈도우에서만 돼요.")
+                opener(str(f0))
+                return Outcome(True, f"'{f0.name}'을(를) 열었어요.")
             def size(n):
                 return f"{n / 1024 ** 3:.1f}GB" if n >= 1024 ** 3 else (f"{n / 1024 ** 2:.1f}MB" if n >= 1024 ** 2 else f"{max(1, n // 1024)}KB")
             return Outcome(True, "다운로드 폴더 새 파일 (최근 받은 것부터)\n" + "\n".join(
@@ -4055,7 +4109,7 @@ class Thinker:
         from jarvis.mind.fx import answer
 
         try:
-            out = answer(text, self.fx_get)
+            out = answer(a.get("text") or text, self.fx_get)
         except Exception as e:
             return Outcome(False, f"환율을 못 받아 왔어요: {e}")
         return Outcome(bool(out), out or "어떤 돈을 바꿀지 못 알아들었어요. 예: 100달러는 몇 원이야")

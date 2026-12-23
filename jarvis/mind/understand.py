@@ -80,7 +80,7 @@ _BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?�
 _ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일|어제|그저께|그제)\s*(내가\s*|나\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)|^(내가\s*|나\s*)?(방금\s*|아까\s*)?(뭐|무슨\s*일)\s*하고\s*있었(지|더라|어)")
 _VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말)")
 _RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
-_MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서)")
+_MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서|\d+\s*번\s*메모|메모\s*(를|을)?\s*(다|전부|모두)?\s*(지워|삭제|빼|없애))")
 _PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
 _PLUGIN = re.compile(r"플러그인\S*\s*(\S+\s*)?(빌드|컴파일|올려|배포|적용|넣어|설치)")
 _SCREEN_TR = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트|영어|일본어|중국어|말)?\S*\s*(번역|해석)")
@@ -1296,8 +1296,10 @@ def rule_understand(text: str) -> dict:
         return out
     from jarvis.mind.fx import parse as parse_fx
 
+    if re.fullmatch(r"(오늘|지금)?\s*환율\s*(좀|알려\S*|어때|얼마)?\s*\??", t.strip()):
+        t = "달러 환율"   # '오늘 환율': 달러 기준
     if parse_fx(t) is not None and not re.search(r"(타이머|알람|알려|후원|도네|슈퍼챗)", t):
-        out.update(intent="fx", args={})
+        out.update(intent="fx", args={"text": t})
         return out
     from jarvis.mind.schedule import parse as parse_schedule
 
@@ -1409,6 +1411,9 @@ def rule_understand(text: str) -> dict:
         if any(k != "한국" and k != "서울" for _, k in places(t)) or any(k in t for k in MULTI):
             out.update(intent="worldtime", args={"text": t})
             return out
+        if re.search(r"(서울|한국)\S*\s*(은|는)?\s*(지금\s*)?몇\s*시", t):
+            out.update(intent="clock", args={})
+            return out
     if re.search(r"채팅\S*\s*(\d+\s*번\S*\s*)?(좀\s*)?(가려|블라인드|숨겨)", t):
         m = re.search(r"(\d+)\s*번", t)
         nk = re.search(r"^(.+?)\s*(?:님)?\s*(?:의|이|가)?\s*(?:마지막\s*)?채팅", t)
@@ -1511,6 +1516,12 @@ def rule_understand(text: str) -> dict:
         return out
     if _COIN.search(t):
         out.update(intent="random", args={"op": "coin"})
+        return out
+    if re.search(r"(랜덤|아무)\s*(으로|로)?\s*(숫자|번호)\s*(하나|한\s*개)?", t) and not _RANGE_PICK.search(t):
+        out.update(intent="random", args={"op": "number", "lo": 1, "hi": 100})
+        return out
+    if re.fullmatch(r"가위\s*바위\s*보\S*", t.strip()):
+        out.update(intent="random", args={"op": "pick", "items": "가위, 바위, 보"})
         return out
     m = _RANGE_PICK.search(t)
     if m:
@@ -1615,7 +1626,10 @@ def rule_understand(text: str) -> dict:
         return out
     if _MEMO.search(t):
         m = re.search(r"메모\s*[:：]\s*(.+)$|메모\s*(?:해|남겨|적어|추가)\S*\s*[:：]?\s*(.+)$|^(.+?)\s*(?:라고\s*)?메모\s*(?:해|남겨|적어)", t)
-        if re.search(r"(보여|목록|뭐\s*있)", t):
+        dm = re.search(r"(\d+)\s*번\s*메모", t)
+        if re.search(r"(지워|삭제|빼|없애)", t):   # 지우지 않고 '뺀 메모'로 표시
+            out.update(intent="memo", args={"op": "drop", "number": int(dm.group(1)) if dm else 0, "all": bool(re.search(r"(다|전부|모두)", t))})
+        elif re.search(r"(보여|목록|뭐\s*있)", t):
             out.update(intent="memo", args={"op": "list"})
         elif re.search(r"(찾아|검색)", t):
             q = re.sub(r"(메모에서|메모\s*(찾아|검색)\S*|찾아\S*|좀)", " ", t).strip()
@@ -1644,8 +1658,8 @@ def rule_understand(text: str) -> dict:
     if _SCREEN_TR.search(t):
         out.update(intent="screen_translate", args={})
         return out
-    if re.search(r"(다운로드\s*(폴더)?\s*(에|엔)?\s*(뭐|무슨\s*파일)\s*(있|들)|최근에?\s*(받은|내려\s*받은|다운\s*받은)\s*파일|방금\s*(받은|다운\s*받은)\s*(거|파일))", t):
-        out.update(intent="files", args={"op": "recent_downloads"})
+    if re.search(r"(다운로드\s*(폴더)?\s*(에|엔)?\s*(뭐|무슨\s*파일)\s*(있|들)|최근에?\s*(받은|내려\s*받은|다운\s*받은)\s*(파일|거)|방금\s*(받은|다운\s*받은)\s*(거|파일))", t):
+        out.update(intent="files", args={"op": "recent_downloads", "open": bool(re.search(r"(열어|띄워)", t))})
         return out
     if re.fullmatch(r"(파일|다운로드)\s*(폴더\s*)?(좀\s*)?정리\s*(해\s*줘|해줘|해)?", t.strip()):
         out.update(intent="organize", args={"op": "downloads", "older_days": 0})
@@ -1801,6 +1815,11 @@ def rule_understand(text: str) -> dict:
     la = locate_args(t)
     if la is not None:   # '화면에서 저장 단추 어디 있어?': 보기만 (누르지 않음)
         out.update(intent="screen_locate", args=la)
+        return out
+    m = re.match(r"^(.{1,20}?)\s*(파일|문서)\s*(을|를|좀)?\s*(열어|띄워)\S*\s*$", t.strip())
+    if m and not re.match(r"^\d+\s*번", m.group(1)) and not re.search(r"(최근|방금|다운로드)", m.group(1)):
+        fa = find_file_args(re.sub(r"\s*(을|를|좀)?\s*(열어|띄워)\S*\s*$", " 찾아줘", t.strip()))
+        out.update(intent="find_file", args={**fa, "open_one": True})   # '보고서 파일 열어줘': 찾아서 하나면 엶
         return out
     m = re.search(r"(\d+)\s*번\s*(파일|문서)?\s*(열어|읽어|요약|보여)", t)
     if m and re.search(r"(파일|문서)", t):
