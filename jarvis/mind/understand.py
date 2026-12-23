@@ -416,7 +416,7 @@ def obs_args(t: str) -> dict | None:
 
 
 def news_args(t: str) -> dict:
-    topic = re.sub(r"(오늘|요즘|최근|최신|주요|뉴스|소식|헤드라인|기사|알려\S*|보여\S*|정리\S*|요약\S*|좀|줘|뭐\s*있어\S*|관련|에\s*대한|의)", " ", t)
+    topic = re.sub(r"(오늘|요즘|최근|최신|주요|뉴스|소식|헤드라인|기사|알려\S*|보여\S*|정리\S*|요약\S*|좀|줘|뭐\s*있어\S*|무슨|새로운|있어\S*|있나\S*|관련|에\s*대한|의)", " ", t)
     return {"topic": re.sub(r"\s+", " ", topic).strip(" .,?")}
 
 
@@ -1446,9 +1446,11 @@ def rule_understand(text: str) -> dict:
         if calculate(t) is not None:
             out.update(intent="calc", args={"op": "calc"})
             return out
-        if re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|이면|은\s|는\s)", t) and convert(t):
+        if re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|로\s*$|이면|은\s|는\s)", t) and convert(t):
             out.update(intent="calc", args={"op": "unit"})
             return out
+    if re.fullmatch(r"(오늘|지금)\s*(부터|에서)\s*\d{1,5}\s*일\s*(뒤|후|째)\s*(는|은)?\s*(며칠|언제|무슨\s*요일)?\S*", t.strip().rstrip("? ")):
+        t = t.rstrip("? ") + ("" if re.search(r"(며칠|언제|요일)", t) else " 며칠이야")   # '오늘부터 100일 뒤'
     if re.search(r"(며칠|몇\s*일|언제|무슨\s*요일|디데이|d-?day|[dD]\s*-\s*\d)", t, re.I) and \
             not re.search(r"(알려|알람|타이머|깨워|예약|일정|약속|빈\s*시간|방송)", t):
         from jarvis.mind.datecalc import answer as date_answer
@@ -2022,7 +2024,7 @@ def rule_understand(text: str) -> dict:
     if re.fullmatch(r"(오늘|내일|낼|모레)\s*(은|는)?\s*(일정\S*\s*)?몇\s*시에?\s*(끝나|끝)\S*", t.strip().rstrip("?")):
         out.update(intent="calendar", args={"op": "last", "text": t})   # '모레 몇 시에 끝나': 그날 마지막 일정
         return out
-    if re.fullmatch(r"(지금\s*)?(밖|밖에|바깥|바깥은)?\s*몇\s*도(야|예요|에요|지|냐)?", t.strip().rstrip("? ")):
+    if re.fullmatch(r"(지금\s*|오늘\s*)?(밖|밖에|바깥|바깥은)?\s*(은\s*)?몇\s*도(야|예요|에요|지|냐)?", t.strip().rstrip("? ")):
         out.update(intent="weather", args=weather_args("지금 날씨"))   # '지금 몇 도야': 바깥 기온
         return out
     if re.search(r"몇\s*시(에|까지)?\s*(일어나야|나가야|출발해야|준비해야)", t) and not re.search(r"(알람|깨워)", t):
@@ -2069,6 +2071,14 @@ def rule_understand(text: str) -> dict:
         return out
     if _MAIL.search(t):
         out.update(intent="mail", args=mail_args(t))
+        return out
+    m = re.fullmatch(r"(.{1,12}?)\s*(관련\s*)?(뉴스|소식)\s*(좀)?", t.strip().rstrip("? "))
+    if m and not _MAIL.search(t) and not re.search(r"(새\s*소식|무슨|좋은|나쁜|기쁜)", m.group(1)):   # '경제 뉴스', 'IT 뉴스'
+        out.update(intent="news", args=news_args(t))
+        return out
+    m = re.fullmatch(r"(.{1,15}?)\s*(의\s*)?(가격|주가|시세)\s*(은|이)?\s*(얼마|얼마야|어때|알려\s*줘|알려줘|좀)?", t.strip().rstrip("? "))
+    if m and not re.search(r"(환율|달러|엔화|유로)", t):   # '비트코인 가격', '삼성전자 주가': 날마다 바뀌는 값이라 검색 결과 화면을 엶 (지어내지 않음)
+        out.update(intent="search_web", args={"query": f"{m.group(1).strip()} {m.group(3)}", "site": "네이버"})
         return out
     if _NEWS.search(t) and not _MAIL.search(t) and re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t):
         out.update(intent="news", args=news_args(t))
