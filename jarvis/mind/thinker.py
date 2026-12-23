@@ -255,13 +255,19 @@ class Thinker:
                 hits = [e for e in self.last_elements if key and key in str(e.name).replace(" ", "").lower()]
                 if len(hits) == 1:
                     return {**u, "intent": "act", "args": {"op": "click_named", "name": m.group(1).strip()}}
-        if u["intent"] == "chat":   # '장보기 다 했어': 남은 할 일 이름과 맞으면 끝낸 걸로
-            m = re.match(r"^(.{1,30}?)\s*(은|는|을|를|도)?\s*(다\s*했|끝냈|끝났|완료했|마쳤|했어)\S*$", text.strip())
+        if u["intent"] == "chat":   # '장보기 다 했어', '계란 샀어', '보고서 다 썼어': 남은 할 일 이름과 하나만 맞으면 끝낸 걸로
+            m = re.match(r"^(.{1,30}?)\s*(은|는|을|를|도)?\s*(다\s*)?(했|끝냈|끝났|완료했|마쳤|샀|썼|보냈|냈|읽었|정리했|치웠|만들었|갔다\s*왔|다녀왔)\S*$", text.strip())
             if m and m.group(1).strip():
                 key = m.group(1).strip().replace(" ", "")
                 rows = [r for r in self.memory.todos() if key in str(r[1]).replace(" ", "")]
                 if len(rows) == 1:
                     return {**u, "intent": "todo", "args": {"op": "done_id", "id": rows[0][0], "text": rows[0][1]}}
+            m = re.match(r"^(.{1,30}?)\s*(은|는|을|를)?\s*((?:오늘|내일|모레|이번\s*주|다음\s*주)?\s*(?:[월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일))\s*까지\S*$", text.strip())
+            if m:   # '보고서 쓰기 내일까지': 그 이름 할 일이 하나면 기한
+                key = m.group(1).strip().replace(" ", "")
+                rows = [r for r in self.memory.todos() if key and key in str(r[1]).replace(" ", "")]
+                if len(rows) == 1:
+                    return {**u, "intent": "todo", "args": {"op": "set_due", "number": 0, "name": m.group(1).strip(), "when": m.group(3).strip()}}
         if u["intent"] in ("chat", "act"):
             h = self._home_by_name(text)
             if h is not None:
@@ -3116,8 +3122,10 @@ class Thinker:
                     return Outcome(False, "알겠어요, 그대로 둘게요.")
             elif 1 <= n <= len(shown):
                 pick = [len(lines) - len(shown) + n - 1]
+            elif not lines:
+                return Outcome(False, "뺄 메모가 없어요.")
             else:
-                return Outcome(False, "몇 번 메모인지 모르겠어요. 먼저 '메모 보여줘'라고 해 주세요.")
+                return Outcome(False, f"{n}번 메모가 없어요. '메모 보여줘'로 번호를 확인해 주세요.")
             if not pick:
                 return Outcome(False, "뺄 메모가 없어요.")
             by_file = {}
@@ -4983,6 +4991,24 @@ class Thinker:
             label = a.get("label") or ""
             self.memory.add_reminder(now + secs, (f"{label} " if label else "") + f"{left_text(secs)} 타이머가 끝났어요.")
             return Outcome(True, f"{left_text(secs)} 타이머를 맞췄어요" + (f" ({label})" if label else "") + f". {dt_.fromtimestamp(now + secs):%H:%M:%S}에 울려요.")
+        if op == "extend":   # '타이머 10분 더': 가장 먼저 울릴 타이머를 늘림 (그 타이머는 '끔'으로 남기고 새로 맞춤)
+            tl = [r for r in self.memory.pending_reminders() if "타이머" in r[2]]
+            if not tl:
+                return Outcome(False, "늘릴 타이머가 없어요. '10분 타이머'처럼 새로 맞춰 주세요.")
+            if len(tl) > 1:
+                return Outcome(False, f"타이머가 {len(tl)}개예요. '남은 시간'으로 보고 '1번 타이머 꺼줘' 하신 뒤 새로 맞춰 주세요.")
+            rid, due, label = tl[0]
+            secs = int(a.get("seconds", 0))
+            self.memory.cancel_reminder(rid)
+            self.memory.add_reminder(due + secs, label)
+            return Outcome(True, f"타이머를 {left_text(secs)} 늘렸어요. {dt_.fromtimestamp(due + secs):%H:%M:%S}에 울려요 ({left_text(due + secs - now)} 남음).")
+        if op == "pause_refuse":
+            return Outcome(False, "타이머 잠깐 멈추기는 아직 못 해요. '타이머 10분 더'로 늘리거나 '타이머 꺼'로 끌 수 있어요.")
+        if op == "move" and not str(a.get("src") or "").strip():   # '알람 7시 반으로 바꿔': 맞춰 둔 알람(타이머 말고)이 하나일 때만
+            al = [r for r in self.memory.pending_reminders() if "타이머" not in r[2]]
+            if len(al) != 1:
+                return Outcome(False, ("바꿀 알람이 없어요." if not al else f"알람이 {len(al)}개예요. '알람 7시를 7시 반으로 바꿔줘'처럼 어느 알람인지 말해 주세요."))
+            a = dict(a, src=f"{dt_.fromtimestamp(al[0][1]):%H}시 {dt_.fromtimestamp(al[0][1]):%M}분")
         if op == "move":   # 맞춰 둔 알람 하나를 다른 시각으로 (예전 것은 '끔'으로 남김)
             sw, tw = parse_when(str(a.get("src", "")), dt_.now()), parse_when(str(a.get("dst", "")), dt_.now())
             if sw is None or sw.start is None or tw is None or tw.start is None:
@@ -5036,6 +5062,27 @@ class Thinker:
                 return Outcome(False, f"'{label}' 타이머가 없어요 (이미 울렸거나 안 맞췄어요).")
             rid, due, txt = min(hit, key=lambda r: r[1])
             return Outcome(True, f"'{label}'은(는) 아직이에요. {left_text(due - now)} 남았어요 ({dt_.fromtimestamp(due):%H:%M:%S}에 울려요).")
+        if op == "cancel" and a.get("label"):   # '라면 타이머 꺼', '물 알림 그만': 그 이름이 든 것만 (전에는 다른 타이머를 껐음)
+            lab = str(a["label"])
+            hit = [r for r in rows if lab in r[2]]
+            if hit:
+                for rid, _, _ in hit:
+                    self.memory.cancel_reminder(rid)
+                return Outcome(True, f"{len(hit)}개를 껐어요: " + ", ".join(t_ for _, _, t_ in hit))
+            sch = [r for r in self.memory.schedules() if lab in r[2]]
+            if len(sch) == 1:   # 반복 알림이면 그 예약을 끔 (지우지 않음)
+                from jarvis.mind.schedule import describe
+
+                self.memory.stop_schedule(sch[0][0])
+                return Outcome(True, f"{sch[0][0]}번 반복 예약을 껐어요: {describe(sch[0][3])} '{sch[0][2]}'")
+            if len(sch) > 1:
+                return Outcome(False, f"'{lab}'이(가) 든 반복 예약이 {len(sch)}개예요. '예약 뭐 있어'로 보고 '1번 예약 취소'처럼 말해 주세요.")
+            return Outcome(False, f"'{lab}' 타이머·알람·알림이 없어요 (이미 울렸거나 안 맞췄어요).")
+        if op == "cancel" and a.get("day"):   # '내일 알람 꺼': 그날 울릴 것만
+            from datetime import timedelta as td_
+
+            want = (dt_.now() + td_(days=1 if a["day"] == "tomorrow" else 0)).date()
+            rows = [r for r in rows if dt_.fromtimestamp(r[1]).date() == want]
         if op == "cancel":
             if not rows:
                 return Outcome(False, "끌 타이머·알람이 없어요.")
@@ -5045,7 +5092,7 @@ class Thinker:
                 rows = [r for r in rows if ("타이머" in r[2]) == (kind_word == "타이머")] or ([] if a.get("all") else rows)
                 if not rows:
                     return Outcome(False, f"끌 {kind_word}가 없어요.")
-            if re.search(r"(방금|마지막|아까)\s*(맞춘|넣은|한|만든)?\s*(거|것|알림|알람|타이머)", text) and not n:
+            if re.search(r"(방금|마지막|아까|^그)\s*(맞춘|넣은|한|만든)?\s*(거|것|알림|알람|타이머)", text.strip()) and not n:
                 rows = [max(rows, key=lambda r: r[0])]   # '방금 알림 취소': 가장 최근에 맞춘 것
             if a.get("all"):
                 pick = rows
@@ -5159,7 +5206,7 @@ class Thinker:
             rows = getattr(self, "last_todos", None) or self.memory.todos()
             n = int(a.get("number", 0) or 0)
             if not (1 <= n <= len(rows)):
-                return Outcome(False, "몇 번 할 일인지 모르겠어요. 먼저 '할 일 보여줘'라고 해 주세요.")
+                return Outcome(False, f"{n}번 할 일이 없어요. 할 일은 {len(rows)}개예요 ('할 일 보여줘'로 번호 확인)." if rows else "남은 할 일이 없어요.")
             tid, txt = rows[n - 1][0], rows[n - 1][1]
             if not self.memory.set_todo(tid, 1 if op == "done" else 2):
                 return Outcome(False, f"'{txt}'는 이미 끝냈거나 뺀 일이에요.")
@@ -5167,6 +5214,9 @@ class Thinker:
             return Outcome(True, (f"수고하셨어요. '{txt}' 끝낸 걸로 표시했어요." if op == "done" else f"'{txt}'를 할 일에서 뺐어요 (기록은 남겨 둬요)."))
         if a.get("all"):
             return Outcome(True, self._todo_text(self.memory.todos(1)[-20:], "끝낸 일"))
+        if a.get("word"):   # '장보기 목록': 그 말이 든 할 일만
+            w = str(a["word"])
+            return Outcome(True, self._todo_text([r for r in self.memory.todos() if w in str(r[1])], f"'{w}' 할 일"))
         return Outcome(True, self._todo_text(self.memory.todos(), "남은 할 일"))
 
     # --- OBS 방송 ----------------------------------------------------------

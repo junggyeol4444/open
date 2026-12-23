@@ -67,7 +67,7 @@ def test_cancel_all_reminders_asks(cfg):
     j = Jarvis(cfg, register_parts=False, ask=lambda q: asked.append(q) or False)
     j.memory.add_reminder(time.time() + 600, "물 마시기")
     j.memory.add_reminder(time.time() + 900, "스트레칭")
-    assert rule_understand("알림 다 취소해줘")["args"] == {"op": "cancel", "number": 0, "all": True}
+    assert rule_understand("알림 다 취소해줘")["args"] == {"op": "cancel", "number": 0, "all": True, "label": "", "day": ""}
     out = j.handle("알림 다 취소해줘")
     assert "하나도 끄지 않았어요" in out and "2개" in asked[-1] and len(j.memory.pending_reminders()) == 2
     j.thinker.gate.ask = lambda q: True

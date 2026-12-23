@@ -70,6 +70,8 @@ def parse(text: str) -> dict | None:
     if not every:
         return None
     rest = re.sub(r"^\s*(에|에는|마다)\s*", "", rest).strip(" ,.")
+    if re.fullmatch(r"(알람|알람\s*맞춰\S*|알람\s*해\S*)", rest):   # '매일 7시 알람'
+        return {"every": every, "text": "알람이에요.", "kind": "remind"}
     if re.fullmatch(r"(나\s*)?(좀\s*)?(깨워|모닝콜)\S*", rest):   # '매일 7시에 깨워줘': 그 말을 명령으로 돌리지 않고 알림으로
         return {"every": every, "text": "일어날 시간이에요.", "kind": "remind"}
     kind = "remind" if re.search(r"알려\s*(줘|주세요|줄래)?\s*$", rest) else "task"

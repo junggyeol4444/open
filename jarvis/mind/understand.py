@@ -338,6 +338,17 @@ def ordinals(t: str) -> str:
     return re.sub(r"(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(번째|번\s*째|째)", lambda m: f"{_ORD[m.group(1)]}번", t)
 
 
+def _shop_args(t: str) -> dict | None:
+    """'장보기 목록에 계란 추가', '장보기 목록': 장보기는 '장보기: 계란' 할 일로 둠 ('계란 샀어'로 끝냄)."""
+    m = re.match(r"^(장보기|장\s*볼\s*거|살\s*거|쇼핑)\s*(목록|리스트)?\s*(에|에다|에다가)\s*(.+?)\s*(도\s*)?(추가|넣어|적어)\S*$", t.strip())
+    if m:
+        items = [p.strip() for p in re.split(r"\s*,\s*|(?<=\S)(?:이랑|랑|하고|와|과)\s+", m.group(4)) if p.strip()]
+        return {"op": "add", "text": ", ".join("장보기: " + p for p in items)} if len(items) == 1 else {"op": "add", "text": ", ".join("장보기: " + p for p in items)}
+    if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(뭐\s*있어|보여\s*줘|보여줘|알려\s*줘|뭐야)?\s*\??", t.strip()):
+        return {"op": "list", "word": "장보기"}
+    return None
+
+
 def todo_args(t: str) -> dict:
     m = re.search(r"(\d+)\s*번", t)
     if m and re.search(r"(끝냈|끝났|했어|완료|다\s*했|체크|끝\s*$|끝$)", t):
@@ -575,9 +586,22 @@ def timer_args(t: str) -> dict:
     m = re.search(r"^(.*?\d{1,2}\s*시[^을를]*?)\s*(을|를|에서)\s*(.+?)\s*(으로|로)\s*(바꿔|옮겨|변경|미뤄|당겨)", t)
     if m and re.search(r"(알람|타이머|알림)", t):   # '알람 7시를 7시 반으로 바꿔줘'
         return {"op": "move", "src": m.group(1), "dst": m.group(3)}
+    m = re.match(r"^(내일\s*|오늘\s*)?(알람|모닝콜)\s*(을|를)?\s*(.+?)\s*(으로|로)\s*(바꿔|옮겨|변경|미뤄|당겨)\S*\s*$", t.strip())
+    if m and re.search(r"\d{1,2}\s*시", m.group(4)):   # '알람 7시 반으로 바꿔': 맞춰 둔 알람이 하나면 그것 (전에는 새 알람을 만들었음)
+        return {"op": "move", "src": "", "dst": ((m.group(1) or "") + m.group(4)).strip()}
+    m = re.search(r"(타이머|알람)\S*\s*(\d{1,3})\s*(분|초|시간)\s*(만\s*)?(더|연장|늘려|추가)", t)
+    if m:   # '타이머 10분 더': 돌고 있는 타이머를 늘림 (전에는 '더'라는 새 타이머를 만들었음)
+        return {"op": "extend", "seconds": int(m.group(2)) * {"시간": 3600, "분": 60, "초": 1}[m.group(3)]}
+    if re.search(r"(타이머|알람)\S*\s*(일시\s*정지|잠깐\s*멈춰|멈춰\s*놔|다시\s*시작|이어서)", t):
+        return {"op": "pause_refuse"}
     if re.search(r"(꺼|끄|취소|지워|멈춰|그만|없애)", t):
         m = re.search(r"(\d+)\s*번", t)
-        return {"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))}
+        lm = re.match(r"^(.{1,10}?)\s*(타이머|알람|알림)", t.strip())
+        label = lm.group(1).strip() if lm else ""
+        if re.fullmatch(r"(\d+\s*번|모든|모두|전부|다|그|이|방금|아까|방금\s*거|내일|오늘|맞춘|모닝)?\s*", label):
+            label = ""
+        day = "tomorrow" if re.match(r"^내일", t.strip()) else ("today" if re.match(r"^오늘", t.strip()) else "")
+        return {"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t)), "label": label, "day": day}
     secs = 0
     for n, unit in _DUR.findall(t):
         secs += int(n) * {"시간": 3600, "분": 60, "초": 1}[unit]
@@ -1193,6 +1217,9 @@ def _casual(t: str) -> str:
 
 def rule_understand(text: str) -> dict:
     t = _casual(text.strip())
+    sa = _shop_args(t)
+    if sa is not None:   # '장보기 목록에 계란 추가'
+        return {"intent": "todo", "goal": t, "topic": "장보기", "args": sa, "feedback": 0}
     if re.search(r"(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(번째|번\s*째)", t):
         t = ordinals(t)   # '첫 번째 메일 읽어줘' -> '1번 메일 읽어줘'
     out = {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}
@@ -1826,7 +1853,7 @@ def rule_understand(text: str) -> dict:
         return out
     if re.search(r"알림\S*\s*(다|전부|모두|모든|\d+\s*번)?\s*(취소|꺼|지워|없애|그만)", t) and not re.search(r"(메일|새\s*메일|알림\s*소리|설정)", t):
         m = re.search(r"(\d+)\s*번", t)
-        out.update(intent="timer", args={"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))})
+        out.update(intent="timer", args=timer_args(t))   # 이름이 있으면 그 알림만 ('물 알림 그만')
         return out
     m = re.match(r"^(.{1,10}?)\s*(은|는|이|가)?\s*(다\s*됐어|다\s*됐나|얼마나\s*남았어|몇\s*분\s*남았어|언제\s*돼|아직이야)\s*\??$", t.strip())
     if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지|공간|용량|디스크|배터리|저장|하드|램|메모리)", m.group(1)):
