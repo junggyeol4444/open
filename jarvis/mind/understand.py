@@ -1958,6 +1958,12 @@ def rule_understand(text: str) -> dict:
     if _YT.search(t):
         out.update(intent="youtube_chat", args=youtube_args(t))
         return out
+    if re.fullmatch(r"(디스코드|디코)\s*(앱|프로그램)?\s*(좀\s*)?(켜|열어|실행해|띄워)\S*", t.strip()):
+        out.update(intent="act", args={"op": "open_app", "target": "디스코드"})   # '디스코드 켜': 앱 열기 (봇 기능이 아님)
+        return out
+    if re.fullmatch(r"(디스코드|디코)\s*(앱|프로그램)?\s*(좀\s*)?(꺼|닫아|종료해)\S*", t.strip()):
+        out.update(intent="system", args={"op": "close_app", "target": "디스코드"})
+        return out
     if _DISCORD.search(t):
         out.update(intent="discord", args={"op": "status" if re.search(r"(연결|상태)", t) else "recent"})
         return out

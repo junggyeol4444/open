@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -24,7 +25,25 @@ APP_ALIASES = {
     "엣지": "msedge", "워드": "winword", "엑셀": "excel", "파워포인트": "powerpnt",
     "디스코드": "discord", "카카오톡": "kakaotalk", "카톡": "kakaotalk", "스팀": "steam", "obs": "obs64", "OBS": "obs64",
     "vs코드": "code", "vs 코드": "code", "비주얼 스튜디오 코드": "code", "인텔리제이": "idea64", "스포티파이": "spotify",
+    "vs code": "code", "vscode": "code", "VS Code": "code", "구글 크롬": "chrome", "크롬 브라우저": "chrome", "마이크로소프트 엣지": "msedge",
 }
+
+
+def find_start_menu(name: str) -> str | None:
+    """시작 메뉴 바로 가기(.lnk)에서 이름으로 찾기 ('노션', 'Notion'). 정확히 같은 이름 하나, 없으면 이름이 든 것이 하나일 때만."""
+    from pathlib import Path
+
+    roots = [Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+             Path(os.environ.get("ProgramData", "C:/ProgramData")) / "Microsoft" / "Windows" / "Start Menu" / "Programs"]
+    key = re.sub(r"\s+", "", name).lower()
+    if not key:
+        return None
+    links = [p for r in roots if str(r) and r.is_dir() for p in r.rglob("*.lnk")]
+    exact = [p for p in links if re.sub(r"\s+", "", p.stem).lower() == key]
+    if exact:
+        return str(exact[0])
+    part = [p for p in links if key in re.sub(r"\s+", "", p.stem).lower() and not re.search(r"(uninstall|제거|삭제|readme|도움말|help)", p.stem, re.I)]
+    return str(part[0]) if len(part) == 1 else None
 
 _VK = {"oem_plus": 0xBB, "oem_minus": 0xBD}
 _KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", "스페이스": "space",
@@ -32,8 +51,31 @@ _KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", 
                 "알트": "alt", "시프트": "shift", "윈도우": "cmd", "win": "cmd"}
 
 
+# 사용자 폴더 ('다운로드 폴더 열어'): 프로그램 이름이 아니라 폴더 경로로 열어야 탐색기가 뜸
+_FOLDERS = {"다운로드": "Downloads", "문서": "Documents", "내문서": "Documents", "바탕화면": "Desktop", "데스크톱": "Desktop",
+            "사진": "Pictures", "그림": "Pictures", "음악": "Music", "동영상": "Videos", "비디오": "Videos"}
+
+
+def resolve_folder(name: str) -> str | None:
+    """'다운로드 폴더', '바탕 화면' -> 실제 폴더 경로 (OneDrive 로 옮겨진 바탕 화면·문서·사진도). 폴더 이름이 아니면 None."""
+    from pathlib import Path
+
+    key = re.sub(r"\s+", "", re.sub(r"\s*폴더$", "", name.strip()))
+    sub = _FOLDERS.get(key)
+    if sub is None:
+        return None
+    home = Path.home()
+    for c in (home / sub, home / "OneDrive" / sub):
+        if c.is_dir():
+            return str(c)
+    return str(home / sub)
+
+
 def resolve_app(name: str) -> str:
     n = name.strip()
+    folder = resolve_folder(n)
+    if folder is not None:
+        return folder
     return APP_ALIASES.get(n, APP_ALIASES.get(n.replace(" ", ""), n))
 
 
@@ -142,6 +184,13 @@ class InputController(Part):
 
 def open_app(name: str) -> None:
     target = resolve_app(name)
+    if sys.platform == "win32" and target == name.strip() and not re.search(r"[\\/:.]", target):
+        lnk = find_start_menu(name)   # 별명에 없는 이름은 시작 메뉴 바로 가기에서 ('노션', '멜론')
+        if lnk:
+            os.startfile(lnk)   # noqa: S606 - 시작 메뉴 바로 가기만
+            return
+        if re.search(r"[가-힣]", target):   # 한글 이름을 그대로 start 하면 윈도우 오류 창만 뜸
+            raise FileNotFoundError(f"'{name}' 프로그램을 시작 메뉴에서 못 찾았어요")
     if sys.platform == "win32":
         # start 는 PATH 와 App Paths 에 등록된 프로그램, ms-settings: 같은 주소도 연다
         subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)

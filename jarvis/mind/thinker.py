@@ -1361,7 +1361,10 @@ class Thinker:
             said = str(a.get("label") or "")
             return Outcome(ok, (f"{said}를 열었어요." if said else f"{url} 을(를) 열었어요.") if ok else "멈춘 상태라 열지 않았어요.")
         if op == "open_app":
-            ok = part.call(op="open_app", target=a.get("target", ""))
+            try:
+                ok = part.call(op="open_app", target=a.get("target", ""))
+            except FileNotFoundError as e:   # 시작 메뉴에도 없는 이름: 열었다고 하지 않음
+                return Outcome(False, f"{e}. 시작 메뉴에 보이는 이름 그대로 말씀해 주세요 (예: 'Notion 열어줘').")
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
         if op == "hotkey":
             ok = part.call(op="hotkey", key=a.get("key", ""))
