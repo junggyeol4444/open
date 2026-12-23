@@ -302,6 +302,21 @@ class Mailbox:
             except Exception:
                 pass
 
+    def count(self, unread_only: bool = True, days: int = 7, today: bool = False) -> int:
+        """개수만 (UID SEARCH 결과 개수). today 면 오늘 온 것 전부, 아니면 최근 days 일 (unread_only 면 안 읽은 것만)."""
+        m = self._imap()
+        try:
+            m.select("INBOX", readonly=True)
+            since = time.strftime("%d-%b-%Y", time.localtime(time.time() - (0 if today else days * 86400)))
+            crit = f"(SINCE {since})" if today or not unread_only else f"(UNSEEN SINCE {since})"
+            typ, data = m.uid("search", None, crit)
+            return len((data[0] or b"").split()) if data else 0
+        finally:
+            try:
+                m.logout()
+            except Exception:
+                pass
+
     def search(self, query: str, limit: int = 10, days: int = 60) -> list[MailItem]:
         """서버마다 한글 검색 지원이 달라서, 최근 메일 제목·보낸 사람을 받아서 내 PC 에서 찾는다."""
         items = self.recent(limit=400, unread_only=False, days=days)
@@ -441,6 +456,19 @@ class MailHub(Part):
                 except Exception as e:
                     errors.append(f"{b.name}: {e}")
             return {"items": [asdict(i) for i in items], "errors": errors}
+        if op == "count":
+            n, errors = 0, []
+            who = str(kw.get("name", "")).lower().replace(" ", "")
+            for b in self.boxes(account):
+                try:
+                    if who:   # 그 사람이 보낸 것 (최근 days 일, 읽은 것도)
+                        got = b.recent(limit=400, unread_only=False, days=int(kw.get("days", 14)))
+                        n += sum(1 for i in got if who in i.sender.lower().replace(" ", ""))
+                    else:
+                        n += b.count(unread_only=bool(kw.get("unread_only", True)), days=int(kw.get("days", 7)), today=bool(kw.get("today")))
+                except Exception as e:
+                    errors.append(f"{b.name}: {e}")
+            return {"count": n, "errors": errors}
         if op == "read":
             return self.box(account).read(str(kw["uid"]))
         if op == "attachments":

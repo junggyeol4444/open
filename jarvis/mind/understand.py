@@ -488,6 +488,18 @@ def timer_args(t: str) -> dict:
 
 
 def mail_args(t: str) -> dict:
+    m = re.search(r"(\d+)\s*번\s*(메일|이메일)?", t)
+    if m and re.search(r"요약", t):
+        return {"op": "read", "number": int(m.group(1)), "summary": True}
+    if m and re.search(r"(누가|누구|보낸\s*사람|언제|몇\s*시|며칠|제목\s*(이|은|뭐|알려))", t) and not re.search(r"(답장|회신|보내\s*줘|첨부)", t):
+        return {"op": "info", "number": int(m.group(1))}
+    if re.search(r"(몇\s*(개|통|건|개나|통이나)|얼마나\s*(왔|있|쌓))", t) and not re.search(r"(보낸\s*(메일|이메일)|첨부)", t):
+        w = re.search(r"^(.+?)\s*(한테서|에게서|에서|으로부터|한테|이|가|님|씨)?\s*(온|보낸)\s*(메일|이메일)", t)
+        who = re.sub(r"(님|씨)$", "", w.group(1).strip(" ,.")) if w else ""
+        if who and re.fullmatch(r"(새로|새|안\s*읽은|읽지\s*않은|오늘|어제|최근|요즘|이번\s*주|지금까지)", who):
+            who = ""
+        today = bool(re.search(r"오늘", t))
+        return {"op": "count", "name": who, "today": today and not who, "unread_only": not today and not who}
     if re.search(r"(중요|먼저|바로)", t) and re.search(r"(보낸\s*사람|사람)\s*(목록|누구|보여)", t):
         return {"op": "vip_list"}
     m = re.search(r"^(.+?)\s*(한테서|에게서|에서|으로부터|한테|이|가)?\s*(온\s*)?(메일|이메일)\s*(이\s*|가\s*)?(오면|들어오면|도착하면)\s*(바로|먼저|꼭)?\s*(알려|말해)", t)
@@ -646,6 +658,9 @@ def number_act_args(t: str) -> dict | None:
         text = re.sub(r"\s*(치고|쓰고|입력하고)$", "", m.group(5)).strip()
         submit = bool(m.group(8) or re.search(r"(엔터|enter)", s, re.I))
         return {"op": "type_into", "number": int(m.group(2)), "text": text, "submit": submit}
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(의|에\s*있는|에\s*쓰인)?\s*(글자|글씨|텍스트|이름|글)\s*(을|를|좀)?\s*(복사|클립보드)", s)
+    if m:
+        return {"op": "copy_text", "number": int(m.group(2))}
     m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(에|위에|위로|으로|쪽에|쪽으로)?\s*(마우스|커서|포인터)\s*(를|을)?\s*(올려|갖다\s*대|가져가|옮겨|대)", s)
     if m:
         return {"op": "hover", "number": int(m.group(2))}
@@ -877,6 +892,14 @@ def rule_understand(text: str) -> dict:
             or re.search(r"(할\s*수\s*있는|할\s*줄\s*아는)\s*(거|것|게|일|기능)\S*\s*(뭐|알려|보여|목록)", t):
         out.update(intent="help", args={})
         return out
+    if re.search(r"(앞에\s*있는|맨\s*앞|지금|현재|이)\s*창\s*(이|은|는)?\s*(이름\s*)?(이\s*)?(뭐|무슨|뭔지|어떤|알려|이름)", t) \
+            and not re.search(r"(닫|꺼|최대|최소|옮|반으로|크게|작게)", t):
+        out.update(intent="window_list", args={"front": True})
+        return out
+    if re.search(r"((열린|열려\s*있는|떠\s*있는|켜져\s*있는|켜진|띄워\s*놓은)\s*창|무슨\s*창|창\s*(목록|리스트))\S*\s*(이|은|는)?\s*(뭐|뭐뭐|다|목록|알려|보여|있|떠)", t) \
+            and not re.search(r"(닫|꺼|최대|최소|옮|반으로)", t):
+        out.update(intent="window_list", args={"front": False})
+        return out
     ka = key_args(t)
     if ka is not None:
         out.update(intent="act", args=ka)
@@ -884,6 +907,9 @@ def rule_understand(text: str) -> dict:
     sa = snap_args(t)
     if sa is not None:
         out.update(intent="window_snap", args=sa)
+        return out
+    if re.search(r"((방금|아까|마지막으로|조금\s*전에|최근에)\s*(내가|제가)?\s*(뭐|뭘|무슨\s*(말|일|거))\s*(시켰|시킨|부탁|말했|했)|(내가|제가)\s*(마지막|방금|아까)\S*\s*(시킨|부탁한|말한)\s*(거|것|게|말)\S*\s*(뭐|뭐야|뭐였|알려))", t):
+        out.update(intent="last_commands", args={"n": 3})
         return out
     if re.search(r"(자주|많이|주로|제일\s*많이|가장\s*많이)\s*(시키|시킨|시켰|부탁|쓰는|쓴|썼|하는\s*부탁|찾는)", t) \
             and re.search(r"(뭐|뭘|무슨|어떤|알려|보여)", t) and re.search(r"(나|내가|제가|저)", t) \

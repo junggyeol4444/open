@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands",
 ]
 
 
@@ -644,6 +644,44 @@ class Thinker:
         said, private = self.last_reply
         return Outcome(True, said, {"private": True} if private else {})
 
+    def _do_window_list(self, a, u, text) -> Outcome:
+        """'지금 앞에 있는 창 뭐야', '열린 창 뭐 있어': 창 이름만 (누르지 않음). 창 제목에 개인 내용이 있을 수 있어 배움 재료로 남기지 않음."""
+        if a.get("front"):
+            read = self.fg_reader
+            if read is None:
+                from jarvis.core.foreground import foreground as read
+            fg = read() or {}
+            title = str(fg.get("title", "")).strip()
+            if not title:
+                return Outcome(False, "앞에 있는 창을 못 읽었어요 (윈도우에서만 돼요).")
+            proc = str(fg.get("process", "") or fg.get("proc", "")).strip()
+            return Outcome(True, f"앞에 있는 창: '{title[:80]}'" + (f" ({proc})" if proc else ""), {"private": True})
+        from jarvis.core import winlayout
+
+        be = self.win_backend or winlayout.backend()
+        if be is None:
+            return Outcome(False, "열린 창 보기는 윈도우에서만 할 수 있어요.")
+        wins = [(exe, title) for _, exe, title, *_ in be.list() if title.strip()]
+        if not wins:
+            return Outcome(True, "열린 창이 없어요.")
+        lines = [f"열린 창 {len(wins)}개" + (" (앞의 15개)" if len(wins) > 15 else "")]
+        lines += [f"{i}. {title[:60]} ({exe})" for i, (exe, title) in enumerate(wins[:15], 1)]
+        lines.append("'크롬 창 앞으로 가져와줘'처럼 말하면 그 창으로 바꿔요.")
+        return Outcome(True, "\n".join(lines), {"private": True})
+
+    def _do_last_commands(self, a, u, text) -> Outcome:
+        """'방금 뭐 시켰지': 정결 님이 마지막으로 하신 말 (이번 말은 빼고) 그대로."""
+        from datetime import datetime as dt_
+
+        n = int(a.get("n") or 3)
+        eps = [e for e in self.memory.recent(n + 5, kind="user") if e.context.strip() != text.strip()]
+        eps = sorted(eps, key=lambda e: e.id)[-n:]
+        if not eps:
+            return Outcome(True, "아직 시키신 말이 없어요.")
+        lines = [f"마지막으로 하신 말 {len(eps)}개 (오래된 것부터):"]
+        lines += [f"- {dt_.fromtimestamp(e.t):%m-%d %H:%M} {e.context[:100]}" for e in eps]
+        return Outcome(True, "\n".join(lines))
+
     def _do_usage_stats(self, a, u, text) -> Outcome:
         """'요즘 나 뭐 많이 시켰어': 종류와 횟수만 (말 내용은 보여 주지 않음)."""
         from jarvis.mind.usage import report
@@ -847,6 +885,18 @@ class Thinker:
             home = self._home_for(a.get("target", ""))
             if home is not None:  # '외출 모드 켜줘', '거실 스탠드 켜줘' 처럼 스마트홈 장면·기기 이름이면 그걸 켬 (조작 부품이 없어도)
                 return self._do_home({"op": "act", "device": a.get("target", ""), "action": "on"}, u, text)
+        if a.get("op") == "copy_text":   # '3번 글자 복사해줘': 보여 드린 번호의 글자를 클립보드로 (화면은 건드리지 않음)
+            from jarvis.core.clipboard import write_text
+
+            n = int(a.get("number", 0))
+            el = next((e for e in self.last_elements if e.number == n), None)
+            if el is None:
+                return Outcome(False, f"{n}번 요소를 못 찾았어요. 먼저 '화면 봐줘'라고 해 주세요.")
+            if not str(el.name).strip():
+                return Outcome(False, f"{n}번에는 글자가 없어요.")
+            if not (self.clipboard_writer or write_text)(str(el.name)):
+                return Outcome(False, "클립보드에 넣지 못했어요.")
+            return Outcome(True, f"{n}번 글자 '{str(el.name)[:60]}'을(를) 복사했어요. Ctrl+V 로 붙여 넣을 수 있어요.", {"private": True})
         part = self._part(Kind.ACT)
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
@@ -991,6 +1041,22 @@ class Thinker:
                 return Outcome(not r["errors"], what + err)
             title = f"안 읽은 메일 {len(items)}통" if op == "recent" and a.get("unread_only", True) else f"메일 {len(items)}통"
             return Outcome(True, self._mail_list_text(items, title) + err)
+        if op == "count":   # '메일 몇 개 왔어': 숫자만
+            who = str(a.get("name") or "")
+            r = hub.call(op="count", name=who, today=bool(a.get("today")), unread_only=bool(a.get("unread_only", True)), days=14 if who else 7)
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if who:
+                what = f"최근 2주 동안 '{who}'이(가) 보낸 메일"
+            elif a.get("today"):
+                what = "오늘 온 메일 (읽은 것 포함)"
+            else:
+                what = "최근 7일 동안 안 읽은 메일"
+            return Outcome(not (r["errors"] and not r["count"]), f"{what}은 {r['count']}통이에요." + err)
+        if op == "info":   # '2번 메일 누가 보냈어': 보여 드린 목록에서만 (서버에 다시 묻지 않음)
+            m = self._mail_pick(int(a.get("number", 0)))
+            if m is None:
+                return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            return Outcome(True, f"{a.get('number')}번 메일\n보낸 사람: {m['sender']}\n받은 때: {m['date']}\n제목: {m['subject']}\n계정: {m['account']}")
         if op == "attach_save":
             return self._mail_attach_save(hub, a)
         if op == "mark":
@@ -1023,7 +1089,9 @@ class Thinker:
             att = ("\n첨부: " + ", ".join(full["attachments"])) if full["attachments"] else ""
             out = f"보낸 사람: {full['from']}\n제목: {full['subject']}\n\n{body}{att}"
             lang = self._part(Kind.LANGUAGE)
-            if lang is not None and len(full["text"]) > 1500:
+            if a.get("summary") and lang is None:
+                return Outcome(True, "요약은 언어 부품(Ollama)이 켜져 있어야 해요. 대신 내용을 보여 드려요.\n\n" + out)
+            if lang is not None and (len(full["text"]) > 1500 or a.get("summary")):
                 try:
                     summary = str(lang.call(mode="chat", text="이 메일을 세 줄로 요약해줘. 해야 할 일과 기한이 있으면 꼭 넣어.",
                                             context=f"[메일]\n제목: {full['subject']}\n{full['text'][:8000]}", private=self._mail_private()))
