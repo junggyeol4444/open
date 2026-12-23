@@ -180,6 +180,16 @@ def weather_args(t: str) -> dict:
 
 def system_args(t: str) -> dict | None:
     """PC 상태 보기와 간단한 조작 (소리, 음악, 화면 잠금, 프로그램 닫기, 컴퓨터 끄기 예약, 인터넷 상태)."""
+    if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|더\s*(밝게|어둡게)|밝게|어둡게)", t):
+        m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t)
+        if m:
+            return {"op": "brightness", "value": max(0, min(100, int(m.group(1))))}
+        if re.search(r"(올려|높여|키워|밝게|더\s*밝)", t):
+            return {"op": "brightness", "step": 20}
+        if re.search(r"(내려|낮춰|줄여|어둡게)", t):
+            return {"op": "brightness", "step": -20}
+        if re.search(r"(몇|얼마|어때|알려)", t):
+            return {"op": "brightness"}
     if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*(끄기|종료|꺼|재시작|다시\s*시작|리부팅)", t):
         if re.search(r"(취소|그만|안\s*꺼|하지\s*마)", t):
             return {"op": "shutdown_cancel"}
@@ -486,6 +496,9 @@ def mail_args(t: str) -> dict:
     m = re.search(r"^(.+?)\s*(메일|이메일)\s*(알림|먼저\s*알리기|중요)\s*(에서)?\s*(빼|그만|꺼|지워|안\s*해)", t)
     if m:
         return {"op": "vip_remove", "name": m.group(1).strip(" ,.")}
+    if re.search(r"(보낸\s*(메일|이메일|편지)|메일\S*\s*보낸\s*(거|것|기록|내역)|보낸\s*메일함|보낸편지함)", t) and not re.search(r"(답장|다시\s*보내|써\s*줘)", t) \
+            and not re.search(r"(한테서|에게서|에서)\s*(온|보낸)", t):
+        return {"op": "sent", "days": 1 if re.search(r"오늘", t) else (2 if re.search(r"어제", t) else 7)}
     if re.search(r"(읽음|안\s*읽음|읽지\s*않음)\s*(으로|처리|표시|상태)", t):
         m = re.search(r"(\d+)\s*번", t)
         unseen = bool(re.search(r"(안\s*읽음|읽지\s*않음)", t))
@@ -618,6 +631,23 @@ def home_args(t: str) -> dict | None:
             return None
         dev = re.sub(r"(\s*(지금|혹시)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|몇\s*도\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
         return {"op": "state", "device": dev}
+    if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|밝게|어둡게)", t):
+        return None   # 화면 밝기는 PC 쪽 (system brightness)
+    # 조금씩: '스탠드 밝기 올려줘', '거실 불 좀 어둡게', '에어컨 온도 올려줘' (숫자를 안 말했을 때)
+    if not re.search(r"\d", t):
+        step = None
+        if re.search(r"(밝기\s*(좀\s*)?(올려|높여|키워|더)|더\s*밝게|좀\s*밝게|밝게\s*(해|해줘))", t):
+            step = ("brightness_step", 20)
+        elif re.search(r"(밝기\s*(좀\s*)?(내려|낮춰|줄여)|어둡게|덜\s*밝게)", t):
+            step = ("brightness_step", -20)
+        elif re.search(r"(온도\s*(좀\s*)?(올려|높여)|더\s*따뜻하게|좀\s*따뜻하게|덜\s*시원하게)", t):
+            step = ("temp_step", 1)
+        elif re.search(r"(온도\s*(좀\s*)?(내려|낮춰)|더\s*시원하게|좀\s*시원하게)", t):
+            step = ("temp_step", -1)
+        if step and not re.search(r"(화면|모니터|디스플레이|노트북)", t):
+            dev = re.sub(r"\s*(의)?\s*(밝기|온도)?\s*(을|를|은|는|좀)?\s*(좀\s*)?(더\s*|덜\s*)?(올려|높여|키워|내려|낮춰|줄여|밝게|어둡게|따뜻하게|시원하게)\S*.*$", "", t).strip(" ,.")
+            if dev:
+                return {"op": "act", "device": dev, "action": step[0], "value": step[1]}
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
     if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
         return None
@@ -700,6 +730,13 @@ def rule_understand(text: str) -> dict:
     if m:
         word = "싫어" if "싫어" in t else ("못 먹" if "못" in t else ("잘 먹" if "잘" in t else "좋아"))
         out.update(intent="memory_view", args={"query": word, "fixed": False})
+        return out
+    m = re.search(r"(알림|알람|그거|방금\s*거|아까\s*거)\S*\s*((\d{1,3})\s*(분|시간)\s*(뒤에|후에|뒤|후)?\s*)?(다시\s*)?(미뤄|미루|연기|다시\s*알려|다시\s*말해|다시\s*울려)", t) \
+        or re.fullmatch(r"(\d{1,3})\s*(분|시간)\s*(뒤에|후에|뒤|후)\s*다시\s*(알려|말해|울려)\s*(줘|줄래|주세요)?[.!]?", t.strip())
+    if m:   # '방금 알림 10분 뒤에 다시 알려줘', '알림 미뤄줘'
+        n = re.search(r"(\d{1,3})\s*(분|시간)", t)
+        mins = (int(n.group(1)) * (60 if n.group(2) == "시간" else 1)) if n else 10
+        out.update(intent="snooze", args={"minutes": mins})
         return out
     sa = snap_args(t)
     if sa is not None:

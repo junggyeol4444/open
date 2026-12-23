@@ -69,6 +69,9 @@ class Proactive:
                 for e in r["items"]:
                     out.append(Message(f"곧 일정이 있어요: {e['start'][11:16]} {e['title']}" + (f" @{e['location']}" if e.get("location") else ""),
                                        1.0, "event"))
+                    import time as _t
+
+                    self.j.memory.last_fired = (f"{e['start'][11:16]} {e['title']} 일정", _t.time())   # 알림 미루기에서 씀
             except Exception as e:
                 import logging
 

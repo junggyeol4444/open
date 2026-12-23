@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze",
 ]
 
 
@@ -565,6 +565,53 @@ class Thinker:
 
     last_reply = None   # (바로 앞 대답, 남기면 안 되는 대답인지)
 
+    brightness_lib = None   # 시험용 (screen_brightness_control 대신)
+
+    def _screen_brightness(self, a) -> Outcome:
+        """'화면 밝기 낮춰줘', '모니터 밝기 50%로': screen_brightness_control (노트북 화면은 WMI, 모니터는 DDC/CI)."""
+        sbc = self.brightness_lib
+        if sbc is None:
+            try:
+                import screen_brightness_control as sbc
+            except ImportError:
+                return Outcome(False, "화면 밝기를 바꾸려면 screen-brightness-control 이 필요해요 (pip install screen-brightness-control).")
+        try:
+            cur = [int(x) for x in sbc.get_brightness()]
+        except Exception as e:
+            return Outcome(False, f"화면 밝기를 못 읽었어요 ({e}). 모니터는 모니터 메뉴에서 DDC/CI 가 켜져 있어야 해요.")
+        if not cur:
+            return Outcome(False, "밝기를 바꿀 수 있는 화면을 못 찾았어요. 모니터는 모니터 메뉴에서 DDC/CI 가 켜져 있어야 해요.")
+        if a.get("value") is None and a.get("step") is None:
+            return Outcome(True, "화면 밝기: " + ", ".join(f"{v}%" for v in cur))
+        if a.get("value") is not None:
+            new = [int(a["value"])] * len(cur)
+        else:
+            new = [max(0, min(100, v + int(a["step"]))) for v in cur]
+        if not self.gate.allow("system_brightness", "화면 밝기 " + ", ".join(f"{o}%→{n}%" for o, n in zip(cur, new))):
+            return Outcome(False, "알겠어요, 밝기는 그대로 둘게요.")
+        try:
+            for i, v in enumerate(new):
+                sbc.set_brightness(v, display=i)
+        except Exception as e:
+            return Outcome(False, f"화면 밝기를 못 바꿨어요 ({e}). 모니터는 모니터 메뉴에서 DDC/CI 가 켜져 있어야 해요.")
+        return Outcome(True, "화면 밝기를 바꿨어요: " + ", ".join(f"{o}% → {n}%" for o, n in zip(cur, new)))
+
+    def _do_snooze(self, a, u, text) -> Outcome:
+        """'알림 미뤄줘', '방금 알림 10분 뒤에 다시 알려줘': 바로 앞에 울린 알림(1시간 안)을 그대로 다시 예약."""
+        from datetime import datetime as dt_
+
+        last = getattr(self.memory, "last_fired", None)
+        if not last or time.time() - last[1] > 3600:
+            return Outcome(False, "미룰 알림이 없어요 (1시간 안에 울린 알림만 미룰 수 있어요).")
+        mins = int(a.get("minutes") or 10)
+        if not (1 <= mins <= 24 * 60):
+            return Outcome(False, "1분에서 24시간 사이로 말씀해 주세요.")
+        what = last[0]
+        due = time.time() + mins * 60
+        self.memory.add_reminder(due, what)
+        span = f"{mins // 60}시간" if mins % 60 == 0 and mins >= 60 else f"{mins}분"
+        return Outcome(True, f"'{what}' 알림을 {span} 뒤({dt_.fromtimestamp(due):%H:%M})에 다시 알려 드릴게요.")
+
     def _do_repeat(self, a, u, text) -> Outcome:
         if not self.last_reply or not self.last_reply[0]:
             return Outcome(False, "다시 말씀드릴 앞 대답이 없어요.")
@@ -882,6 +929,15 @@ class Thinker:
             return self._mail_attach_save(hub, a)
         if op == "mark":
             return self._mail_mark(hub, a)
+        if op == "sent":
+            days = int(a.get("days", 7))
+            r = hub.call(op="sent", days=days, limit=10)
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not r["items"]:
+                return Outcome(not r["errors"], f"최근 {days}일 동안 보낸 메일이 없어요." + err)
+            self.last_mails = []   # 보낸 메일은 번호로 읽기·답장하지 않음 (받은 메일 목록과 섞이지 않게)
+            lines = [f"보낸 메일 {len(r['items'])}통 (최근 {days}일)"] + [f"- 받는 사람 {m['sender']} - {m['subject']} ({m['date']}, {m['account']})" for m in r["items"]]
+            return Outcome(True, "\n".join(lines) + err)
         if op == "from":
             who = str(a.get("name", "")).strip()
             r = hub.call(op="from", name=who, days=14, limit=10)
@@ -1407,13 +1463,21 @@ class Thinker:
             else:
                 say, did = {"on": ("켜기", "켰어요"), "off": ("끄기", "껐어요"),
                             "brightness": (f"밝기 {value}%", f"밝기를 {value}%로 맞췄어요"),
+                            "brightness_step": (f"밝기 {'+' if (value or 0) > 0 else ''}{value}%", f"밝기를 {abs(value or 0)}% {'올렸어요' if (value or 0) > 0 else '내렸어요'}"),
+                            "temp_step": (f"온도 {'+' if (value or 0) > 0 else ''}{value}도", f"온도를 {abs(value or 0)}도 {'올렸어요' if (value or 0) > 0 else '내렸어요'}"),
                             "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요")}.get(action, (action, action))
             gate_name = "home_risky" if d.risky else "home"
             if not self.gate.allow(gate_name, f"{d.name} {say}"):
                 done.append(f"{d.name}: 하지 않았어요")
                 ok = False
                 continue
-            hub.call(op="act", device=asdict(d), action=action, value=value)
+            try:
+                hub.call(op="act", device=asdict(d), action=action, value=value)
+            except ValueError as e:   # 그 서비스로는 못 하는 조작 (엉뚱하게 켜지 않음)
+                done.append(f"{d.name}: 못 했어요 ({e})" if action not in ("brightness_step", "temp_step")
+                            else f"{d.name}: 조금씩 바꾸기는 홈어시스턴트 기기만 돼요. '밝기 40%로', '24도로'처럼 숫자로 말씀해 주세요 ({e})")
+                ok = False
+                continue
             done.append(f"{d.name}: {did}")
         return Outcome(ok, "\n".join(done))
 
@@ -1627,6 +1691,8 @@ class Thinker:
                 return Outcome(False, "알겠어요, 열지 않았어요.")
             (self.open_url or webbrowser.open)(url)
             return Outcome(True, f"유튜브에서 '{q}' 검색 결과를 열었어요. 원하는 걸 골라 주세요 (자동으로 틀지는 않아요).")
+        if op == "brightness":
+            return self._screen_brightness(a)
         try:
             if op in ("volume_up", "volume_down"):
                 pct = max(2, min(100, int(a.get("amount", 10) or 10)))

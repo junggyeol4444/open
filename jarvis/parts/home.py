@@ -73,6 +73,10 @@ def _req(url, method="GET", body=None, headers=None, insecure=False):
     return json.loads(raw) if raw else None
 
 
+class UnsupportedStep(ValueError):
+    """이 서비스·기기로는 못 하는 조작 (엉뚱하게 켜지 않고 못 한다고 말하기)."""
+
+
 class _Backend:
     def __init__(self, acc: dict, store) -> None:
         self.acc, self.store = acc, store
@@ -119,10 +123,18 @@ class HomeAssistant(_Backend):
                 svc = f"turn_{action}"
         elif action == "brightness":
             dom, svc, data["brightness_pct"] = "light", "turn_on", int(value)
+        elif action == "brightness_step":   # 지금 밝기에서 %만큼 (light.turn_on brightness_step_pct, -100~100)
+            dom, svc, data["brightness_step_pct"] = "light", "turn_on", max(-100, min(100, int(value)))
         elif action == "temperature":
             dom, svc, data["temperature"] = "climate", "set_temperature", float(value)
+        elif action == "temp_step":   # 지금 맞춘 온도(상태의 temperature 속성)에서 value 도
+            st = _req(f"{self.acc['url'].rstrip('/')}/api/states/{dev.id}", headers=self._h()) or {}
+            cur = (st.get("attributes") or {}).get("temperature")
+            if cur is None:
+                raise UnsupportedStep(f"{dev.name}: 지금 맞춘 온도를 알 수 없어요")
+            dom, svc, data["temperature"] = "climate", "set_temperature", round(float(cur) + float(value), 1)
         else:
-            raise ValueError(f"모르는 조작: {action}")
+            raise UnsupportedStep(f"모르는 조작: {action}")
         _req(f"{self.acc['url'].rstrip('/')}/api/services/{dom}/{svc}", "POST", data, self._h())
         return f"{dev.name}: {svc}"
 
@@ -174,7 +186,7 @@ class SmartThings(_Backend):
         elif action == "temperature":
             cmd = {"capability": "thermostatCoolingSetpoint", "command": "setCoolingSetpoint", "arguments": [float(value)]}
         else:
-            raise ValueError(f"모르는 조작: {action}")
+            raise UnsupportedStep(f"모르는 조작: {action}")
         _req(f"{self._base()}/devices/{dev.id}/commands", "POST", {"commands": [{"component": "main", **cmd}]}, self._h())
         return f"{dev.name}: {cmd['command']}"
 

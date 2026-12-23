@@ -400,7 +400,10 @@ class EpisodicMemory:
         if rows:
             self.db.executemany("UPDATE reminders SET done=1 WHERE id=?", [(i,) for i, _ in rows])
             self.db.commit()
+            self.last_fired = (rows[-1][1], time.time())   # 알림 미루기에서 씀
         return [(i, t) for i, t in rows]
+
+    last_fired = None   # (바로 앞에 울린 알림 글, 울린 때)
 
     def pending_reminders(self) -> list[tuple[int, float, str]]:
         """아직 안 울린 알림·타이머 전부 (id, 울릴 때, 글)."""

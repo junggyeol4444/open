@@ -104,6 +104,34 @@ def _attachment_parts(msg) -> list[tuple[str, bytes]]:
     return out
 
 
+def decode_mutf7(s: str) -> str:
+    """IMAP 메일함 이름의 수정 UTF-7 (RFC 3501 5.1.3): '&...-' 안은 ','를 '/'로 바꾼 base64 의 UTF-16BE, '&-'는 '&'."""
+    import base64
+
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == "&":
+            j = s.find("-", i)
+            if j < 0:
+                out.append(s[i:])
+                break
+            chunk = s[i + 1:j]
+            if not chunk:
+                out.append("&")
+            else:
+                b = chunk.replace(",", "/")
+                b += "=" * (-len(b) % 4)
+                try:
+                    out.append(base64.b64decode(b).decode("utf-16-be"))
+                except Exception:
+                    out.append(s[i:j + 1])
+            i = j + 1
+        else:
+            out.append(s[i])
+            i += 1
+    return "".join(out)
+
+
 @dataclass
 class MailItem:
     account: str
@@ -190,18 +218,18 @@ class Mailbox:
         return s
 
     # --- 읽기 ---------------------------------------------------------------
-    def _fetch_headers(self, m, uids: list[bytes]) -> list[MailItem]:
+    def _fetch_headers(self, m, uids: list[bytes], who: str = "From") -> list[MailItem]:
         out = []
         if not uids:
             return out
-        typ, data = m.uid("fetch", b",".join(uids), "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+        typ, data = m.uid("fetch", b",".join(uids), "(FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])")
         for item in data or []:
             if not isinstance(item, tuple):
                 continue
             meta, raw = item[0].decode("ascii", "replace"), item[1]
             uid = re.search(r"UID (\d+)", meta)
             hdr = email.message_from_bytes(raw)
-            name, addr = email.utils.parseaddr(_dec(hdr.get("From")))
+            name, addr = email.utils.parseaddr(_dec(hdr.get(who)))
             try:
                 dt = email.utils.parsedate_to_datetime(hdr.get("Date"))
                 date = dt.astimezone().strftime("%m-%d %H:%M")
@@ -210,6 +238,53 @@ class Mailbox:
             out.append(MailItem(self.name, uid.group(1) if uid else "?", name or addr, _dec(hdr.get("Subject")) or "(제목 없음)",
                                 date, seen="\\Seen" in meta))
         return out
+
+    _SENT_NAMES = ("sent", "sent mail", "sent items", "sent messages", "[gmail]/sent mail", "보낸편지함", "보낸 편지함", "보낸메일함")
+
+    def _sent_folder(self, m) -> str | None:
+        """보낸 메일함 이름 (서버가 준 그대로). RFC 6154 의 \\Sent 표시를 먼저, 없으면 흔한 이름."""
+        typ, data = m.list()
+        if typ != "OK":
+            return None
+        found = []
+        for line in data or []:
+            if not isinstance(line, bytes):
+                continue
+            s = line.decode("ascii", "replace")
+            mm = re.match(r'\((?P<flags>[^)]*)\)\s+(?:"[^"]*"|NIL)\s+(?P<name>.+)$', s)
+            if not mm:
+                continue
+            name = mm.group("name").strip()
+            if name.startswith('"') and name.endswith('"'):
+                name = name[1:-1].replace('\\"', '"')
+            if "\\sent" in mm.group("flags").lower():
+                return name
+            found.append(name)
+        for name in found:
+            if decode_mutf7(name).strip().lower() in self._SENT_NAMES:
+                return name
+        return None
+
+    def sent(self, limit: int = 10, days: int = 7) -> list[MailItem]:
+        """보낸 메일 (받는 사람을 MailItem.sender 칸에 넣음). 보낸 메일함을 못 찾으면 RuntimeError."""
+        m = self._imap()
+        try:
+            box = self._sent_folder(m)
+            if box is None:
+                raise RuntimeError(f"{self.name}: 보낸 메일함을 못 찾았어요")
+            typ, _ = m.select('"' + box.replace('"', '\\"') + '"', readonly=True)
+            if typ != "OK":
+                raise RuntimeError(f"{self.name}: 보낸 메일함을 못 열었어요")
+            since = time.strftime("%d-%b-%Y", time.localtime(time.time() - days * 86400))
+            typ, data = m.uid("search", None, f"(SINCE {since})")
+            uids = (data[0] or b"").split()[-limit:]
+            items = self._fetch_headers(m, uids, who="To")
+            return sorted(items, key=lambda x: int(x.uid) if x.uid.isdigit() else 0, reverse=True)
+        finally:
+            try:
+                m.logout()
+            except Exception:
+                pass
 
     def recent(self, limit: int = 10, unread_only: bool = True, days: int = 7) -> list[MailItem]:
         m = self._imap()
@@ -370,6 +445,14 @@ class MailHub(Part):
             return self.box(account).read(str(kw["uid"]))
         if op == "attachments":
             return self.box(account).attachments(str(kw["uid"]))
+        if op == "sent":
+            items, errors = [], []
+            for b in self.boxes(account):
+                try:
+                    items += b.sent(limit=kw.get("limit", 10), days=int(kw.get("days", 7)))
+                except Exception as e:
+                    errors.append(f"{b.name}: {e}")
+            return {"items": [asdict(i) for i in items], "errors": errors}
         if op == "set_seen":
             return self.box(account).set_seen([str(u) for u in kw["uids"]], bool(kw.get("seen", True)))
         if op == "send":
