@@ -435,6 +435,9 @@ class Thinker:
         pointing = pointing or (intent not in ("agent", "browse", "agent_redo") and bool(re.fullmatch(r"(방금|아까)\s*(한\s*)?(거|것)\s*(다시|한\s*번\s*더)\s*(해|해\s*줘|해줘)?", text.strip().rstrip(".!? "))))
         if intent == "home" and args.get("device") and re.match(r"^(그거|그것|걔)\s*(은|는)?\s*(몇\s*도|상태|켜져|꺼져|어때)", text.strip()):
             return re.sub(r"^(그거|그것|걔)\s*(은|는)?\s*", str(args["device"]) + " ", text.strip(), count=1)   # 그거 몇 도야   # 불 바로 뒤 '밝기 30으로'는 그 불 (화면 밝기가 아님)
+        dm = re.fullmatch(r"((?:\d{1,4}\s*시간\s*(?:\d{1,4}\s*분\s*)?|\d{1,4}\s*분\s*)(?:뒤|후|있다가)\s*(?:에)?)\s*(다시\s*)?(꺼|켜)\S*", text.strip().rstrip(".!? "))
+        if intent == "home" and args.get("device") and isinstance(args.get("device"), str) and dm:
+            return f"{dm.group(1)} {args['device']} {dm.group(3)}줘"   # 에어컨 켠 뒤 '1시간 뒤에 꺼줘'
         if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
             return None
         t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))

@@ -210,8 +210,8 @@ def system_args(t: str) -> dict | None:
     if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*((을|를)\s*)?(\d+\s*(시간|분)\s*(뒤에|후에|있다가|뒤|후)\s*)?(끄기|종료|꺼|재시작|다시\s*시작|리부팅)", t):
         if re.search(r"(취소|그만|안\s*꺼|하지\s*마)", t):
             return {"op": "shutdown_cancel"}
-        m = re.search(r"(\d+)\s*(시간|분)\s*(뒤|후|있다)", t)
-        mins = int(m.group(1)) * (60 if m.group(2) == "시간" else 1) if m else 1
+        m = _DELAY.search(t)
+        mins = delay_minutes(m) if m else 1   # '1시간 30분 뒤에 컴퓨터 꺼줘' 는 90분 (전에는 30분)
         return {"op": "restart" if re.search(r"(재시작|다시\s*시작|리부팅)", t) else "shutdown", "minutes": mins}
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
@@ -856,7 +856,12 @@ def at_time(t: str, now=None):
     return (future[0].timestamp() if future else 0.0), rest   # 0: 이미 지난 시각 (바로 하지 않고 다시 말해 달라고 함)
 
 
-_DELAY = re.compile(r"(\d{1,4})\s*(분|시간)\s*(뒤|후|있다가|지나면|지나서)\s*(에)?\s*")
+_DELAY = re.compile(r"(?:(\d{1,4})\s*시간\s*(?:(\d{1,4})\s*분\s*)?|(\d{1,4})\s*분\s*)(뒤|후|있다가|지나면|지나서)\s*(에)?\s*")
+
+
+def delay_minutes(m: re.Match) -> int:
+    """_DELAY 맞춘 것 -> 분. '1시간 30분 뒤' 는 90 (전에는 30분만 셌음)."""
+    return int(m.group(1) or 0) * 60 + int(m.group(2) or 0) + int(m.group(3) or 0)
 
 
 _WSNAP = [("max", r"(최대화|크게\s*(해|키워|만들어|띄워)|전체\s*화면으로|꽉\s*차게)"), ("min", r"(최소화|내려\s*(줘|놔)|작업\s*표시줄로)"),
@@ -1264,7 +1269,7 @@ def _sino(w: str) -> int:
 def korean_numbers(t: str) -> str:
     """'다섯 시', '한 시간 반', '삼십 분', '이십사 도', '볼륨 오십' -> 숫자. 시각·시간·분·초·도·퍼센트 앞이나 볼륨·밝기 뒤만 바꿈."""
     nat = "|".join(sorted(_NATIVE, key=len, reverse=True))
-    end = r"(?=(에|반|쯤|까지|부터|정각|은|는|이|가|으로|로|만|동안|짜리|마다|\s|$|\d|[?.!]))"
+    end = r"(?=(에|반|쯤|까지|부터|정각|은|는|이|가|으로|로|만|동안|짜리|마다|뒤|후|\s|$|\d|[?.!]))"
     t = re.sub(rf"(?<![가-힣])({nat})\s*(시간|시){end}", lambda m: f"{_NATIVE[m.group(1)]}{m.group(2)}", t)
     t = re.sub(rf"(?<![가-힣]){_SINO}\s*(분|초)(?=\s*(뒤|후|동안|타이머|알람|만|짜리|마다|있다가|전에|전|간|$|[?.!])|(에|으로|로)\s)",
                lambda m: f"{_sino(m.group(1))}{m.group(2)}", t)
@@ -1315,6 +1320,14 @@ def _casual(t: str) -> str:
     t = re.sub(r"(아|어|해|여|워|와|봐|켜|꺼|가|러|려|쳐|내|게)\s*(주세요|줄래요?|줄\s*수\s*있(어요|어|나요|니|을까요?)?|주실\s*수\s*있(어요|나요)?|주실래요?|주시겠어요|주시겠습니까|줘요|주라|줘)\s*[?？]?\s*$",
                r"\1줘", t)   # '크롬 열어줄래요?', '찾아 줘' -> '열어줘', '찾아줘'
     t = re.sub(r"(주셈|줘염|주세염|줘용|주라)\s*$", "줘", t)
+    t = re.sub(r"(켜|꺼|열어|닫아|틀어|보여|알려|찾아|맞춰)\s*(죠|쥬|조)\s*$", r"\1줘", t)   # '카톡 켜죠'
+    t = re.sub(r"(에어켠|에어콘|에어컨디셔너)", "에어컨", t)
+    t = re.sub(r"(?<![가-힣])(낼\s*모레|내일\s*모레)", "모레", t)   # '낼모레'는 모레 (전에는 내일로 셌음)
+    t = re.sub(r"(유투브|유튭|유트브|유투비)", "유튜브", t)
+    t = re.sub(r"(불|조명|전등|스탠드)\s*(좀\s*)?키(워|어|라|자)?\s*(줘|주세요)?\s*$", r"\1 켜줘", t)   # '거실 불 키워': 불 켜기 (볼륨 키워와 다름)
+    t = re.sub(r"(불|조명)\s*다\s*(꺼|켜)", r"\1 다 \2", t)   # '불다꺼줘'
+    if re.search(r"(불|에어컨|선풍기|조명|플러그)", t) and " " not in t.strip():   # '안방불끄고거실불켜': 띄어쓰기 없는 두 명령
+        t = re.sub(r"(끄|켜|꺼)고(?=\S)", r"\1고 ", t)
     t = re.sub(r"블루\s*라이트(\s*차단)?", "야간 모드", t)   # 화면 색 (집 '라이트' 조명이 아님)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
@@ -2024,6 +2037,15 @@ def rule_understand(text: str) -> dict:
             and not re.search(r"(일정|알람|탭|창|방송|제목|카테고리|정리|노래|목록)", s):
         out.update(intent="notyet", args={"say": "새 폴더 만들기·파일 이름 바꾸기·옮기기·복사는 아직 못 해요. 탐색기에서 직접 해 주세요. 다운로드·바탕 화면은 '다운로드 폴더 정리해줘'처럼 종류별로 옮길 수 있어요."})
         return out
+    dm = _DELAY.match(s)
+    if dm and re.search(r"(꺼|닫아|종료|끝내|열어|켜|실행)\S*$", s):
+        rest = s[dm.end():].strip()
+        if re.fullmatch(r"(좀\s*)?(다\s*)?(꺼|켜|닫아|열어|종료해|끝내)\S*", rest):
+            out.update(intent="notyet", args={"say": "무엇을 끌지(켤지) 말씀해 주세요. 예: '" + s[:dm.end()].strip() + " 에어컨 꺼줘'"})
+            return out
+        if home_args(rest) is None and not re.search(r"(컴퓨터|pc|PC|피씨|불|조명|에어컨|선풍기|알려|알람|깨워|타이머|방송|녹화)", rest):
+            out.update(intent="notyet", args={"say": "프로그램을 정한 시간에 열거나 닫기는 아직 못 해요. 그때 알려 드릴까요? 예: '" + s[:dm.end()].strip() + " 크롬 닫으라고 알려줘'"})
+            return out   # 전에는 '1시간 뒤에 크롬'이라는 프로그램을 바로 닫으려 했음
     if re.fullmatch(r"(네이버\s*지도|지도)\s*(좀\s*)?(열어|켜|띄워)\S*", s):
         out.update(intent="act", args={"op": "open_url", "url": "https://map.naver.com"})   # 전에는 '네이버 지도' 프로그램을 열려 했음
         return out
@@ -2152,10 +2174,10 @@ def rule_understand(text: str) -> dict:
     if _TIMER.search(t) and not _CAL.search(t):
         out.update(intent="timer", args=timer_args(t))
         return out
-    m = _MIN.search(t)
+    m = _DELAY.search(t) if _MIN.search(t) else None
     if m and "알려" in t:
-        n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
-        what = _MIN.sub("", t).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
+        n = delay_minutes(m)
+        what = (t[:m.start()] + " " + t[m.end():]).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
     t_r = re.sub(r"점심\s*시간", "12시", t)   # '점심시간에 알려줘'
@@ -2242,7 +2264,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="calendar", args={"op": "first", "text": t})   # '내일 몇 시에 일어나야 돼': 그날 첫 일정
         return out
     m = re.match(r"^((?:크롬|엣지|웨일|브라우저|파이어폭스)\s*(?:에서|으로|로)\s*)?(네이버|유튜브|구글|다음|치지직|숲|아프리카|트위치|깃허브|지메일)\s*(을|를|좀)?\s*(열어|켜|띄워|들어가)\S*\s*$", t.strip())
-    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일") or m.group(4).startswith("들어가")):   # 누리집 이름 -> 주소 ('유튜브 들어가'는 사이트)
+    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일") or m.group(4).startswith("들어가") or m.group(2) == "유튜브"):   # 누리집 이름 -> 주소 ('유튜브 열어'는 사이트) ('유튜브 들어가'는 사이트)
         site = {"네이버": "https://www.naver.com", "유튜브": "https://www.youtube.com", "구글": "https://www.google.com", "다음": "https://www.daum.net",
                 "치지직": "https://chzzk.naver.com", "숲": "https://www.sooplive.co.kr", "아프리카": "https://www.sooplive.co.kr",
                 "트위치": "https://www.twitch.tv", "깃허브": "https://github.com", "지메일": "https://mail.google.com"}[m.group(2)]
@@ -2371,7 +2393,7 @@ def rule_understand(text: str) -> dict:
         rest = (t[:m.start()] + " " + t[m.end():]).strip()
         h = home_args(rest)
         if h is not None and h.get("op") == "act":
-            n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
+            n = delay_minutes(m)
             out.update(intent="home", args={**h, "delay_min": n, "command": rest})
             return out
     at = at_time(t) if not re.search(r"(매일|매주|마다|평일|주말마다)", t) else None

@@ -30,8 +30,17 @@ def _finish(part: str) -> str:
     return p + " 해줘"
 
 
+def _space(text: str) -> str:
+    """'안방불끄고거실불켜' -> '안방불끄고 거실불켜' (띄어쓰기 없는 두 명령)."""
+    if re.search(r"(불|에어컨|선풍기|조명|플러그)", text) and " " not in text.strip():
+        return re.sub(r"(끄|켜|꺼)고(?=\S)", r"\1고 ", text)
+    return text
+
+
 def split_rules(text: str) -> list[str]:
     from jarvis.mind.understand import rule_understand
+
+    text = _space(text)
 
     raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
     if not re.search(r"['\"“”‘’]", text):   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 (전에는 둘 다 껐음). 따옴표 안의 쉼표는 안 나눔
@@ -42,12 +51,12 @@ def split_rules(text: str) -> list[str]:
     day = re.match(r"^\s*(오늘|내일|낼|모레|이번\s*주|다음\s*주)\s", parts[0])
     if day:   # '내일 일정 보여주고 날씨도': 날씨도 내일
         parts = [parts[0]] + [p if re.search(r"(오늘|내일|낼|모레|주|요일|\d\s*일)", p) or not re.search(r"(날씨|일정|비|눈)", p) else f"{day.group(1)} {p}" for p in parts[1:]]
-    lead = re.match(r"^\s*((?:오늘|내일|낼|모레)?\s*(?:오전|오후|아침|저녁|밤|새벽)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*(?:에|쯤에?)|\d{1,3}\s*(?:분|시간)\s*(?:뒤|후|있다가)\s*(?:에)?)\s+", parts[0])
+    lead = re.match(r"^\s*((?:오늘|내일|낼|모레)?\s*(?:오전|오후|아침|저녁|밤|새벽)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*(?:에|쯤에?)|(?:\d{1,3}\s*시간\s*(?:\d{1,3}\s*분\s*)?|\d{1,3}\s*분\s*)(?:뒤|후|있다가)\s*(?:에)?)\s+", parts[0])
     if lead:   # '10시에 거실 불 켜고 에어컨 꺼줘': 두 번째 것도 10시에 (전에는 바로 껐음)
         when_re = r"(\d{1,2}\s*시|\d+\s*(분|시간)\s*(뒤|후)|지금|바로|당장)"
         parts = [parts[0]] + [p if re.search(when_re, p) else f"{lead.group(1).strip()} {p}" for p in parts[1:]]
     for i in range(1, len(parts)):   # '선풍기 켜고 30분 뒤에 꺼줘', '에어컨 켜고 24도로 맞춰': 앞 기기를 이어 받음
-        m = re.fullmatch(r"((?:\d{1,4}\s*(?:분|시간)\s*(?:뒤|후|있다가)\s*(?:에)?\s*)?)((?:도로|다시|그리고\s*)?\s*(?:켜\s*줘|켜줘|켜|꺼\s*줘|꺼줘|꺼|\d{1,2}(?:\.\d)?\s*도\s*(?:로|으로)?\s*(?:맞춰\S*|해\S*)?|밝기\s*\d{1,3}\s*(?:%|퍼센트)?\s*(?:으로|로)?\s*\S*))", parts[i].strip())
+        m = re.fullmatch(r"((?:(?:\d{1,4}\s*시간\s*(?:\d{1,4}\s*분\s*)?|\d{1,4}\s*분\s*)(?:뒤|후|있다가)\s*(?:에)?\s*)?)((?:도로|다시|그리고\s*)?\s*(?:켜\s*줘|켜줘|켜|꺼\s*줘|꺼줘|꺼|\d{1,2}(?:\.\d)?\s*도\s*(?:로|으로)?\s*(?:맞춰\S*|해\S*)?|밝기\s*\d{1,3}\s*(?:%|퍼센트)?\s*(?:으로|로)?\s*\S*))", parts[i].strip())
         if m:
             prev = rule_understand(parts[i - 1])
             dev = prev["args"].get("device") if prev["intent"] == "home" else None
@@ -83,6 +92,7 @@ def split_with_lang(text: str, lang) -> list[str]:
 
 
 def looks_multi(text: str) -> bool:
+    text = _space(text)
     if re.search(r"루틴\S*\s*(만들|저장|등록|추가|정해)\S*(\s*[:：]|\s)", text):
         return False   # '아침 루틴 만들어줘: 불 켜고 날씨 알려줘'는 루틴 하나 (단계는 루틴이 나눔)
     if re.search(r"\S\s*,\s*\S.*(켜|꺼|열어|닫아|줘|해)\S*$", text) and not re.search(r"['\"“”‘’]", text) \
