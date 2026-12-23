@@ -1764,6 +1764,12 @@ def rule_understand(text: str) -> dict:
         path = m.group(1) if m else (drv.group(1).upper() + ":\\" if drv else ("downloads" if "다운로드" in t else ""))
         out.update(intent="files", args={"op": "big" if _BIGF.search(t) else "dupes", "path": path})
         return out
+    if re.fullmatch(r"(가로|너비|폭)\s*\d{2,5}\s*(px|픽셀)?\s*(으로|로)\s*(줄여|작게|축소|리사이즈)\S*|\d{1,2}\s*(%|퍼센트|프로)\s*(로)?\s*(줄여|작게|축소)\S*", t.strip()):
+        pct = re.search(r"(\d{1,2})\s*(%|퍼센트|프로)", t)
+        wd = re.search(r"(?:가로|너비|폭)\s*(\d{2,5})", t)
+        out.update(intent="files", args={"op": "resize", "path": "", "percent": int(pct.group(1)) if pct else None,
+                                         "width": int(wd.group(1)) if wd else None})   # 파일 이름 없이: 방금 다룬 사진
+        return out
     if _RESIZE.search(t) and find_path(t, True) and re.search(r"\.(png|jpe?g|webp|bmp|gif|tiff?)(?=\s|$|[,.])", t, re.I):
         pct = re.search(r"(\d{1,2})\s*(%|퍼센트|프로)", t)
         wd = re.search(r"(?:가로|너비|폭)\s*(\d{2,5})|(\d{3,5})\s*(?:px|픽셀)", t, re.I)
@@ -1787,6 +1793,17 @@ def rule_understand(text: str) -> dict:
     if _CONVERT.search(t) and find_path(t, True):
         out.update(intent="convert", args={"path": find_path(t, True).group(1),
                                              "fmt": _CONVERT.search(t).group(1).lower()})
+        return out
+    bare = re.search(r"(?<![\\/:\w])([^\s\\/:'\"]{1,60}\.(?:png|jpe?g|webp|bmp|gif|mp4|mkv|mov|avi|wav|m4a|mp3|flac))(?=\s|$|[,을를은는이가])", t, re.I)
+    if bare and _CONVERT.search(t):   # '썸네일.png jpg로 바꿔줘': 이름만 말하면 바탕 화면·다운로드·문서·사진 폴더에서 찾음
+        out.update(intent="convert", args={"path": bare.group(1), "fmt": _CONVERT.search(t).group(1).lower(), "find": True})
+        return out
+    if bare and _RESIZE.search(t) and re.search(r"\.(png|jpe?g|webp|bmp|gif|tiff?)$", bare.group(1), re.I):
+        pct = re.search(r"(\d{1,2})\s*(%|퍼센트|프로)", t)
+        wd = re.search(r"(?:가로|너비|폭)\s*(\d{2,5})|(\d{3,5})\s*(?:px|픽셀)", t, re.I)
+        out.update(intent="files", args={"op": "resize", "path": bare.group(1), "find": True,
+                                         "percent": int(pct.group(1)) if pct else None,
+                                         "width": int(wd.group(1) or wd.group(2)) if wd else None})
         return out
     if _PWATCH.search(t):
         url = _URL.search(t)

@@ -3401,6 +3401,17 @@ class Thinker:
         from jarvis.mind import filetools as ft
 
         op, path = a.get("op"), str(a.get("path") or "")
+        if a.get("find") and path:
+            p, why = self._find_named_file(path)
+            if p is None:
+                return Outcome(False, why)
+            path = str(p)
+        if op == "resize" and not path:   # '가로 1280으로 줄여줘': 방금 다룬 사진
+            path = str(getattr(self, "last_file", "") or "")
+            if not path:
+                return Outcome(False, "어느 사진을 줄일지 말해 주세요. 예: '썸네일.png 가로 1280으로 줄여줘'")
+        if op == "resize":
+            self.last_file = path
         if op == "recent_downloads":   # 다운로드 폴더의 새 파일 10개 (이름·크기·받은 때). 보기만
             from datetime import datetime as dt_
             from pathlib import Path as P_
@@ -4242,11 +4253,33 @@ class Thinker:
         return Outcome(True, f"유튜브 {kind} 썸네일로 가운데를 맞춰 잘랐어요: {out} ({info}). 원본은 그대로예요.")
 
     # --- 파일 변환 --------------------------------------------------------------
+    def _find_named_file(self, name: str):
+        """이름만 말한 파일: 바탕 화면·다운로드·문서·사진 폴더(하위 폴더 제외)에서 그 이름이 딱 하나일 때만. (경로, 못 찾은 까닭)"""
+        from pathlib import Path as P_
+
+        from jarvis.mind.organize import downloads_dir
+
+        base = P_(getattr(self, "home_dir", None) or P_.home())
+        dirs = [base / "Desktop", base / "Documents", base / "Pictures", base / "OneDrive" / "Desktop", base / "OneDrive" / "Documents",
+                P_(getattr(self.app.cfg.connect, "downloads_dir", "") or str(downloads_dir()))]
+        hits = list({str(d / name): d / name for d in dirs if (d / name).is_file()}.values())
+        if len(hits) == 1:
+            return hits[0], ""
+        if not hits:
+            return None, f"'{name}' 파일을 바탕 화면·다운로드·문서·사진 폴더에서 못 찾았어요. 전체 경로로 말해 주세요 (예: D:\\사진\\{name})."
+        return None, f"'{name}' 파일이 {len(hits)}곳에 있어요: " + ", ".join(str(h.parent) for h in hits) + ". 전체 경로로 말해 주세요."
+
     def _do_convert(self, a, u, text) -> Outcome:
         from pathlib import Path as P_
 
         from jarvis.mind.convert import convert
 
+        if a.get("find"):
+            p, why = self._find_named_file(str(a.get("path", "")))
+            if p is None:
+                return Outcome(False, why)
+            a = dict(a, path=str(p))
+        self.last_file = str(a.get("path", ""))
         try:
             out = convert(P_(a.get("path", "")), a.get("fmt", ""))
         except (OSError, ValueError, RuntimeError) as e:
