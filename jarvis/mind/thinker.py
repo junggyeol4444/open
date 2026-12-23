@@ -5078,5 +5078,5 @@ class Thinker:
         if ep.action.startswith("run_skill:"):
             self.skills.record(ep.action.split(":", 1)[1], fb > 0)
         if fb > 0:
-            return "천만에요." if re.fullmatch(r"\s*(고마워|고마워요|고맙다|고맙습니다|감사|감사해|감사해요|감사합니다|땡큐|thank\s*you|thanks)\s*[.!~]*\s*", said, re.I) else "고마워요, 기억해 둘게요."
+            return "천만에요." if re.fullmatch(r"\s*(자비스\s*(야|아)?\s*,?\s*)?(고마워|고마워요|고맙다|고맙습니다|감사|감사해|감사해요|감사합니다|땡큐|thank\s*you|thanks)\s*(자비스\s*(야|아)?)?\s*[.!~]*\s*", said, re.I) else "고마워요, 기억해 둘게요."
         return "알겠어요. 다음엔 다르게 해 볼게요."
