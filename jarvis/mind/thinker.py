@@ -375,6 +375,10 @@ class Thinker:
                 outs.append(f"({i}번은 보기만 하는 일이라 다음 것을 이어서 해요.)")   # '날씨 알려주고 일정도 알려줘'
                 prev = r
                 continue
+            if not ok and iu["intent"] in ("act", "system") and iu["args"].get("op") == "close_app" and "실행 중이지 않아요" in str(r):
+                outs.append(f"({i}번은 이미 꺼져 있어서 다음 것을 이어서 해요.)")   # '크롬 닫고 메모장 열어'에서 크롬이 안 켜져 있을 때
+                prev = r
+                continue
             if not ok:
                 if i < len(steps):
                     outs.append(f"{i}번이 제대로 안 돼서 나머지({', '.join(steps[i:])})는 하지 않았어요.")

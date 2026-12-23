@@ -20,7 +20,7 @@ def _finish(part: str) -> str:
     p = part.strip(" ,.")
     if _VERB_END.search(p):
         return p
-    fixes = [("깨워주", "깨워줘"), ("꺼", "꺼줘"), ("열어", "열어줘"), ("닫아", "닫아줘"), ("틀어", "틀어줘"), ("쓰", "써줘"), ("보여주", "보여줘"), ("말해주", "말해줘"), ("확인하", "확인해줘"), ("하", "해줘"), ("끄", "꺼줘"), ("켜", "켜줘"), ("보", "보여줘"), ("알려주", "알려줘"),
+    fixes = [("깨워주", "깨워줘"), ("맞추", "맞춰줘"), ("넣", "넣어줘"), ("추가하", "추가해줘"), ("꺼", "꺼줘"), ("열어", "열어줘"), ("닫아", "닫아줘"), ("틀어", "틀어줘"), ("쓰", "써줘"), ("보여주", "보여줘"), ("말해주", "말해줘"), ("확인하", "확인해줘"), ("하", "해줘"), ("끄", "꺼줘"), ("켜", "켜줘"), ("보", "보여줘"), ("알려주", "알려줘"),
              ("찾", "찾아줘"), ("줄이", "줄여줘"), ("올리", "올려줘"), ("키우", "키워줘"), ("내리", "내려줘"),
              ("틀", "틀어줘"), ("멈추", "멈춰줘"), ("알아보", "알아봐줘"), ("보내", "보내줘"), ("읽", "읽어줘"), ("열", "열어줘"), ("닫", "닫아줘"), ("잠그", "잠가줘"),
              ("바꾸", "바꿔줘"), ("켜", "켜줘"), ("만들", "만들어줘"), ("정리하", "정리해줘")]
@@ -34,6 +34,8 @@ def split_rules(text: str) -> list[str]:
     from jarvis.mind.understand import rule_understand
 
     raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
+    if not re.search(r"['\"“”‘’]", text):   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 (전에는 둘 다 껐음). 따옴표 안의 쉼표는 안 나눔
+        raw = [y for x in raw for y in re.split(r"(?<![다라자냐])(?:고)?\s*,\s*(?=\S)", x) if y and y.strip()]   # '바꾸고, 점검해' 의 '고,'도
     if len(raw) < 2:
         return []
     parts = [_finish(x) for x in raw[:-1]] + [raw[-1].strip()]
@@ -44,6 +46,13 @@ def split_rules(text: str) -> list[str]:
     if lead:   # '10시에 거실 불 켜고 에어컨 꺼줘': 두 번째 것도 10시에 (전에는 바로 껐음)
         when_re = r"(\d{1,2}\s*시|\d+\s*(분|시간)\s*(뒤|후)|지금|바로|당장)"
         parts = [parts[0]] + [p if re.search(when_re, p) else f"{lead.group(1).strip()} {p}" for p in parts[1:]]
+    for i in range(1, len(parts)):   # '선풍기 켜고 30분 뒤에 꺼줘', '에어컨 켜고 24도로 맞춰': 앞 기기를 이어 받음
+        m = re.fullmatch(r"((?:\d{1,4}\s*(?:분|시간)\s*(?:뒤|후|있다가)\s*(?:에)?\s*)?)((?:도로|다시|그리고\s*)?\s*(?:켜\s*줘|켜줘|켜|꺼\s*줘|꺼줘|꺼|\d{1,2}(?:\.\d)?\s*도\s*(?:로|으로)?\s*(?:맞춰\S*|해\S*)?|밝기\s*\d{1,3}\s*(?:%|퍼센트)?\s*(?:으로|로)?\s*\S*))", parts[i].strip())
+        if m:
+            prev = rule_understand(parts[i - 1])
+            dev = prev["args"].get("device") if prev["intent"] == "home" else None
+            if dev and isinstance(dev, str):
+                parts[i] = f"{m.group(1)}{dev} {m.group(2).strip()}".strip()
     if all(rule_understand(p)["intent"] not in ("chat", "feedback") for p in parts):
         return parts
     return []
@@ -76,4 +85,7 @@ def split_with_lang(text: str, lang) -> list[str]:
 def looks_multi(text: str) -> bool:
     if re.search(r"루틴\S*\s*(만들|저장|등록|추가|정해)\S*(\s*[:：]|\s)", text):
         return False   # '아침 루틴 만들어줘: 불 켜고 날씨 알려줘'는 루틴 하나 (단계는 루틴이 나눔)
-    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가)$|고\s+\S+도\s*$)", text)) and len(text) >= 10
+    if re.search(r"\S\s*,\s*\S.*(켜|꺼|열어|닫아|줘|해)\S*$", text) and not re.search(r"['\"“”‘’]", text) \
+            and len(re.findall(r"(켜|꺼|끄|열어|닫아|맞춰|올려|내려|틀어)", text)) >= 2:
+        return True   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 두 개
+    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰)$|고\s+.{1,15}도\s*$)", text)) and len(text) >= 10

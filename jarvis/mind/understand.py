@@ -2242,7 +2242,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="calendar", args={"op": "first", "text": t})   # '내일 몇 시에 일어나야 돼': 그날 첫 일정
         return out
     m = re.match(r"^((?:크롬|엣지|웨일|브라우저|파이어폭스)\s*(?:에서|으로|로)\s*)?(네이버|유튜브|구글|다음|치지직|숲|아프리카|트위치|깃허브|지메일)\s*(을|를|좀)?\s*(열어|켜|띄워|들어가)\S*\s*$", t.strip())
-    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일")):   # 누리집 이름 -> 주소
+    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일") or m.group(4).startswith("들어가")):   # 누리집 이름 -> 주소 ('유튜브 들어가'는 사이트)
         site = {"네이버": "https://www.naver.com", "유튜브": "https://www.youtube.com", "구글": "https://www.google.com", "다음": "https://www.daum.net",
                 "치지직": "https://chzzk.naver.com", "숲": "https://www.sooplive.co.kr", "아프리카": "https://www.sooplive.co.kr",
                 "트위치": "https://www.twitch.tv", "깃허브": "https://github.com", "지메일": "https://mail.google.com"}[m.group(2)]
