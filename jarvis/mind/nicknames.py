@@ -1,0 +1,99 @@
+"""별명 배우기: '앞으로 거실 불을 큰 불이라고 부를게' -> 그 뒤로 '큰 불 꺼줘'를 '거실 불 꺼줘'로 알아들음.
+
+nicknames.json 에 정결 님이 직접 말한 별명만 남김. 빼라고 하면 지우지 않고 removed 로 표시.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+_ME = {"나", "날", "저", "제", "나를", "저를", "내", "너", "널", "자비스"}
+_POST = r"(?=$|\s|을|를|이|가|은|는|에|에서|으로|로|도|만|좀|랑|하고|과|와|의)"
+
+
+def parse(t: str) -> dict | None:
+    """별명 말이면 {"op": "set"/"list"/"remove", ...}, 아니면 None."""
+    s = t.strip().rstrip(".!?~ ")
+    if re.search(r"별명\s*(뭐|목록|보여|알려|어떤|몇)", s):
+        return {"op": "list"}
+    m = re.match(r"^(.+?)\s*(?:이?라는|이라고\s*한|라고\s*한)?\s*별명\s*(?:은|을|를)?\s*(빼|지워|없애|삭제|취소|그만)", s)
+    if m:
+        return {"op": "remove", "alias": m.group(1).strip(" '\"")}
+    m = re.match(r"^(?:앞으로|이제부터|이제는|이제)?\s*(.+?)\s*(?:을|를)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고|으로|로)\s*"
+                 r"(부를게|부를께|부르자|부를\s*거야|부를래|할게|할께|부를\s*테니까?\s*알아\s*둬|불러\s*줘|불러)", s)
+    if m:
+        target, alias = m.group(1).strip(" '\""), m.group(2).strip(" '\"")
+        if target in _ME or alias in _ME or not (1 <= len(alias) <= 15 and 1 <= len(target) <= 30) or alias == target:
+            return None
+        return {"op": "set", "alias": alias, "target": target}
+    return None
+
+
+def _path(data_dir) -> Path:
+    return Path(data_dir) / "nicknames.json"
+
+
+def load_all(data_dir) -> list[dict]:
+    if not data_dir:
+        return []
+    p = _path(data_dir)
+    if not p.exists():
+        return []
+    try:
+        items = json.loads(p.read_text(encoding="utf-8")).get("items", [])
+        return [x for x in items if isinstance(x, dict) and x.get("alias") and x.get("target")]
+    except Exception:
+        return []
+
+
+def active(data_dir) -> dict[str, str]:
+    return {x["alias"]: x["target"] for x in load_all(data_dir) if not x.get("removed")}
+
+
+def _save(data_dir, items: list[dict]) -> None:
+    from jarvis.core.atomic import write_json
+
+    write_json(_path(data_dir), {"items": items})
+
+
+def set_alias(data_dir, alias: str, target: str) -> str | None:
+    """새 별명 저장. 전에 다른 뜻이었으면 그 뜻을 돌려줌."""
+    items = load_all(data_dir)
+    before = None
+    for x in items:
+        if x["alias"] == alias and not x.get("removed"):
+            before = x["target"]
+            x["removed"] = True
+            x["removed_at"] = time.time()
+    items.append({"alias": alias, "target": target, "at": time.time(), "removed": False})
+    _save(data_dir, items)
+    return before
+
+
+def remove_alias(data_dir, alias: str) -> str | None:
+    """지우지 않고 removed 표시. 뺀 별명의 뜻을 돌려줌."""
+    items = load_all(data_dir)
+    got = None
+    for x in items:
+        if x["alias"] == alias and not x.get("removed"):
+            x["removed"] = True
+            x["removed_at"] = time.time()
+            got = x["target"]
+    if got is not None:
+        _save(data_dir, items)
+    return got
+
+
+def apply(t: str, names: dict[str, str]) -> tuple[str, list[tuple[str, str]]]:
+    """따로 떨어진 낱말(뒤에 조사는 괜찮음)인 별명만 바꿈. 긴 별명부터."""
+    used = []
+    out = t
+    for alias in sorted(names, key=len, reverse=True):
+        pat = r"(?<![0-9A-Za-z가-힣])" + re.escape(alias) + _POST
+        if re.search(pat, out):
+            out = re.sub(pat, names[alias].replace("\\", "\\\\"), out)
+            used.append((alias, names[alias]))
+    return out, used

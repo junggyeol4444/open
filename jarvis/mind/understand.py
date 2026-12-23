@@ -543,6 +543,23 @@ def move_args(t: str) -> dict | None:
     return {"op": "move", "text": t, "src": t[:m.start()].strip(), "dst": m.group(1).strip()}
 
 
+_FIND_STOP = r"(일정|약속|스케줄|예약|다음|첫|처음|마지막|오늘|내일|낼|모레|이번|이번\s*주|다음\s*주|주말|회의\s*끝|그거|그게|이거|뭐|생일|방송|택배)"
+
+
+def find_word(t: str) -> str | None:
+    """'치과 일정 언제야', '다음 치과 언제야', '팀 회의 언제 있어' -> 찾을 말 ('치과'). 아니면 None."""
+    s = t.strip().rstrip("?.! ")
+    m = re.match(r"^(?:다음\s*|그\s*다음\s*)?(.+?)\s*(일정|약속|예약|스케줄)?\s*(?:은|는|이|가)?\s*(언제야|언제지|언제예요|언제에요|언제\s*있(어|지|나|더라)?|언제더라|며칠이야|며칠이지|몇\s*일이야|언제|며칠)$", s)
+    if not m:
+        return None
+    word = re.sub(r"^((오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(에|에는)?\s*)+", "", m.group(1).strip()).strip()
+    if not (m.group(2) or s.startswith("다음") or re.search(r"(회의|미팅|약속|진료|병원|치과|면접|수업)", word)):
+        return None   # '생일 언제야' 같은 건 일정 찾기가 아님
+    if not word or re.fullmatch(_FIND_STOP, word) or re.search(r"(끝나|시작|마감|추석|설날|크리스마스|성탄)", word) or len(word) > 15:
+        return None
+    return word
+
+
 def calendar_args(t: str) -> dict:
     mv = move_args(t)
     if mv:
@@ -558,6 +575,9 @@ def calendar_args(t: str) -> dict:
             w = m.group(1).strip()
             stop = re.fullmatch(r"(일정|약속|스케줄|주|오늘|내일|낼|모레|이번|다음|담주|이번주|다음주|\S*요일|\d+\s*일)", w)
             return {"op": "count", "word": "" if stop else w, "text": t}
+        fw = find_word(t)
+        if fw:
+            return {"op": "find", "word": fw, "text": t}
         if re.search(r"(첫|처음|맨\s*처음|제일\s*처음)\s*(번째\s*)?(일정|약속|스케줄|회의)", t):
             return {"op": "first", "text": t}
         if re.search(r"(마지막|맨\s*끝)\s*(일정|약속|스케줄|회의)|일정\S*\s*(끝나는|마치는)\s*(시간|때)|일정\S*\s*(언제|몇\s*시에?)\s*(끝나|끝|마쳐)", t):
@@ -618,6 +638,9 @@ def number_act_args(t: str) -> dict | None:
         text = re.sub(r"\s*(치고|쓰고|입력하고)$", "", m.group(5)).strip()
         submit = bool(m.group(8) or re.search(r"(엔터|enter)", s, re.I))
         return {"op": "type_into", "number": int(m.group(2)), "text": text, "submit": submit}
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(에|위에|위로|으로|쪽에|쪽으로)?\s*(마우스|커서|포인터)\s*(를|을)?\s*(올려|갖다\s*대|가져가|옮겨|대)", s)
+    if m:
+        return {"op": "hover", "number": int(m.group(2))}
     m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(을|를|에|에서)?\s*(두\s*번\s*(눌러|클릭)|더블\s*클릭|오른쪽\s*(으로\s*)?(클릭|눌러)|우\s*클릭|오른\s*클릭|눌러|클릭)", s)
     if m:
         how = m.group(4)
@@ -631,6 +654,9 @@ def snap_args(t: str) -> dict | None:
     m = re.search(r"^(.*?)\s*창\s*(을|를|은|는)?\s*", t)
     if not m or "창" not in t or re.search(r"(채팅\s*창|입력\s*창|창문)", t):
         return None
+    if re.fullmatch(r"(이|지금|현재|앞에\s*있는|맨\s*앞|맨\s*앞에\s*있는|이\s*앞|지금\s*보는)?", m.group(1).strip()) \
+            and re.search(r"창\s*(을|를|은|는)?\s*(좀\s*)?(닫아|꺼\s*줘|꺼|종료|끝내)", t):
+        return {"how": "close", "name": ""}   # '이 창 닫아줘': 앞 창만 (이름을 말하면 프로그램 닫기 쪽으로)
     for how, pat in _WSNAP:
         if re.search(pat, t):
             name = m.group(1).strip()
@@ -676,13 +702,16 @@ def home_args(t: str) -> dict | None:
         if dev and any(w in dev.lower() for ws in _KW.values() for w in ws):
             off_word = re.search(r"(껐|꺼졌|꺼진|닫았|닫혔|잠갔|잠겼|끈)", hm.group(0))
             return {"op": "history", "device": dev, "ask": "duration" if re.search(r"(몇\s*시간|얼마나)", hm.group(0)) else ("off" if off_word else "on")}
+    if re.search(r"(켜진|켜져\s*있는|켜\s*있는|켜\s*놓은|켜\s*놨던|켜\s*둔)\s*(거|것|기기|게|건|애들)\S*\s*(뭐|뭐야|뭐\s*있|있어|목록|다\s*(알려|보여)|알려|보여)", t) \
+            and not re.search(r"(프로그램|창|앱|탭|컴퓨터|pc|PC)", t):
+        return {"op": "list", "on_only": True}   # '집에 켜진 거 뭐야', '지금 켜져 있는 기기 뭐 있어'
     if re.search(r"(기기|스마트홈|집\s*안)\s*(목록|상태|뭐|어때)", t):
         return {"op": "list"}
-    if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|몇\s*도|상태|어때|\?$", t) \
+    if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|(잠겼|켜졌|꺼졌|열렸|닫혔)(어|나|니|지|는지)\s*\??$|몇\s*도|상태|어때|\?$", t) \
             and not re.search(r"(줘|줄래|줄\s*수|주세요|주라|해라|하자|맞춰|바꿔|켜\s*봐|꺼\s*봐)", t):
         if not any(w in low for ws in KIND_WORDS.values() for w in ws) or re.search(r"(그래픽|gpu|cpu|씨피유|컴퓨터|pc|피시|램|메모리|디스크|노트북)", low):
             return None
-        dev = re.sub(r"(\s*(지금|혹시)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|몇\s*도\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
+        dev = re.sub(r"(\s*(지금|혹시|잘)?\s*((켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있\S*)?|(잠겼|켜졌|꺼졌|열렸|닫혔)\S*|몇\s*도\S*|상태\S*|어때\S*))+\s*\??$", "", t).strip(" .,?은는이가")
         return {"op": "state", "device": dev}
     if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|밝게|어둡게)", t):
         return None   # 화면 밝기는 PC 쪽 (system brightness)
@@ -812,6 +841,12 @@ def rule_understand(text: str) -> dict:
     sa = snap_args(t)
     if sa is not None:
         out.update(intent="window_snap", args=sa)
+        return out
+    from jarvis.mind.nicknames import parse as nick_parse
+
+    nk = nick_parse(t)
+    if nk:
+        out.update(intent="nickname", args=nk)
         return out
     from jarvis.mind.style import parse as style_parse
 
@@ -1338,6 +1373,9 @@ def rule_understand(text: str) -> dict:
     if re.search(r"(주말|이번\s*달|다음\s*달|이달|크리스마스|성탄절|설날|추석|새해)\S*\s*(에|엔|에는)?\s*(뭐|무슨\s*(일|약속|일정))\s*(있|해|하)", t) \
             and not re.search(r"(날씨|방송|게임|영화|할\s*거|먹|하지|할까|하면)", t):
         out.update(intent="calendar", args={"op": "list", "text": t})
+        return out
+    if find_word(t) and not re.search(r"(메일|파일|택배|배송|기억)", t):   # '다음 치과 언제야'
+        out.update(intent="calendar", args={"op": "find", "word": find_word(t), "text": t})
         return out
     if move_args(t) and not re.search(r"(매일|매주|마다)", t):
         out.update(intent="calendar", args=move_args(t))

@@ -41,7 +41,7 @@ BASE_ACTIONS = [
     "remember", "forget", "remind", "act", "browse", "schedule", "code_project", "learn",
     "mail", "calendar", "home", "weather", "briefing", "system", "find_file", "clipboard",
     "todo", "obs", "news", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat",
-    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help",
+    "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "memory_fix", "agent_redo", "memory_restore", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname",
 ]
 
 
@@ -266,6 +266,26 @@ class Thinker:
     said_before = None   # (바로 앞에 하신 말, 시각): '방금 말한 거 기억해줘'
 
     def handle_one(self, text: str) -> str:
+        """별명('큰 불' -> '거실 불')을 바꿔 알아들을 수 있으면 바꿔서 처리하고, 바꾼 것을 덧붙여 알림."""
+        from jarvis.mind import nicknames
+
+        used = []
+        if self.data_dir is not None and nicknames.parse(text) is None:
+            names = nicknames.active(self.data_dir)
+            if names:
+                new, used = nicknames.apply(text, names)
+                if used:
+                    oi, ni = rule_understand(text)["intent"], rule_understand(new)["intent"]
+                    if ni == "chat" or (oi != "chat" and ni != oi):
+                        used = []   # 바꿔도 못 알아듣거나 뜻이 달라지면 원래 말 그대로
+                    else:
+                        text = new
+        out = self._handle_one(text)
+        if used:
+            out += "\n(별명: " + ", ".join(f"'{a}' = {b}" for a, b in used) + ")"
+        return out
+
+    def _handle_one(self, text: str) -> str:
         self.said_before, self.said_now = self.said_now, (text.strip(), time.time())
         self.last_input_time = time.time()
         self.wm.push("user", text, 0.7)
@@ -623,6 +643,29 @@ class Thinker:
         said, private = self.last_reply
         return Outcome(True, said, {"private": True} if private else {})
 
+    def _do_nickname(self, a, u, text) -> Outcome:
+        """'앞으로 거실 불을 큰 불이라고 부를게', '별명 뭐 있어', '큰 불 별명 빼줘'. 빼도 지우지 않고 표시만."""
+        from jarvis.mind import nicknames
+
+        if self.data_dir is None:
+            return Outcome(False, "별명을 남길 곳이 없어요.")
+        op = a.get("op")
+        if op == "list":
+            names = nicknames.active(self.data_dir)
+            if not names:
+                return Outcome(True, "아직 배운 별명이 없어요. ('앞으로 거실 불을 큰 불이라고 부를게'처럼 말해 주세요)")
+            return Outcome(True, "배운 별명:\n" + "\n".join(f"- {k} = {v}" for k, v in names.items()))
+        if op == "remove":
+            alias = str(a.get("alias", ""))
+            got = nicknames.remove_alias(self.data_dir, alias)
+            if got is None:
+                return Outcome(False, f"'{alias}'이라는 별명은 없어요. ('별명 뭐 있어'로 볼 수 있어요)")
+            return Outcome(True, f"'{alias}' 별명을 뺐어요 (뜻: {got}). 다시 쓰려면 '{got}을 {alias}이라고 부를게'라고 해 주세요.")
+        alias, target = str(a.get("alias", "")), str(a.get("target", ""))
+        before = nicknames.set_alias(self.data_dir, alias, target)
+        extra = f" (전에는 {before}였어요)" if before and before != target else ""
+        return Outcome(True, f"알겠어요, 앞으로 '{alias}'은(는) {target}(으)로 알아들을게요{extra}. ('별명 뭐 있어', '{alias} 별명 빼줘')")
+
     def _do_style(self, a, u, text) -> Outcome:
         from jarvis.mind import style
 
@@ -801,7 +844,7 @@ class Thinker:
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
         part.gate = self.gate
-        if a.get("op") in ("click", "double_click", "right_click", "type_into"):
+        if a.get("op") in ("click", "double_click", "right_click", "type_into", "hover"):
             n = int(a.get("number", 0))
             el = next((e for e in self.last_elements if e.number == n), None)
             if el is None:
@@ -817,8 +860,9 @@ class Thinker:
                     ok = part.call(op="key", key="enter")
                 return Outcome(ok, f"{n}번({el.name}) 칸에 '{txt[:40]}'을(를) 썼어요" + (" (엔터까지)" if a.get("submit") else "") + "." if ok else "멈춘 상태라 쓰지 않았어요.")
             ok = part.call(op=op, x=x, y=y)
-            word = {"click": "눌렀어요", "double_click": "두 번 눌렀어요", "right_click": "오른쪽 단추로 눌렀어요"}[op]
-            return Outcome(ok, f"{n}번({el.name})을 {word}." if ok else "멈춘 상태라 누르지 않았어요.")
+            word = {"click": "눌렀어요", "double_click": "두 번 눌렀어요", "right_click": "오른쪽 단추로 눌렀어요",
+                    "hover": "가리키게 마우스를 올렸어요 (누르지 않음)"}[op]
+            return Outcome(ok, f"{n}번({el.name})을 {word}." if ok else "멈춘 상태라 하지 않았어요.")
         op = a.get("op")
         if op == "type":
             ok = part.call(op="type", text=a.get("text", ""))
@@ -1273,6 +1317,30 @@ class Thinker:
                 xs, ys = _dt_iso(x["start"]), _dt_iso(y["start"])
                 lines.append(f"- {ko_day(xs)} {xs:%H:%M}~{_dt_iso(x['end']):%H:%M} {x['title']} ↔ {ys:%H:%M}~{_dt_iso(y['end']):%H:%M} {y['title']}")
             return Outcome(True, "\n".join(lines))
+        if a["op"] == "find":   # '다음 치과 언제야': 제목에 그 말이 든 가장 가까운 일정 (말한 날이 있으면 그 안에서)
+            from datetime import datetime as dt_, timedelta as td_
+
+            from jarvis.mind.when import ko_day
+
+            word = str(a.get("word") or "").strip()
+            now = dt_.now()
+            if w.day or w.range_start:
+                start, end = day_range(w)
+                span = "말씀하신 기간"
+            else:
+                start, end = now, now + td_(days=180)
+                span = "앞으로 180일"
+            r = hub.call(op="events", start=start, end=end)
+            items = sorted((e for e in r["items"] if word and word.replace(" ", "") in str(e["title"]).replace(" ", "")), key=lambda e: e["start"])
+            items = [e for e in items if _dt_iso(e["end"]) > now] or items
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not items:
+                return Outcome(not r["errors"], f"{span} 안에 '{word}' 들어간 일정이 없어요." + err)
+            e = items[0]
+            s = _dt_iso(e["start"])
+            when = ko_day(s) + (" 하루 종일" if e.get("all_day") else f" {s:%H:%M}")
+            more = f" (그 뒤로 {len(items) - 1}개 더 있어요)" if len(items) > 1 else ""
+            return Outcome(True, f"'{word}' 일정: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + more + err)
         if a["op"] == "next":
             from datetime import datetime as dt_, timedelta as td_
 
@@ -1477,6 +1545,13 @@ class Thinker:
             r = hub.call(op="devices")
             if not r["items"]:
                 return Outcome(False, "기기를 못 찾았어요." + ("\n" + "; ".join(r["errors"]) if r["errors"] else ""))
+            if a.get("on_only"):   # 켜진 것만 (조명·플러그·에어컨 같은 'on' 상태)
+                on = [d for d in r["items"] if str(d.get("state", "")).lower() == "on"]
+                if not on:
+                    return Outcome(True, f"지금 켜진 기기가 없어요 (기기 {len(r['items'])}개 확인)."
+                                   + ("\n(못 읽은 곳: " + "; ".join(r["errors"]) + ")" if r["errors"] else ""))
+                return Outcome(True, f"켜진 기기 {len(on)}개\n" + "\n".join(f"- {d['name']}" for d in on)
+                               + ("\n(못 읽은 곳: " + "; ".join(r["errors"]) + ")" if r["errors"] else ""))
             lines = [f"- {d['name']} ({d['kind']}{', ' + d['state'] if d['state'] else ''})" for d in r["items"]]
             return Outcome(True, f"기기 {len(lines)}개\n" + "\n".join(lines))
         found, errors = hub.find(a.get("device", ""))
@@ -2617,7 +2692,7 @@ class Thinker:
             return Outcome(False, "창 옮기기는 윈도우에서만 할 수 있어요.")
         how = str(a.get("how") or "")
         word = {"max": "최대화", "min": "최소화", "restore": "원래 크기로", "left": "왼쪽 반으로", "right": "오른쪽 반으로",
-                "top": "위쪽 반으로", "bottom": "아래쪽 반으로"}.get(how)
+                "top": "위쪽 반으로", "bottom": "아래쪽 반으로", "close": "닫기"}.get(how)
         if word is None:
             return Outcome(False, "창을 어떻게 할지 모르겠어요 (최대화·최소화·원래대로·왼쪽 반·오른쪽 반).")
         name = str(a.get("name") or "").strip()
@@ -2638,6 +2713,12 @@ class Thinker:
                 return Outcome(False, "앞에 있는 창을 못 찾았어요. '크롬 창 최대화해줘'처럼 창 이름을 같이 말해 주세요.")
             if title.startswith("자비스"):
                 return Outcome(False, "지금 앞에 자비스 채팅 창이 있어요. '크롬 창 최대화해줘'처럼 창 이름을 같이 말해 주세요.")
+        if how == "close":   # 창의 X 단추와 같은 WM_CLOSE: 저장 안 한 게 있으면 그 프로그램이 물음. 늘 먼저 묻기
+            if not self.gate.allow("window_close", f"'{title[:40]}' 창을 닫을까요? (저장 안 한 내용이 있으면 그 프로그램이 물어봐요)"):
+                return Outcome(False, "알겠어요, 창을 닫지 않았어요.")
+            if not be.close(int(hwnd)):
+                return Outcome(False, f"'{title[:40]}' 창에 닫기를 보내지 못했어요.")
+            return Outcome(True, f"'{title[:40]}' 창에 닫기를 보냈어요 (창의 X 단추와 같아요).")
         if not self.gate.allow("window_place", f"'{title[:40]}' 창 {word}"):
             return Outcome(False, "알겠어요, 창을 그대로 뒀어요.")
         if not be.snap(int(hwnd), how):

@@ -98,6 +98,10 @@ class WinBackend:
         u.ShowWindow(h, 9)   # 최대화돼 있으면 먼저 풀어야 옮겨짐
         return bool(u.MoveWindow(h, *box, True))
 
+    def close(self, hwnd: int) -> bool:
+        """창의 X 단추와 같은 닫기 신호 WM_CLOSE(0x0010)를 보냄. 받은 프로그램이 저장할지 물을 수 있음."""
+        return bool(self.user32.PostMessageW(self.w.HWND(hwnd), 0x0010, 0, 0))
+
     def place(self, hwnd: int, p: list[int]) -> bool:
         wp = self.WP()
         wp.length = self.ct.sizeof(self.WP)

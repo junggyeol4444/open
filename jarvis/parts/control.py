@@ -101,6 +101,8 @@ class InputController(Part):
             elif op == "double_click":
                 self.mouse.position = (int(x), int(y))
                 self.mouse.click(self._Button.left, 2)
+            elif op == "hover":   # 마우스만 옮김 (누르지 않음)
+                self.mouse.position = (int(x), int(y))
             elif op == "right_click":
                 self.mouse.position = (int(x), int(y))
                 time.sleep(0.05)
