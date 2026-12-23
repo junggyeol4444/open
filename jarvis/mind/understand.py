@@ -1305,7 +1305,8 @@ def rule_understand(text: str) -> dict:
         or re.search(r"^(.+?)\s*창\s*(으로|로)\s*(전환|넘어가|바꿔)", t) \
         or re.search(r"^(.+?)\s*(으로|로)\s*(창\s*)?(전환|넘어가)\s*(해|하자|줘)", t) \
         or re.search(r"^(\S{1,12}?)\s*(으로|로)\s*(창\s*)?(전환|넘어가)\S*\s*$", t) \
-        or re.search(r"^(\S{1,12})\s*창\s*(으로|로)?\s*(가|가줘|가\s*줘|띄워|띄워줘|보여\s*줘|열어\s*줘)\s*$", t)
+        or re.search(r"^(\S{1,12})\s*창\s*(으로|로)?\s*(가|가줘|가\s*줘|띄워|띄워줘|보여\s*줘|열어\s*줘)\s*$", t) \
+        or re.search(r"^(\S{1,12}?)\s*(창\s*)?(을|를)?\s*(맨\s*)?앞으로\s*(가져와|가져와\s*줘|띄워|띄워\s*줘|꺼내\S*)\s*$", t)
     if m and not re.search(r"(배치|모드|화면\s*보호기|언어|한영|키보드)", t):
         out.update(intent="window_focus", args={"name": m.group(1).strip(" ,.")})
         return out
@@ -1369,7 +1370,15 @@ def rule_understand(text: str) -> dict:
         out.update(intent="browse", args={"goal": t, "url": u.group(0) if u else ""})
         return out
     if any(w in t for w in ("잊어", "지워줘 기억", "기억 지워")):
-        out.update(intent="forget", args={"what": re.sub(r"(잊어\S*|기억 지워\S*)", "", t).strip()})
+        what = re.sub(r"(잊어\S*|기억 지워\S*)", "", t).strip()
+        what = re.sub(r"\s*(한다는|하다는|라는|다는|이라는|란)\s*(거|것|말|얘기)?\s*(은|는|을|를)?$", "", what).strip()   # '커피 좋아한다는 거 잊어' -> '커피 좋아'
+        what = re.sub(r"\s*(거|것|얘기|말)\s*(은|는|을|를)?$", "", what).strip()
+        out.update(intent="forget", args={"what": "" if re.fullmatch(r"(그거|그것|방금\s*거|방금\s*그거|그|이거|방금|아까\s*거)?", what) else what})
+        return out
+    m = re.fullmatch(r"(.{1,10}?)\s*(의\s*)?(메일|이메일)?\s*주소\s*(가|는|좀)?\s*(뭐야|뭐지|뭐였지|알려\s*줘|알려줘|뭐더라)", t.strip().rstrip("? "))
+    if m and not re.search(r"(아이피|ip|내\s*컴|웹|사이트)", t, re.I):   # '김팀장 메일 주소 뭐야': 정결 님이 알려 준 기억에서만
+        who = re.sub(r"\s*(가|는|좀|의)$", "", m.group(1).strip())
+        out.update(intent="memory_view", args={"query": re.sub(r"\s+", " ", f"{who} {m.group(3) or ''} 주소").strip(), "fixed": False, "require": who})
         return out
     if _WINLAYOUT.search(t):
         m = re.search(r"(\S+?)\s*(?:용|으로|로)?\s*창\s*(?:배치|위치|자리|정렬)", t)
@@ -1752,6 +1761,13 @@ def rule_understand(text: str) -> dict:
     if _CHZZK.search(t) and not re.search(r"채팅\s*창", t):
         out.update(intent="stream_chat", args=chzzk_args(t))
         return out
+    if re.fullmatch(r"(화면\s*)?(캡처|캡쳐|스크린\s*샷|스샷)\s*(좀\s*)?(해\s*줘|해줘|해|떠\s*줘|떠줘|부탁해)?", t.strip().rstrip(".! ")):
+        out.update(intent="snapshot", args={"op": "save", "note": ""})   # '캡처해줘'
+        return out
+    m = re.fullmatch(r"(파일\s*)?탐색기\s*(에서|로)\s*(다운로드|문서|바탕\s*화면|사진|음악|동영상)\s*(폴더)?\s*(을|를)?\s*(열어|띄워)\S*", t.strip())
+    if m:   # '파일 탐색기에서 다운로드 열어' -> 그 폴더 열기
+        out.update(intent="act", args={"op": "open_app", "target": m.group(3).replace(" ", "") + " 폴더"})
+        return out
     if _SNAP.search(t):
         out.update(intent="snapshot", args=snapshot_args(t))
         return out
@@ -2025,8 +2041,9 @@ def rule_understand(text: str) -> dict:
         n = int(m.group(3))
         out.update(intent="act", args={"op": "scroll", "amount": n if m.group(1) == "위" else -n})
         return out
-    if re.search(r"(아래로|위로)\s*(스크롤|내려|올려)", t):
-        out.update(intent="act", args={"op": "scroll", "amount": -5 if "아래" in t else 5})
+    if re.search(r"(아래로|위로)\s*(좀\s*)?(많이\s*|조금\s*|살짝\s*)?(스크롤|내려|올려)", t):
+        big = 15 if "많이" in t else (2 if re.search(r"(조금|살짝)", t) else 5)
+        out.update(intent="act", args={"op": "scroll", "amount": -big if "아래" in t else big})
         return out
     m = re.fullmatch(r"(화면\s*|페이지\s*)?(조금만?|살짝|약간|많이|쭉|한참)\s*(더\s*)?(아래로\s*|위로\s*)?(내려|올려|스크롤)\S*", t.strip())
     if m:   # '조금만 내려줘', '많이 올려줘'

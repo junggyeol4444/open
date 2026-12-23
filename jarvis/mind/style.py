@@ -21,11 +21,11 @@ def parse(t: str) -> dict | None:
     if re.search(r"말투\s*(설정)?\s*(원래대로|처음대로|초기화|되돌려|기본으로)", t):
         return {"reset": True}
     out: dict = {}
-    if re.search(r"(반말\s*(로|해|써|하자|해도)|말\s*(편하게|놓아도|놔도|놓자|놔))", t) and not re.search(r"(반말\s*(하지\s*마|그만|싫))", t):
+    if re.search(r"(반말\s*(로|해|써|하자|해도)|말\s*(편하게|놓아도|놔도|놓자|놔)|(존댓말|높임말|존대)\s*(하지\s*마|그만|안\s*해도|쓰지\s*마))", t) and not re.search(r"(반말\s*(하지\s*마|그만|싫))", t):
         out["speech"] = "banmal"
     elif re.search(r"(존댓말|높임말|존대)\s*(로|해|써|하자)|반말\s*(하지\s*마|그만)", t):
         out["speech"] = "jondae"
-    keep = re.search(_KEEP, t) or "말투" in t
+    keep = re.search(_KEEP, t) or "말투" in t or re.fullmatch(r"(좀\s*)?(더\s*)?(짧게|간단히|간단하게|자세히|자세하게|길게)\s*(말해|대답해|얘기해)\s*(줘|줄래|주세요)?[.!]?", t)
     if keep and re.search(_ANSWER, t):
         if re.search(r"(짧게|간단히|간단하게|짧은|한두\s*줄)", t) and not re.search(r"(요약|정리|번역)", t):
             out["length"] = "short"

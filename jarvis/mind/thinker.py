@@ -118,6 +118,12 @@ def _small_talk(text: str) -> str:
         (r"^(도와줘|도와\s*줘|어떻게\s*해|뭐\s*해야\s*돼)$", "무엇을 도와 드릴까요? '뭐 할 수 있어'라고 하시면 할 수 있는 걸 보여 드려요."),
         (r"^(안녕|하이|반가워)$", "안녕하세요, 정결 님."),
         (r"^(수고했어|수고해|고생했어)", "정결 님도 수고하셨어요."),
+        (r"^(너\s*)?(몇\s*살|나이가?\s*(어떻게|몇))", "저는 나이가 없어요. 정결 님 PC에서 돌아가는 프로그램이에요."),
+        (r"^(사랑해|좋아해)$", "고마워요. 정결 님을 돕는 게 제 일이에요."),
+        (r"^(심심해|심심하다)$", "'오늘 뉴스 알려줘'나 '유튜브에서 ~ 찾아줘'처럼 시켜 보세요. 이야기 상대는 언어 부품(Ollama)이 켜져 있어야 할 수 있어요."),
+        (r"^(농담\s*(해\s*줘|해줘|좀|하나)|재밌는\s*얘기\s*해\s*줘)", "농담을 지어내려면 언어 부품(Ollama)이 켜져 있어야 해요."),
+        (r"^(오늘\s*)?(기분|컨디션)\s*(어때|좋아)", "저는 기분은 없지만 잘 돌아가고 있어요. 정결 님은 어떠세요?"),
+        (r"(이름|호출어|부르는\s*말)\s*(바꿔|바꿀|바꾸)", "부르는 말(호출어)은 설정 파일의 wake_words 에서 바꿀 수 있어요 (지금은 '자비스'). 자비스가 스스로 바꾸지는 않아요."),
         # 상태를 말하는 말: 하지는 않고 할 수 있는 말을 알려 줌 (짐작으로 기기를 움직이지 않음)
         (r"(방|여기|집)?\s*(이|가)?\s*(너무\s*)?(어두워|깜깜해)$", "불을 켤까요? '거실 불 켜줘'처럼 말씀해 주시면 켤게요."),
         (r"^(너무\s*)?(더워|덥다)$", "에어컨을 켤까요? '에어컨 켜줘'나 '에어컨 24도로 맞춰줘'라고 하시면 할게요."),
@@ -297,7 +303,8 @@ class Thinker:
     _SECRET = re.compile(r"(비밀\s*번호|비번|암호|패스워드|password|pin\s*번호|핀\s*번호|카드\s*번호|계좌\s*번호|주민\s*(등록)?\s*번호|otp|인증\s*번호)", re.I)
 
     def handle(self, text: str) -> str:
-        if self._SECRET.search(text) and re.search(r"(기억|저장|적어|메모|외워|남겨)", text):
+        if self._SECRET.search(text) and (re.search(r"(기억|저장|적어|메모|외워|남겨)", text)
+                                          or re.search(r"(비밀\s*번호|비번|암호|패스워드|password|pin|핀\s*번호|카드\s*번호|계좌\s*번호|otp|인증\s*번호)\s*(은|는|이|가|:)\s*\S+", text, re.I)):
             # 비밀은 기억·대화 기록에 남기지 않음 (비밀 보관함에만)
             return ("비밀번호 같은 비밀은 기억에 남기지 않아요 (이 말도 기록하지 않았어요). "
                     "연결.bat 의 비밀 보관함에 넣으시거나, 비밀번호 관리 프로그램을 써 주세요.")
@@ -471,6 +478,7 @@ class Thinker:
                     self.memory.add("user", text, meta={"intent": "remember_yes"})
                     self.memory.add("fact", fact, meta={"fact": fact, "remember": True}, importance=1.0)
                     self.memory.remember_fact(fact)
+                    self.last_remembered = (fact, time.time())
                     return f"기억할게요: {said}"
                 if _NO.match(text.strip()):
                     self.memory.add("user", text, meta={"intent": "remember_no"})
@@ -715,7 +723,10 @@ class Thinker:
             small = _small_talk(text)
             if small:
                 return Outcome(True, small)
-            facts = self.memory.facts(text, k=3)
+            stop = {"내", "제", "나", "너", "뭐야", "뭐지", "언제야", "어디야", "알려줘", "있어", "우리", "이야", "뭐", "좀", "정결"}
+            words = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text) if w not in stop}
+            words |= {w[:-1] for w in words if len(w) >= 3 and w[-1] in "은는이가을를도"}
+            facts = [f for f in self.memory.facts(text, k=3) if any(w in f for w in words)]   # 겹치는 말이 있는 기억만 ('몇 살이야'에 아무 기억이나 늘어놓지 않게)
             if facts:
                 return Outcome(True, "기억하는 것: " + " / ".join(facts))
             qm = re.match(r"^(내|제|나의|저의|우리\s*\S+)\s+(.{1,12}?)\s*(은|는|이|가)?\s*(언제|뭐|어디|몇\s*\S*|누구)(야|예요|에요|였지|더라|지)?\s*\??$", text.strip())
@@ -742,6 +753,7 @@ class Thinker:
         self.memory.add("fact", fact, meta={"fact": fact, "remember": True}, importance=1.0)
         self.memory.remember_fact(fact)  # 직접 기억하라고 한 건 바로 장기 기억에 (잘 때까지 안 기다림)
         self.wm.push("fact", fact, 0.6)
+        self.last_remembered = (fact, time.time())
         return Outcome(True, f"기억할게요: {fact}")
 
     def _do_forget(self, a, u, text) -> Outcome:
@@ -757,10 +769,16 @@ class Thinker:
             rows = [self.last_fact_list[n - 1]]
         else:
             what = re_.sub(r"\s*(관련|에\s*대한)?\s*(기억|거|것)?\s*(은|는|을|를|좀|다)?\s*$", "", what).strip()
-            if not what:
+            lr = getattr(self, "last_remembered", None)
+            if not what and lr and time.time() - lr[1] < 600:   # '그거 잊어줘': 방금 기억한 것
+                rows = [(i, txt) for i, _t, txt in self.memory.fact_rows(lr[0][-30:], 20) if txt == lr[0]][:1]
+                if not rows:
+                    return Outcome(False, "방금 기억한 걸 찾지 못했어요. 무엇을 잊을지 말씀해 주세요.")
+            elif not what:
                 return Outcome(False, "무엇을 잊을지 말씀해 주세요.")
-            rows = [(i, txt) for i, _t, txt in self.memory.fact_rows(what, 20)]
-            if not rows:
+            else:
+                rows = [(i, txt) for i, _t, txt in self.memory.fact_rows(what, 20)]
+            if not rows and what:
                 return Outcome(False, f"'{what}' 이(가) 들어간 기억이 없어요.")
         shown = "\n".join(f"- {txt[:100]}" for _i, txt in rows)
         if not self.gate.allow("forget_fact", f"이 기억 {len(rows)}개를 잊을까요? (지우지 않고 숨겨 둬요)\n{shown}"):
@@ -967,7 +985,10 @@ class Thinker:
             return Outcome(True, "말투를 기본으로 돌렸어요.")
         new = {**cur, **{k: v for k, v in a.items() if k in ("length", "speech") and v}}
         style.save(self.data_dir, new)
-        return Outcome(True, f"알겠어요, 다음 대답부터 {style.describe(new)}(으)로 할게요. ('말투 설정 보여줘', '말투 원래대로 해줘')")
+        d = style.describe(new)
+        said = d.replace("반말", "반말로").replace("존댓말", "존댓말로") if ("반말" in d or "존댓말" in d) else d
+        said = said.replace("짧게, ", "짧게 ").replace("자세히, ", "자세히 ")
+        return Outcome(True, f"알겠어요, 다음 대답부터 {said} 할게요. ('말투 설정 보여줘', '말투 원래대로 해줘')")
 
     def _do_memory_restore(self, a, u, text) -> Outcome:
         n = int(a.get("number") or 0)
@@ -3791,6 +3812,11 @@ class Thinker:
                 f"- {dt_.fromtimestamp(t):%m-%d %H:%M} '{old[:60]}' → '{new[:60]}'" for old, new, t in rows))
         q = str(a.get("query") or "").strip()
         rows = self.memory.fact_rows(q or None, 30)
+        need = str(a.get("require") or "").strip()
+        if need:   # '엄마 주소 뭐야': 그 사람 이름이 든 기억만 (다른 사람 주소를 답하지 않게)
+            rows = [r for r in rows if need in r[2]]
+            if not rows:
+                return Outcome(False, f"'{need}' 주소는 기억하는 게 없어요. '{need} 메일 주소는 abc@naver.com 이야 기억해'처럼 알려 주시면 기억해 둘게요.")
         if q and not rows:   # 글자가 그대로 안 들어 있으면 비슷한 기억으로 ('좋아하는 음식' → '떡볶이를 좋아해')
             near = set(self.memory.facts(q, k=5))
             rows = [r for r in self.memory.fact_rows(None, 1000) if r[2] in near]

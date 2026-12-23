@@ -44,7 +44,7 @@ def test_style_saved_and_used_in_chat(cfg):
     lang = CtxLang()
     j.registry.add(lang)
     assert "짧게" in j.handle("앞으로 대답은 짧게 해줘")
-    assert "짧게, 반말" in j.handle("반말로 해줘")
+    assert "짧게 반말로" in j.handle("반말로 해줘")
     j.handle("오늘 기분이 좀 그래")
     assert lang.contexts[-1].startswith("[말투] 대답은 한두 문장으로 짧게 한다. 반말로 친구처럼 말한다.")
     assert "짧게, 반말" in j.handle("말투 설정 보여줘")
