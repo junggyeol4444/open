@@ -228,7 +228,7 @@ def system_args(t: str) -> dict | None:
         return {"op": "proc_mem", "name": m.group(1).strip()}
     if re.search(r"(제일|가장)\s*(무거운|많이\s*먹는|느린)\s*(프로그램|앱)", t):
         return {"op": "top", "by": "both"}
-    if re.fullmatch(r"(디스크|저장\s*공간|하드|용량|c\s*드라이브)\s*(공간|용량)?\s*(얼마|남았어|어때|확인|몇)?\S*\s*\??", t.strip(), re.I):
+    if re.fullmatch(r"(디스크|저장\s*공간|하드|용량|c\s*드라이브)\s*(공간|용량)?\s*(이|가|은|는)?\s*(얼마나?\s*)?(남았어|어때|확인|몇)?\S*\s*\??", t.strip(), re.I):
         return {"op": "status"}
     if re.search(r"(인터넷|와이파이|wifi|네트워크)\s*속도", t, re.I):
         return {"op": "net"}
@@ -387,7 +387,8 @@ def obs_args(t: str) -> dict | None:
         if re.search(r"(목록|뭐\s*있|보여)", t):
             return {"op": "scenes"}
         m = re.search(r"([^\s]+(?:\s[^\s]+)?)\s*(?:장면|씬)\s*(?:으로|로)?\s*(?:바꿔|전환|넘겨|변경)", t) or \
-            re.search(r"(?:장면|씬)\s*(?:을|를)?\s*(.+?)\s*(?:으로|로)\s*(?:바꿔|전환|넘겨|변경)", t)
+            re.search(r"(?:장면|씬)\s*(?:을|를)?\s*(.+?)\s*(?:으로|로)\s*(?:바꿔|전환|넘겨|변경)", t) or \
+            re.search(r"(?:장면|씬)\s*(?:을|를)?\s*(?:좀\s*)?(?:바꿔|전환|넘겨|변경)\S*\s+(.+?)\s*(?:으로|로)?$", t)
         if m:
             return {"op": "scene", "name": m.group(1).strip(" .,")}
     m = re.search(r"(마이크|데스크톱\s*오디오|게임\s*소리)\s*(꺼|켜|음소거)", t)
@@ -486,6 +487,12 @@ def minecraft_args(t: str) -> dict:
     m = re.search(r"(?<![\w:])/([a-zA-Z][^\n]*?)\s*(?:보내|실행|쳐|입력|해\s*줘|$)", t)
     if m:
         return {"op": "command", "cmd": m.group(1).strip()}
+    m = re.search(r"날씨\s*(을|를)?\s*(좀\s*)?(맑게|맑음|비|비\s*오게|천둥|번개)", t)
+    if m:   # '마크 날씨 맑게': 바닐라 /weather clear|rain|thunder (먼저 물음)
+        return {"op": "command", "cmd": "weather " + ("clear" if "맑" in m.group(3) else "thunder" if re.search(r"(천둥|번개)", m.group(3)) else "rain")}
+    m = re.search(r"시간\s*(을|를)?\s*(좀\s*)?(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)?", t)
+    if m:   # '마크 시간 낮으로': 바닐라 /time set day|night|noon|midnight (먼저 물음)
+        return {"op": "command", "cmd": "time set " + {"낮": "day", "아침": "day", "밤": "night", "저녁": "night", "한밤": "midnight", "자정": "midnight", "정오": "noon"}[m.group(3)]}
     m = re.search(r"[\"'“‘](.+?)[\"'”’]\s*(?:라고|이라고)?\s*(?:말해|공지|알려|보내)", t)
     if m:
         return {"op": "command", "cmd": "say " + m.group(1).strip()}
@@ -1740,7 +1747,10 @@ def rule_understand(text: str) -> dict:
     if _SREPORT.search(t):
         out.update(intent="stream_report", args={})
         return out
-    if _MC.search(t):
+    if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(몇\s*명|얼마|몇)", t):
+        out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
+        return out
+    if _MC.search(t) or re.match(r"^(마크|마인크래프트)\s*(서버\s*)?(의\s*)?(날씨|시간)", t):
         out.update(intent="minecraft", args=minecraft_args(t))
         return out
     if _GAME.search(t):
@@ -1780,7 +1790,7 @@ def rule_understand(text: str) -> dict:
         out.update(intent="timer", args={"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t))})
         return out
     m = re.match(r"^(.{1,10}?)\s*(은|는|이|가)?\s*(다\s*됐어|다\s*됐나|얼마나\s*남았어|몇\s*분\s*남았어|언제\s*돼|아직이야)\s*\??$", t.strip())
-    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지)", m.group(1)):
+    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지|공간|용량|디스크|배터리|저장|하드|램|메모리)", m.group(1)):
         out.update(intent="timer", args={"op": "left", "label": m.group(1).strip()})   # '라면 다 됐어?': 그 이름 타이머 남은 시간
         return out
     if _TIMER.search(t) and not _CAL.search(t):
