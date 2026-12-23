@@ -915,6 +915,13 @@ class Thinker:
             home = self._home_for(a.get("target", ""))
             if home is not None:  # '외출 모드 켜줘', '거실 스탠드 켜줘' 처럼 스마트홈 장면·기기 이름이면 그걸 켬 (조작 부품이 없어도)
                 return self._do_home({"op": "act", "device": a.get("target", ""), "action": "on"}, u, text)
+        if a.get("op") == "read_text":   # '3번 칸에 뭐라고 써 있어': 읽기만 (쓰지 않음)
+            n = int(a.get("number", 0))
+            el = next((e for e in self.last_elements if e.number == n), None)
+            if el is None:
+                return Outcome(False, f"{n}번 요소를 못 찾았어요. 먼저 '화면 봐줘'라고 해 주세요.")
+            txt = str(el.name).strip()
+            return Outcome(True, f"{n}번({el.kind})에 보이는 글자: '{txt[:200]}'" if txt else f"{n}번에는 읽을 수 있는 글자가 없어요.", {"private": True})
         if a.get("op") == "copy_text":   # '3번 글자 복사해줘': 보여 드린 번호의 글자를 클립보드로 (화면은 건드리지 않음)
             from jarvis.core.clipboard import write_text
 
@@ -931,6 +938,22 @@ class Thinker:
         if part is None:
             return Outcome(False, "조작 부품이 꺼져 있어요 (pip install jarvis-open[screen]).")
         part.gate = self.gate
+        if a.get("op") in ("clear_field", "click_then"):
+            n = int(a.get("number", 0))
+            el = next((e for e in self.last_elements if e.number == n), None)
+            if el is None:
+                return Outcome(False, f"{n}번 요소를 못 찾았어요. 먼저 '화면 봐줘'라고 해 주세요.")
+            x, y = el.center
+            if a["op"] == "clear_field":   # 써 둔 글이 없어지니 늘 먼저 물음
+                if not self.gate.allow("clear_field", f"{n}번 '{el.name[:30]}' 칸의 글자를 모두 지울까요? (Ctrl+A 다음 Delete)"):
+                    return Outcome(False, "알겠어요, 칸을 그대로 뒀어요.")
+                ok = part.call(op="click", x=x, y=y) and part.call(op="hotkey", key="ctrl+a") and part.call(op="key", key="delete")
+                return Outcome(ok, f"{n}번 칸의 글자를 지웠어요. 되살리려면 바로 '실행 취소해줘'(Ctrl+Z)라고 해 보세요." if ok else "멈춘 상태라 하지 않았어요.")
+            key, label = str(a.get("key", "")), str(a.get("label", ""))
+            if key == "ctrl+w" and not self.gate.allow("close_tab", f"{n}번을 누른 뒤 탭을 닫을까요? (Ctrl+W)"):
+                return Outcome(False, "알겠어요, 하지 않았어요.")
+            ok = part.call(op="click", x=x, y=y) and part.call(op="hotkey" if "+" in key else "key", key=key)
+            return Outcome(ok, f"{n}번({el.name})을 누르고 {label}을(를) 눌렀어요." if ok else "멈춘 상태라 하지 않았어요.")
         if a.get("op") in ("click", "double_click", "right_click", "type_into", "hover"):
             n = int(a.get("number", 0))
             el = next((e for e in self.last_elements if e.number == n), None)
@@ -962,6 +985,10 @@ class Thinker:
             return Outcome(ok, f"{a.get('key')}를 눌렀어요." if ok else "멈춘 상태라 누르지 않았어요.")
         if op == "shortcut":
             return self._shortcut(part, a)
+        if op == "hscroll":
+            n = int(a.get("amount", 5))
+            ok = part.call(op="hscroll", amount=n)
+            return Outcome(ok, f"{'오른쪽' if n > 0 else '왼쪽'}으로 스크롤했어요." if ok else "멈춘 상태라 하지 않았어요.")
         if op == "scroll":
             ok = part.call(op="scroll", amount=int(a.get("amount", -5)))
             return Outcome(ok, "스크롤했어요." if ok else "멈춘 상태라 스크롤하지 않았어요.")
@@ -1758,11 +1785,14 @@ class Thinker:
             elif d.kind == "cover":
                 say, did = {"on": ("열기", "열었어요"), "off": ("닫기", "닫았어요")}.get(action, (action, action))
             else:
+                _n = value if isinstance(value, (int, float)) else 0
                 say, did = {"on": ("켜기", "켰어요"), "off": ("끄기", "껐어요"),
                             "brightness": (f"밝기 {value}%", f"밝기를 {value}%로 맞췄어요"),
-                            "brightness_step": (f"밝기 {'+' if (value or 0) > 0 else ''}{value}%", f"밝기를 {abs(value or 0)}% {'올렸어요' if (value or 0) > 0 else '내렸어요'}"),
-                            "temp_step": (f"온도 {'+' if (value or 0) > 0 else ''}{value}도", f"온도를 {abs(value or 0)}도 {'올렸어요' if (value or 0) > 0 else '내렸어요'}"),
-                            "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요")}.get(action, (action, action))
+                            "brightness_step": (f"밝기 {'+' if _n > 0 else ''}{value}%", f"밝기를 {abs(_n)}% {'올렸어요' if _n > 0 else '내렸어요'}"),
+                            "temp_step": (f"온도 {'+' if _n > 0 else ''}{value}도", f"온도를 {abs(_n)}도 {'올렸어요' if _n > 0 else '내렸어요'}"),
+                            "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요"),
+                            "color": (f"색 {value}", f"색을 바꿨어요 ({value})"),
+                            "color_temp": ("따뜻한 색" if _n < 4000 else "차가운 색", f"{'따뜻한' if _n < 4000 else '차가운'} 색({value}K)으로 바꿨어요")}.get(action, (action, action))
             gate_name = "home_risky" if d.risky else "home"
             if not self.gate.allow(gate_name, f"{d.name} {say}"):
                 done.append(f"{d.name}: 하지 않았어요")
@@ -1771,8 +1801,11 @@ class Thinker:
             try:
                 hub.call(op="act", device=asdict(d), action=action, value=value)
             except ValueError as e:   # 그 서비스로는 못 하는 조작 (엉뚱하게 켜지 않음)
-                done.append(f"{d.name}: 못 했어요 ({e})" if action not in ("brightness_step", "temp_step")
-                            else f"{d.name}: 조금씩 바꾸기는 홈어시스턴트 기기만 돼요. '밝기 40%로', '24도로'처럼 숫자로 말씀해 주세요 ({e})")
+                if action in ("color", "color_temp"):
+                    done.append(f"{d.name}: 색 바꾸기는 홈어시스턴트 기기만 돼요 ({e})")
+                else:
+                    done.append(f"{d.name}: 못 했어요 ({e})" if action not in ("brightness_step", "temp_step")
+                                else f"{d.name}: 조금씩 바꾸기는 홈어시스턴트 기기만 돼요. '밝기 40%로', '24도로'처럼 숫자로 말씀해 주세요 ({e})")
                 ok = False
                 continue
             done.append(f"{d.name}: {did}")

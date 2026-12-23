@@ -127,6 +127,10 @@ class HomeAssistant(_Backend):
             dom, svc, data["brightness_step_pct"] = "light", "turn_on", max(-100, min(100, int(value)))
         elif action == "temperature":
             dom, svc, data["temperature"] = "climate", "set_temperature", float(value)
+        elif action == "color":   # light.turn_on color_name (예: red, cornflowerblue)
+            dom, svc, data["color_name"] = "light", "turn_on", str(value)
+        elif action == "color_temp":   # light.turn_on color_temp_kelvin (낮을수록 따뜻함)
+            dom, svc, data["color_temp_kelvin"] = "light", "turn_on", int(value)
         elif action == "temp_step":   # 지금 맞춘 온도(상태의 temperature 속성)에서 value 도
             st = _req(f"{self.acc['url'].rstrip('/')}/api/states/{dev.id}", headers=self._h()) or {}
             cur = (st.get("attributes") or {}).get("temperature")

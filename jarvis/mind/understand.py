@@ -700,6 +700,21 @@ def key_args(t: str) -> dict | None:
 def number_act_args(t: str) -> dict | None:
     """'화면 봐줘'로 보여 준 번호로 바로 하기."""
     s = t.strip()
+    # 묻는 말은 읽기만 (전에는 '3번 칸에 뭐라고 써 있어'가 칸에 '뭐'를 썼음)
+    if re.match(r"^(화면에서\s*)?\d{1,3}\s*번\s*(칸|입력\s*칸|단추|버튼)?\s*(에|에는|은|는|이|의)?\s*(뭐라고|뭐|무슨\s*(글|말|글자)|어떤\s*(글|말|글자)|글자)\s*(가|는|이)?\s*"
+                r"(써|적혀|쓰여|있|들어|야|예요|에요|뭐)", s) and not re.search(r"(써\s*줘|입력해|쳐\s*줘|적어\s*줘)", s):
+        return {"op": "read_text", "number": int(re.search(r"(\d{1,3})\s*번", s).group(1))}
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(칸|입력\s*칸)?\s*(을|를|의\s*글자를?|에\s*있는\s*글자를?)?\s*(비워|비우|싹\s*지워|지워|깨끗이)", s)
+    if m:
+        return {"op": "clear_field", "number": int(m.group(2))}
+    m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(을|를)?\s*(누르고|눌러서|눌러\s*놓고|클릭하고|클릭해서)\s*(.+)$", s)
+    if m:   # '3번 누르고 엔터', '2번 눌러서 저장'
+        rest = m.group(5).strip()
+        ka = key_args(rest) or shortcut_args(rest)
+        if ka is None and re.fullmatch(r"(엔터|enter)\s*(쳐|눌러)?\S*", rest, re.I):
+            ka = {"key": "enter", "label": "엔터"}
+        if ka is not None and ka.get("key"):
+            return {"op": "click_then", "number": int(m.group(2)), "key": ka["key"], "label": ka.get("label", ka["key"])}
     m = re.match(r"^(화면에서\s*)?(\d{1,3})\s*번\s*(칸|입력\s*칸)?\s*(에|에다|에다가)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(이?라고\s*)?(써|쓰|입력|쳐|치)\S*\s*(엔터|enter)?", s, re.I)
     if m:
         text = re.sub(r"\s*(치고|쓰고|입력하고)$", "", m.group(5)).strip()
@@ -835,11 +850,25 @@ def home_args(t: str) -> dict | None:
             dev = re.sub(r"\s*(의)?\s*(밝기|온도)?\s*(을|를|은|는|좀)?\s*(좀\s*)?(더\s*|덜\s*)?(올려|높여|키워|내려|낮춰|줄여|밝게|어둡게|따뜻하게|시원하게)\S*.*$", "", t).strip(" ,.")
             if dev:
                 return {"op": "act", "device": dev, "action": step[0], "value": step[1]}
+    from jarvis.parts.home import KIND_WORDS as _KW2
+
+    is_light = any(w in low for w in _KW2["light"])
+    if is_light and not re.search(r"(화면|모니터|노트북)", t):
+        cm = re.search(r"(빨간|빨강|파란|파랑|초록|녹색|노란|노랑|보라|주황|분홍|핑크|하얀|흰|하양)\s*(색|빛)?\s*(으로|로)", t)
+        tm = re.search(r"(따뜻한|따듯한|전구|주광|차가운|시원한|밝은\s*흰)\s*(색|빛)\s*(으로|로)", t)
+        if cm or tm:   # '거실 불 빨간색으로', '안방 불 따뜻한 색으로' (홈어시스턴트 light.turn_on color_name / color_temp_kelvin)
+            dev = t[:(cm or tm).start()].strip(" ,.을를은는이가")
+            if tm:
+                warm = tm.group(1) in ("따뜻한", "따듯한", "전구")
+                return {"op": "act", "device": dev, "action": "color_temp", "value": 2700 if warm else 6500}
+            name = {"빨간": "red", "빨강": "red", "파란": "blue", "파랑": "blue", "초록": "green", "녹색": "green", "노란": "yellow",
+                    "노랑": "yellow", "보라": "purple", "주황": "orange", "분홍": "pink", "핑크": "pink", "하얀": "white", "흰": "white", "하양": "white"}[cm.group(1)]
+            return {"op": "act", "device": dev, "action": "color", "value": name}
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
     if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
         return None
     m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t)
-    if m and "밝" in t:
+    if m and ("밝" in t or is_light):   # '거실 불 50%로'도 밝기
         action, value = "brightness", int(m.group(1))
     else:
         m = re.search(r"(\d{1,2}(?:\.\d)?)\s*도", t)
@@ -1548,6 +1577,16 @@ def rule_understand(text: str) -> dict:
         return out
     if re.search(r"(아래로|위로)\s*(스크롤|내려|올려)", t):
         out.update(intent="act", args={"op": "scroll", "amount": -5 if "아래" in t else 5})
+        return out
+    m = re.fullmatch(r"(화면\s*|페이지\s*)?(조금만?|살짝|약간|많이|쭉|한참)\s*(더\s*)?(아래로\s*|위로\s*)?(내려|올려|스크롤)\S*", t.strip())
+    if m:   # '조금만 내려줘', '많이 올려줘'
+        n = 15 if m.group(2) in ("많이", "쭉", "한참") else 2
+        up = "올려" in t or "위로" in t
+        out.update(intent="act", args={"op": "scroll", "amount": n if up else -n})
+        return out
+    m = re.search(r"(오른쪽|왼쪽|옆)\s*(으로)?\s*(스크롤|밀어|넘겨)", t)
+    if m and not re.search(r"(창|반으로|화면\s*반)", t):
+        out.update(intent="act", args={"op": "hscroll", "amount": -5 if m.group(1) == "왼쪽" else 5})
         return out
     if t.startswith("화면에서") or "직접 해줘" in t or "대신 해줘" in t:
         out.update(intent="computer_task", args={"goal": t})

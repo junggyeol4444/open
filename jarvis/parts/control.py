@@ -125,6 +125,8 @@ class InputController(Part):
                     self.keyboard.release(k)
             elif op == "scroll":
                 self.mouse.scroll(0, int(amount))
+            elif op == "hscroll":   # 가로 스크롤 (pynput scroll 의 dx)
+                self.mouse.scroll(int(amount), 0)
             elif op == "open_app":
                 open_app(target)
             elif op == "open_url":
