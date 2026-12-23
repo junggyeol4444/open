@@ -313,17 +313,37 @@ class Thinker:
         """차례로 하나씩 (조각마다 안전 장치를 따로 거침). 앞 조각이 실패하면 멈춤."""
         outs = [head]
         prev = ""
+        opened = False
         for i, step in enumerate(steps, 1):
             self.carry = prev
             self._in_steps = True
+            tm = re.fullmatch(r"['\"“]?(.+?)['\"”]?\s*(이?라고)?\s*(을|를)?\s*(써|적어|입력해|쳐)\s*(줘|주세요)?", step.strip()) if opened else None
             try:
-                r = self.handle_one(step)
+                if tm:   # '메모장 열고 오늘 할 일 쓰고 저장해': 연 창에 쓰는 것 (할 일 목록 보기가 아님)
+                    o = self._do_act({"op": "type", "text": tm.group(1).strip()}, {}, step) \
+                        if self.gate.allow("act", f"글 입력: {tm.group(1).strip()[:40]}") else Outcome(False, "알겠어요, 그 일은 하지 않을게요.")
+                    r = o.text
+                    self.last_action_episode = self.memory.add("action", step, "act", 0.5, 1.0 if o.ok else 0.0, 0.0, 0.5,
+                                                               meta={"text": step, "result": r[:500], "goal": step})
+                    self.memory.add("assistant", r)
+                else:
+                    r = self.handle_one(step)
             finally:
                 self.carry = ""
                 self._in_steps = False
             ep = self.memory.get(self.last_action_episode) if self.last_action_episode else None
             ok = bool(ep and (ep.actual or 0) >= 0.5)
             outs.append(f"{i}. {step}\n{r}")
+            iu = rule_understand(step)
+            opened = ok and iu["intent"] == "act" and iu["args"].get("op") in ("open_app", "open_url")
+
+            def _read(u_):
+                return u_["intent"] in ("weather", "news", "search_web", "time") or (
+                    u_["intent"] in ("calendar", "mail", "timer", "todo") and u_["args"].get("op") in ("list", "recent", "find", "next", "first", "last", "count", "day", "from", "flagged"))
+            if not ok and i < len(steps) and _read(iu) and _read(rule_understand(steps[i])):   # 보기만 하는 일끼리만 (앞 결과를 쓰는 일은 멈춤)
+                outs.append(f"({i}번은 보기만 하는 일이라 다음 것을 이어서 해요.)")   # '날씨 알려주고 일정도 알려줘'
+                prev = r
+                continue
             if not ok:
                 if i < len(steps):
                     outs.append(f"{i}번이 제대로 안 돼서 나머지({', '.join(steps[i:])})는 하지 않았어요.")
@@ -368,6 +388,8 @@ class Thinker:
         if not ctx or time.time() - ctx[3] > 180:
             return None
         intent, args, prev, _ = ctx
+        if intent == "home" and re.fullmatch(r"(방금|아까)\s*(거|것|그거)\s*(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
+            return "방금 거 되돌려"   # 집 기기 바로 뒤의 '방금 거 취소'는 Ctrl+Z 가 아니라 그 기기 되돌리기
         pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
         pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip())))   # 불 바로 뒤 '밝기 30으로'는 그 불 (화면 밝기가 아님)
         if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
@@ -1466,6 +1488,10 @@ class Thinker:
             self.last_mails = []   # 보낸 메일은 번호로 읽기·답장하지 않음 (받은 메일 목록과 섞이지 않게)
             lines = [f"보낸 메일 {len(r['items'])}통 (최근 {days}일)"] + [f"- 받는 사람 {m['sender']} - {m['subject']} ({m['date']}, {m['account']})" for m in r["items"]]
             return Outcome(True, "\n".join(lines) + err)
+        if op == "notify_state":   # '메일 오면 알려줘'
+            on = bool(self.app.cfg.connect.notify_new_mail)
+            return Outcome(True, "새 메일이 오면 보낸 사람과 제목을 먼저 알려 드려요. 지금 켜져 있어요. 특정한 분만 꼭 알리려면 '김팀장 메일 오면 바로 알려줘'라고 해 주세요."
+                           if on else "새 메일 알림이 꺼져 있어요 (설정의 notify_new_mail). 특정한 분 메일만 알리려면 '김팀장 메일 오면 바로 알려줘'라고 해 주세요.")
         if op == "read" and not a.get("number"):   # '방금 메일 요약해줘': 방금 읽은 메일, 없으면 가장 최근 안 읽은 메일
             m = getattr(self, "last_read_mail", None)
             if m is None:
@@ -2226,7 +2252,7 @@ class Thinker:
         if a["op"] == "history":
             return self._home_history(hub, a)
         if a["op"] == "presence":
-            return Outcome(False, "집에 사람이 있는지 없는지는 자비스가 알 수 없어서, '나가면 ~', '아무도 없을 때 ~'는 못 해요. "
+            return Outcome(False, "나가시거나 퇴근하시거나 일어나시는 때를 자비스가 알 수 없어서, '나가면 ~', '퇴근하면 ~', '아무도 없을 때 ~'는 못 해요. "
                                   "'매일 밤 11시에 불 다 꺼줘'처럼 시각으로 예약할 수는 있어요.")
         if a["op"] == "temps":
             r = hub.call(op="devices")
@@ -2304,6 +2330,7 @@ class Thinker:
                             "temp_step": (f"온도 {'+' if _n > 0 else ''}{value}도", f"온도를 {abs(_n)}도 {'올렸어요' if _n > 0 else '내렸어요'}"),
                             "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요"),
                             "volume_up": ("소리 키우기", "소리를 키웠어요"), "volume_down": ("소리 줄이기", "소리를 줄였어요"),
+                            "speed_up": ("바람 세게", "바람을 세게 했어요"), "speed_down": ("바람 약하게", "바람을 약하게 했어요"),
                             "hvac_mode": (f"{_MODE_KO.get(str(value), value)} 모드", f"{_MODE_KO.get(str(value), value)} 모드로 바꿨어요"),
                             "color": (f"색 {value}", f"색을 바꿨어요 ({value})"),
                             "color_temp": ("따뜻한 색" if _n < 4000 else "차가운 색", f"{'따뜻한' if _n < 4000 else '차가운'} 색({value}K)으로 바꿨어요")}.get(action, (action, action))
@@ -2325,6 +2352,7 @@ class Thinker:
             done.append(f"{d.name}: {did}")
             if action in ("on", "off"):
                 self.last_home = (time.time(), asdict(d), action, str(d.state or "").lower())
+                self.home_hist = ([h for h in (getattr(self, "home_hist", None) or []) if time.time() - h[0] <= 1800] + [self.last_home])[-10:]
         if a.get("for_min") and ok and found:   # '거실 불 30분 동안 켜줘': 그 시간 뒤에 반대로 (한 번짜리 예약)
             from datetime import datetime as dt_
 
@@ -2350,8 +2378,12 @@ class Thinker:
         expect = a.get("expect") or ""
         if not expect and self.last_action_name != "home":
             return Outcome(False, f"바로 앞에 한 일은 집 기기가 아니라서 되돌리지 않았어요. 집 기기라면 '방금 켠 {dev['name']} 다시 꺼줘'처럼 말해 주세요.")
-        if expect and expect != did:
-            return Outcome(False, f"방금 자비스가 한 건 {dev['name']} {'켜기' if did == 'on' else '끄기'}예요. 그래서 그대로 뒀어요.")
+        if expect and expect != did:   # '아까 끈 거 다시 켜': 30분 안에 끈 것 중 가장 최근 것
+            hit = next((h for h in reversed(getattr(self, "home_hist", None) or []) if h[2] == expect and time.time() - h[0] <= 1800), None)
+            if hit is None:
+                verb = ("잠금 풀기" if did == "on" else "잠그기") if dev.get("kind") == "lock" else ("켜기" if did == "on" else "끄기")
+                return Outcome(False, f"방금 자비스가 한 건 {dev['name']} {verb}예요. 30분 안에 {'켠' if expect == 'on' else '끈'} 기기가 없어서 그대로 뒀어요.")
+            t0, dev, did, before = hit
         said = str(a.get("device") or "").strip()
         if said:   # '방금 켠 불 다시 꺼줘': 말한 기기가 방금 그 기기일 때만
             from jarvis.parts.home import Device as _Dev, match
@@ -2412,6 +2444,8 @@ class Thinker:
         sch = a if a.get("every") else parse(text)
         if not sch:
             return Outcome(False, "언제 반복할지 못 알아들었어요. 예: '매일 9시에 ~', '30분마다 ~ 알려줘', '매주 월요일 10시에 ~'")
+        if sch["kind"] == "remind" and not str(sch.get("text") or "").strip():   # '1분마다 알려줘': 무엇을 알릴지 없음
+            return Outcome(False, "무엇을 알려 드릴까요? 예: '30분마다 물 마시라고 알려줘'")
         due = next_due(sch["every"])
         sid = self.memory.add_schedule(sch["kind"], sch["text"], sch["every"], due)
         what = "알려 드릴게요" if sch["kind"] == "remind" else "할게요"
@@ -2420,6 +2454,8 @@ class Thinker:
         hm = re.search(r"(\d{1,2})\s*시", text)
         if hm and 1 <= int(hm.group(1)) <= 6 and not re.search(r"(오전|오후|새벽|아침|저녁|밤)", text) and re.search(r":1[3-8]:", sch["every"] + ":"):
             pm_note = f" 오후 {int(hm.group(1))}시로 했어요. 새벽이면 '새벽 {int(hm.group(1))}시'라고 말해 주세요."
+        if sch.get("default_time"):
+            pm_note += " 시각을 안 말씀하셔서 오전 9시로 했어요. 바꾸려면 시각을 같이 말해 주세요."
         return Outcome(True, f"{when}{'' if when.endswith('마다') else '에'} '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기){pm_note}")
 
     def _do_code_project(self, a, u, text) -> Outcome:
@@ -2504,6 +2540,9 @@ class Thinker:
     def _do_weather(self, a, u, text) -> Outcome:
         from jarvis.mind.understand import weather_args
 
+        if a.get("op") == "watch_refuse":
+            return Outcome(False, "비나 눈이 올 때 알려 드리는 건 아직 못 해요 (날씨를 계속 지켜보는 기능이 없어요). "
+                                  "대신 '매일 아침 7시에 날씨 알려줘'라고 하시면 매일 그 시각에 날씨를 알려 드려요.")
         w = self._part(Kind.WEATHER)
         if w is None:
             return Outcome(False, "날씨 부품을 쓸 수 없어요.")
@@ -2520,6 +2559,11 @@ class Thinker:
     def _do_briefing(self, a, u, text) -> Outcome:
         from jarvis.mind.briefing import brief
 
+        if a.get("op") == "auto_info":   # '매일 아침 브리핑해줘': 이미 하는 일
+            on = bool(getattr(self.app.cfg.proactive, "morning_brief", False))
+            return Outcome(True, ("아침(5~11시)에 PC를 처음 쓰실 때 날씨·일정·메일을 한 번에 알려 드려요. 지금 켜져 있어요. "
+                                  "정해진 시각에 받고 싶으시면 '아침 브리핑 7시로'라고 해 주세요.") if on else
+                           "아침 브리핑이 꺼져 있어요. 설정(config)의 morning_brief 를 켜시거나, '아침 브리핑 7시로'라고 하시면 그 시각에 알려 드려요.")
         return Outcome(True, brief(self.app))
 
     # --- PC 상태·조작 -----------------------------------------------------

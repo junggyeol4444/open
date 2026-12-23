@@ -23,7 +23,7 @@ _DAYS = "월화수목금토일"
 _EVERY_MIN = re.compile(r"(\d+)\s*(분|시간)\s*마다")
 _TIME = re.compile(r"(오전|오후|아침|저녁|밤|낮)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?")
 _DAILY = re.compile(r"매일|날마다|하루마다")
-_WEEKLY = re.compile(r"매주\s*([월화수목금토일])요일")
+_WEEKLY = re.compile(r"매주\s*([월화수목금토일])요일|([월화수목금토일])요일\s*마다")
 _WEEKDAYS = re.compile(r"(평일|주중)(마다|에는|엔)?|매주\s*주말|주말마다|(?<!이번\s)(?<!다음\s)주말(에는|엔)")
 
 
@@ -55,10 +55,13 @@ def parse(text: str) -> dict | None:
         if wd and not re.search(r"(알려|깨워|줘|해|켜|꺼|틀어|실행|보내|돌려)", t):
             wd = None   # '평일 22시쯤 보통 OBS 를 켬' 같은 기록 말은 예약이 아님
         tm = _TIME.search(t)
+        default_time = False
+        if (w or d or wd) and not tm and re.search(r"알려\s*(줘|주세요|줄래)?\s*$", t):   # '주말마다 청소하라고 알려줘': 시각이 없으면 9시
+            tm, default_time = re.search(r"(오전)?\s*(9)\s*시()()", "오전 9시"), True
         if (w or d or wd) and tm:
             h, mi = _hm(tm, t)
             if w:
-                every = f"weekly:{_DAYS.index(w.group(1))}:{h:02d}:{mi:02d}"
+                every = f"weekly:{_DAYS.index(w.group(1) or w.group(2))}:{h:02d}:{mi:02d}"
             elif wd:   # '평일 7시에 깨워줘', '주말마다 10시에'
                 every = f"{'weekdays' if wd.group(1) else 'weekends'}:{h:02d}:{mi:02d}"
             else:
@@ -73,7 +76,10 @@ def parse(text: str) -> dict | None:
     if kind == "task" and not re.search(r"(켜|꺼|끄|열어|닫아|틀어|보내|실행|돌려|잠가|해\s*줘|해줘|줘$|해$)", rest):
         kind = "remind"   # '매주 화요일 7시 운동 일정': 할 일 말이 없으면 명령으로 돌리지 않고 알림으로
     what = re.sub(r"\s*알려\s*(줘|주세요|줄래)?\s*$", "", rest).strip(" ,.") if kind == "remind" else rest
-    return {"every": every, "text": what or rest, "kind": kind}
+    out = {"every": every, "text": what if kind == "remind" else (what or rest), "kind": kind}
+    if not every.startswith("min:") and "default_time" in dir() and default_time:
+        out["default_time"] = True
+    return out
 
 
 def next_due(every: str, after: float | None = None) -> float:

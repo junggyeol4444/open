@@ -207,7 +207,7 @@ def system_args(t: str) -> dict | None:
             return {"op": "brightness", "step": -20}
         if re.search(r"(몇|얼마|어때|알려)", t):
             return {"op": "brightness"}
-    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*(끄기|종료|꺼|재시작|다시\s*시작|리부팅)", t):
+    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*((을|를)\s*)?(\d+\s*(시간|분)\s*(뒤에|후에|있다가|뒤|후)\s*)?(끄기|종료|꺼|재시작|다시\s*시작|리부팅)", t):
         if re.search(r"(취소|그만|안\s*꺼|하지\s*마)", t):
             return {"op": "shutdown_cancel"}
         m = re.search(r"(\d+)\s*(시간|분)\s*(뒤|후|있다)", t)
@@ -674,7 +674,7 @@ _MOVE_TO = re.compile(r"((?:(?:오늘|내일|낼|모레|글피|다음\s*주|담�
 
 def move_args(t: str) -> dict | None:
     """'내일 치과 일정 4시로 옮겨줘' → 옮길 일정(앞부분)과 새 시각(뒷부분)."""
-    m = re.search(r"(\d{1,3})\s*(시간|분)\s*(만\s*)?(뒤로|늦게|미뤄|앞으로|일찍|당겨)\s*(미뤄|옮겨|당겨|바꿔|해)?\S*\s*$", t)
+    m = re.search(r"(\d{1,3})\s*(시간|분)\s*(만\s*)?(뒤로|늦게|미뤄|앞으로|일찍|앞당겨|당겨)\s*(미뤄|옮겨|당겨|바꿔|해)?\S*\s*$", t)
     if m and re.search(r"(일정|약속|스케줄|회의|미팅|진료|치과|병원|수업|면접)", t[:m.start()]):   # '치과 일정 1시간 뒤로 미뤄줘'
         n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)
         return {"op": "move", "text": t, "src": t[:m.start()].strip(), "dst": "", "delta_min": -n if re.search(r"(앞으로|일찍|당겨)", m.group(4)) else n}
@@ -691,11 +691,11 @@ def find_word(t: str) -> str | None:
     """'치과 일정 언제야', '다음 치과 언제야', '팀 회의 언제 있어' -> 찾을 말 ('치과'). 아니면 None."""
     s = t.strip().rstrip("?.! ")
     m = re.match(r"^(?:다음\s*|그\s*다음\s*)?(.+?)\s*(일정|약속|예약|스케줄)?\s*(?:은|는|이|가)?\s*(언제야|언제지|언제예요|언제에요|언제\s*있(어|지|나|더라)?|언제더라|며칠이야|며칠이지|몇\s*일이야|언제|며칠|"
-                 r"몇\s*시야|몇\s*시지|몇\s*시에\s*(해|있어|시작해|하지|봐)|몇\s*시|어디서\s*(해|하지|있어|봐)|어디야|어디지|어디서)$", s)
+                 r"몇\s*시야|몇\s*시지|몇\s*시였지|몇\s*시였어|몇\s*시더라|몇\s*시에\s*(해|있어|시작해|하지|봐)|몇\s*시|어디서\s*(해|하지|있어|봐)|어디야|어디지|어디였지|어디더라|어디서|언제였지|언제였어)$", s)
     if not m:
         return None
     word = re.sub(r"^((오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(에|에는)?\s*)+", "", m.group(1).strip()).strip()
-    if not (m.group(2) or s.startswith("다음") or re.search(r"(회의|미팅|약속|진료|병원|치과|면접|수업)", word)):
+    if not (m.group(2) or s.startswith("다음") or re.search(r"(회의|미팅|약속|진료|병원|치과|면접|수업|회식|송년회|신년회|모임|파티|결혼식|미용실|공연|콘서트|발표|세미나|강의)", word)):
         return None   # '생일 언제야' 같은 건 일정 찾기가 아님
     if not word or re.fullmatch(_FIND_STOP, word) or re.search(r"(끝나|시작|마감|추석|설날|크리스마스|성탄)", word) or len(word) > 15:
         return None
@@ -1075,11 +1075,15 @@ def home_args(t: str) -> dict | None:
             return {"op": "act", "device": dev, "action": "color", "value": name}
     if re.fullmatch(r"(지금\s*)?(집|집\s*안|실내|방|거실|안방)\s*(의\s*)?(온도|기온)\s*(는|가)?\s*(몇\s*도\S*|어때\S*|얼마\S*|알려\S*)?\s*\??", t.strip()):
         return {"op": "temps"}   # '집 안 온도': 에어컨·온도계가 알려 주는 실내 온도
+    m = re.search(r"(바람\s*)?(을|를)?\s*(좀\s*)?(더\s*)?(세게|강하게|약하게|살살|세기\s*(올려|높여|내려|낮춰))\s*(해\s*줘|해줘|틀어\S*|해)?\s*$", t)
+    if m and re.search(r"(선풍기|서큘레이터|공기\s*청정기)", low) and not re.search(r"(켜|꺼|끄)", t[:m.start()]):   # '선풍기 세게'
+        dev = re.sub(r"\s*(바람|의|을|를|좀)?\s*$", "", t[:m.start()].strip()).strip(" ,.")
+        return {"op": "act", "device": dev, "action": "speed_down" if re.search(r"(약하게|살살|내려|낮춰)", m.group(0)) else "speed_up", "value": None}
     m = re.search(r"(소리|볼륨|음량)\s*(좀\s*)?(키워|올려|높여|크게|줄여|내려|낮춰|작게)\S*\s*$", t)
     if m and re.search(r"(스피커|티비|tv|텔레비전)", low):   # '거실 스피커 볼륨 올려': 집 기기 소리
         dev = re.sub(r"\s*(의|을|를)?\s*$", "", t[:m.start()].strip()).strip(" ,.")
         return {"op": "act", "device": dev, "action": "volume_up" if re.search(r"(키워|올려|높여|크게)", m.group(3)) else "volume_down", "value": None}
-    if re.search(r"(아무도\s*없(을|으면)|집에\s*(아무도\s*)?없으면|나가면|외출하면|들어오면|집에\s*오면|도착하면)", t) and re.search(r"(켜|꺼|끄|열어|닫아|잠가)", t):
+    if re.search(r"(아무도\s*없(을|으면)|집에\s*(아무도\s*)?없으면|나가면|외출하면|들어오면|집에\s*오면|도착하면|퇴근하면|출근하면|일어나면|잠들면|자면|씻고\s*나면)", t) and re.search(r"(켜|꺼|끄|열어|닫아|잠가)", t):
         return {"op": "presence"}   # 집에 누가 있는지 아는 기기가 없어서 못 함
     m = re.search(r"(냉방|난방|제습|송풍|자동)\s*(모드)?\s*(으로|로)?\s*(바꿔|돌려|해|틀어|켜|맞춰|변경)?\S*\s*$", t)
     if m and any(w in low for w in _KW2["climate"]) and not re.search(r"(\?|있어|있니|중이)", t[m.end() - 2:] + t[-2:]):
@@ -1809,6 +1813,24 @@ def rule_understand(text: str) -> dict:
     ob = obs_args(t) if _OBS.search(t) else None
     if ob is not None:
         out.update(intent="obs", args=ob)
+        return out
+    if re.fullmatch(r"(비|눈)\s*(가|이)?\s*(오면|내리면|올\s*것\s*같으면)\s*(나한테\s*)?(알려|말해)\S*", t.strip().rstrip("? ")):
+        out.update(intent="weather", args={"op": "watch_refuse"})   # '비 오면 알려줘': 날씨를 지켜보다 알리기는 아직 없음
+        return out
+    if re.fullmatch(r"(새\s*)?(메일|이메일)\s*(이|가)?\s*(오면|들어오면|도착하면)\s*(바로\s*)?(알려|말해)\S*", t.strip().rstrip("? ")):
+        out.update(intent="mail", args={"op": "notify_state"})   # '메일 오면 알려줘': 새 메일 알림 켜져 있는지
+        return out
+    m = re.fullmatch(r"(매일\s*)?아침\s*브리핑\s*(은|을|를)?\s*((오전|아침)?\s*\d{1,2}\s*시(\s*반|\s*\d{1,2}\s*분)?)\s*(으로|로|에)?\s*(해\s*줘|해줘|바꿔\S*|맞춰\S*|해)?", t.strip().rstrip(".! "))
+    if m:   # '아침 브리핑 7시로': 그 시각 반복 예약
+        from jarvis.mind.schedule import parse as parse_schedule
+
+        hh = m.group(3) if re.search(r"(오전|아침)", m.group(3)) else "아침 " + m.group(3)
+        sch = parse_schedule(f"매일 {hh}에 브리핑해줘")
+        if sch:
+            out.update(intent="schedule", args=sch)
+            return out
+    if re.fullmatch(r"매일\s*아침\s*(에\s*)?브리핑\s*(해\s*줘|해줘|해|좀\s*해\s*줘)", t.strip().rstrip(".! ")):
+        out.update(intent="briefing", args={"op": "auto_info"})   # 아침 첫 사용 때 자동으로 함
         return out
     if _BRIEF.search(t) and not _MAIL.search(t):
         out.update(intent="briefing")
