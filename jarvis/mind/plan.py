@@ -87,9 +87,11 @@ def _space(text: str) -> str:
 
 
 def split_rules(text: str) -> list[str]:
-    from jarvis.mind.understand import rule_understand
+    from jarvis.mind.understand import _TEACH, rule_understand
 
     text = _space(text)
+    if _TEACH.match(text.strip()):
+        return []   # '퇴근이라고 하면 불 끄고 에어컨 꺼': 지금 할 여러 일이 아니라 가르치는 말 (전에는 바로 껐음)
 
     raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
     if not re.search(r"['\"“”‘’]", text):   # '거실 불 꺼줘. 에어컨 켜줘': 문장 끝 '.·!·?'로도 나눔 (전에는 에어컨을 껐음)

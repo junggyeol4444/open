@@ -306,6 +306,16 @@ class Thinker:
                 rows = [r for r in self.memory.todos() if key and key in str(r[1]).replace(" ", "")]
                 if len(rows) == 1:
                     return {**u, "intent": "todo", "args": {"op": "set_due", "number": 0, "name": m.group(1).strip(), "when": m.group(3).strip()}}
+        if u["intent"] in ("chat", "feedback", "briefing"):   # '퇴근': 가르쳐 준 말이면 그 루틴 (그 말만 했을 때)
+            from jarvis.mind import routine as rt_
+
+            try:
+                ph = rt_.load(self.data_dir).get("phrases", {})
+            except Exception:
+                ph = {}
+            said = re.sub(r"[\s.!~?？]+$", "", text.strip())
+            if said in ph:
+                return {**u, "intent": "routine", "args": {"op": "run", "name": said}}
         if u["intent"] == "routine" and u["args"].get("op") == "run" and re.search(r"모드", text):   # '외출 모드 켜줘': 루틴이 없으면 같은 이름의 스마트홈 장면
             from jarvis.mind import routine as rt_
 
@@ -4661,11 +4671,14 @@ class Thinker:
                 return Outcome(False, "루틴에 넣을 일을 못 찾았어요. 예: 방송 시작 루틴 만들어줘: OBS 장면 대기 화면으로 바꾸고, 방송 준비 점검해줘")
             unclear = [s for s in steps if rule_understand(s)["intent"] in ("chat", "feedback")]
             d["routines"][name] = steps
+            if a.get("phrase"):   # '퇴근이라고 하면 ~': 그 말만 하면 실행
+                d.setdefault("phrases", {})[name] = True
             rt.save(self.data_dir, d)
             msg = f"'{name}' 루틴을 만들었어요 ({len(steps)}단계):\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
             if unclear:
                 msg += "\n이 단계는 제가 할 일로 바로 알아듣지 못해서, 실행할 때 언어 모델에게 다시 물어봐요: " + ", ".join(unclear)
-            return Outcome(True, msg + f"\n'{name} 루틴 실행해줘'로 한 번에 할게요. 보내기·지우기 같은 단계는 그때마다 물어봐요.")
+            how = f"이제 '{name}'이라고만 하셔도" if a.get("phrase") else f"'{name} 루틴 실행해줘'로"
+            return Outcome(True, msg + f"\n{how} 한 번에 할게요 (지금은 하지 않았어요). 보내기·지우기 같은 단계는 그때마다 물어봐요.")
         if op == "add_step":
             if name not in d["routines"]:
                 return Outcome(False, f"'{name}' 루틴이 없어요.")

@@ -492,6 +492,9 @@ def chzzk_args(t: str) -> dict:
     return {"op": "recent"}
 
 
+_TEACH = re.compile(r"^(?:앞으로|다음부터는?|이제부터는?|이제|나중에도)?\s*(['\"“‘]?)(.{1,12}?)\1\s*(?:이?라고|하고)\s*(?:내가\s*)?(?:하면|말하면|부르면|외치면|하거든)\s*[,，]?\s*(?:너는|자비스는|넌)?\s*()(.+)$")
+
+
 def routine_args(t: str) -> dict | None:
     m = re.match(r"^\s*(.+?)\s*(?:이|가)?\s*(?:켜지면|켜면|실행되면|열리면|시작되면)\s*(.+?)\s*루틴", t)
     if m:
@@ -1547,6 +1550,11 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     t = re.sub(r"(?<=[가-힣])(?<!반)(?<!절반)만\s+(?=(켜|꺼|끄|열어|닫아)\S*$)", " ", t)   # '선풍기만 켜' ('반만 켜'는 밝기 반)
     def _ny(say: str) -> dict:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": say}, "feedback": 0}
+    mt = _TEACH.match(t.strip())
+    if mt and not re.search(r"(라고\s*(불러|해\s*줘|말해|대답))", mt.group(4)) and not re.search(r"(하|해|되|지|라|다|가|이|오|와|줘|자)$", mt.group(2).strip(" '\"“”‘’")) \
+            and not re.search(r"(누가|누구|엄마|아빠|사람|친구|팀장|선생|고객|시청자|자비스)", mt.group(2)):   # '앞으로 퇴근이라고 하면 불 끄고 에어컨 꺼': 지금 하지 않고 '퇴근' 말 루틴으로 만듦
+        return {"intent": "routine", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"op": "create", "name": mt.group(2).strip(" '\"“”‘’"), "body": mt.group(4).strip(), "phrase": True}}
     if re.search(r"(이따|이따가|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따|자기\s*전에|잘\s*때|자러\s*갈\s*때|집에\s*(가면|오면|도착하면)|도착하면|들어가면|나가면|외출하면|일어나면)", t) \
             and re.search(r"(켜|꺼|끄|열어|닫아|잠가|잠그|틀어|보내|맞춰|눌러|쳐줘|쳐\s*$|바꿔|변경|올려)", t) and not re.search(r"(알려|알림|루틴|일정|할\s*일|메모|기억)", t):
         if _HOTKEY.search(t) or ko_hotkey(re.sub(r"^.*?(이따가?|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따)\s*", "", t)) or re.search(r"(엔터|키)\s*(를|을)?\s*(눌러|쳐)", t):
