@@ -37,3 +37,13 @@ def test_plain_commands_still_work(cfg, t, want):
     j.handle(t)
     j.close()
     assert h.calls == [want]
+
+
+@pytest.mark.parametrize("t", ["메일 보내지 마", "방송 켜야 하나", "컴퓨터 꺼도 돼?", "팀 회의 취소하지 마", "어떻게 컴퓨터 꺼",
+                               "김팀장한테 답장하지 말고 그냥 둬", "디스코드에 공지 보내면 안 돼", "알람 다 끄지 마"])
+def test_risky_actions_not_even_asked(cfg, t):
+    asked = []
+    j = Jarvis(cfg, register_parts=False, ask=lambda q: asked.append(q) or False)
+    j.handle(t)
+    j.close()
+    assert asked == [], (t, asked)   # 하지 말라는·묻는 말에는 허락을 묻는 일조차 시작하지 않음
