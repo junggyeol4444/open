@@ -236,6 +236,9 @@ class Thinker:
         scene = bool(re_.fullmatch(r"\s*\S{1,10}\s*모드\s*(켜\S*|실행\S*|해\s*줘|로\s*해\S*|시작\S*)?\s*", text))   # '외출 모드': 홈어시스턴트 장면·스크립트
         if not scene and not re_.search(r"(켜|꺼|끄|열어|닫아|잠가|잠궈|틀어)", text):
             return None
+        if re_.search(r"(지\s*(마|말)|안\s*\S{1,6}(아|어|여|해)?도|면\s*(안|어떡|큰일)|야\s*(하나|할까|돼|될까|되나)|도\s*(돼|될까|되나|괜찮)|[?？]|빼고|말고|제외|"
+                      r"(더우|추우|어두우|밝으|습하|건조하|비\s*오|눈\s*오|넘으)면|는\s*(법|방법)|어떻게|혹시)", text):
+            return None   # 하지 말라는 말·묻는 말·조건 말은 이름만 보고 기기를 움직이지 않음 ('에어컨 켜지 말고 그냥 둬'가 에어컨을 켰음)
         try:
             hub = self.reg.get(Kind.HOME) if self.reg.has(Kind.HOME) else None
         except Exception:

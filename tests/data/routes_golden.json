@@ -5540,6 +5540,39 @@
    "say": "물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요."
   }
  },
+ "에어컨 켜면 안 돼": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "현관문 안 열어도 돼": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "현관문 안"
+  }
+ },
+ "에어컨 켜지 말고 그냥 둬": {
+  "intent": "chat",
+  "args": {}
+ },
+ "현관문 잠가야 하나": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "현관문"
+  }
+ },
+ "지금 선풍기 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "off",
+   "value": null
+  }
+ },
  "자비스": {
   "intent": "chat",
   "args": {}
