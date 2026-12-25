@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 581
+   "minutes": 571
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6086,6 +6086,36 @@
   "args": {
    "op": "state",
    "device": "거실 불"
+  }
+ },
+ "화면 확대하지 마": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "에어컨 1도 올리지 마": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "거실 불 좀 어둡게 하지 마": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "안 엔터 쳐도 돼": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "안 메모 다 지워도 돼": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
   }
  },
  "자비스": {
