@@ -13,13 +13,21 @@ _TIMEY = ("at_ts", "due", "ts", "when_ts", "start", "end")
 
 
 def _strip(a: dict) -> dict:
-    return {k: v for k, v in a.items() if k not in _TIMEY}
+    out = {k: v for k, v in a.items() if k not in _TIMEY}
+    return out
+
+
+def _strip_for(p: str, a: dict) -> dict:
+    out = _strip(a)
+    if out.get("op") in ("shutdown", "restart") and "시에" in p:
+        out.pop("minutes", None)   # '밤 11시에 컴퓨터 꺼줘': 지금 시각에 따라 남은 분이 바뀜
+    return out
 
 
 def test_readme_routes_unchanged():
     changed = []
     for p, want in GOLD.items():
         got = route(p)
-        if got["intent"] != want["intent"] or _strip(got["args"]) != _strip(want["args"]):
+        if got["intent"] != want["intent"] or _strip_for(p, got["args"]) != _strip_for(p, want["args"]):
             changed.append((p, want, got))
     assert not changed, "바뀐 말 (일부러 바꿨으면 make_route_golden.py 로 다시 만들기):\n" + "\n".join(map(str, changed[:20]))

@@ -30,6 +30,8 @@ class When:
 
 
 def _hour(ampm: str, h: int) -> int:
+    if ampm == "밤" and h == 12:
+        return 24   # '밤 12시' 는 그날이 끝나는 자정 (전에는 낮 12시로 잡았음)
     if ampm in ("오후", "저녁", "밤") and h < 12:
         return h + 12
     if ampm in ("오전", "새벽", "아침") and h == 12:
@@ -40,7 +42,7 @@ def _hour(ampm: str, h: int) -> int:
 
 
 _T = re.compile(r"(오전|오후|아침|저녁|밤|새벽|낮)?\s*(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열한|열두|열)\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?")
-_HM = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
+_HM = re.compile(r"(오전|오후|아침|저녁|밤|새벽|낮)?\s*(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 
 
 def _times(text: str) -> list[tuple[int, int]]:
@@ -50,7 +52,10 @@ def _times(text: str) -> list[tuple[int, int]]:
         mi = int(m.group(3)) if m.group(3) else (30 if m.group(4) else 0)
         out.append((_hour(m.group(1) or "", h), mi))
     for m in _HM.finditer(text):
-        out.append((int(m.group(1)), int(m.group(2))))
+        h = int(m.group(2))
+        out.append((_hour(m.group(1), h) if m.group(1) else h, int(m.group(3))))   # '오후 3:30' (전에는 새벽 3:30)
+    for m in re.finditer(r"(자정|정오)", text):
+        out.append((24, 0) if m.group(1) == "자정" else (12, 0))
     return out
 
 
@@ -132,7 +137,7 @@ def parse_when(text: str, now: datetime | None = None) -> When:
     if times:
         day = w.day or today
         h, mi = times[0]
-        w.start = datetime.combine(day, dtime(h % 24, mi))
+        w.start = datetime.combine(day, dtime(h % 24, mi)) + (timedelta(days=1) if h >= 24 else timedelta(0))
         if not w.day and w.start < now:  # '3시' 인데 지났으면 내일
             w.start += timedelta(days=1)
             w.day = w.start.date()
@@ -142,6 +147,8 @@ def parse_when(text: str, now: datetime | None = None) -> When:
             h2, m2 = times[1]
             if h2 < h and h2 + 12 <= 23 and not re.search(r"(오전|아침|새벽)", text.split("시", 1)[-1]):
                 h2 += 12
+            elif h2 == 12 and h >= 18 and not re.search(r"(오전|오후|낮|아침)", text.split("시", 1)[-1]):
+                h2 = 0   # '밤 11시~12시' 는 자정까지 (전에는 다음 날 낮 12시)
             w.end = datetime.combine(w.start.date(), dtime(h2 % 24, m2))
             if w.end <= w.start:
                 w.end += timedelta(days=1)

@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 623
+   "minutes": 619
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5701,6 +5701,52 @@
    "to": "",
    "text": "김팀장한테 내일 3시에 회의하자고 메일 보내"
   }
+ },
+ "밤 12시에 알람 맞춰줘": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "밤 12시에 알람 맞춰줘"
+  }
+ },
+ "자정에 알람 맞춰줘": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "0시에 알람 맞춰줘"
+  }
+ },
+ "정오에 약 먹으라고 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "낮 12시에 약 먹으라고 알려줘",
+   "text": "약 먹으라고 하셨어요"
+  }
+ },
+ "오후 3:30에 알람 맞춰줘": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "3:30",
+   "text": "오후 3:30에 알람 맞춰줘"
+  }
+ },
+ "21:15에 거실 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798233300,
+   "command": "거실 불 꺼줘"
+  }
+ },
+ "밤 11시~12시 게임": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",

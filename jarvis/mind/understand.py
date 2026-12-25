@@ -840,6 +840,7 @@ def at_time(t: str, now=None):
     """'10시에', '밤 10시에', '내일 아침 7시 반에' -> (그 시각 timestamp, 시각 말을 뺀 나머지). 오전·오후를 안 말하면 지금부터 가장 가까운 때."""
     from datetime import datetime, timedelta
 
+    t = re.sub(r"(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])", r"\1시 \2분", t)   # '21:15에 거실 불 꺼줘' (전에는 시각을 못 보고 바로 껐음)
     m = _AT.search(t)
     if not m:
         return None
