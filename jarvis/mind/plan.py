@@ -94,6 +94,14 @@ def split_rules(text: str) -> list[str]:
     raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
     if not re.search(r"['\"“”‘’]", text):   # '거실 불 꺼줘. 에어컨 켜줘': 문장 끝 '.·!·?'로도 나눔 (전에는 에어컨을 껐음)
         raw = [y for x in raw for y in re.split(r"(?<=[가-힣])[.!?]+\s+(?=\S)", x) if y and y.strip()]
+        _bare = r"\s*(이거|그거|그걸|이걸)?\s*(꼭\s*)?(기억|저장|메모|적어|외워|잊지)\s*(해|해\s*줘|해\s*둬|둬|해\s*놔|줘|마|말아\s*줘)?\s*(줘|요|주세요)?\s*[.!]?\s*"
+        merged: list[str] = []
+        for x in raw:   # '내 생일은 3월 5일이야. 기억해 줘': 앞 말을 기억하라는 한 가지 (전에는 둘로 나눠 '해줘'를 붙였음)
+            if merged and re.fullmatch(_bare, x) and re.search(r"(이야|야|예요|에요|이에요|입니다|이거든|거든|이다|다|임|래|대)\s*[.!]?\s*$", merged[-1]):
+                merged[-1] = merged[-1].rstrip(".!? ") + " " + x.strip()
+            else:
+                merged.append(x)
+        raw = merged
     raw = [re.sub(r"^\s*(나서|그\s*다음에?|그다음에?|다음에|그리고|그러고\s*나서|이어서|그\s*뒤에|그\s*후에|바로|잠깐만?|그럼)\s+", "", x) for x in raw]   # '끄고 나서 선풍기 꺼줘'의 '나서'
     if not re.search(r"['\"“”‘’]", text):   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 (전에는 둘 다 껐음). 따옴표 안의 쉼표는 안 나눔
         raw = [y for x in raw for y in re.split(r"(?<![다라자냐])(?:고)?\s*,\s*(?=\S)", x) if y and y.strip()]   # '바꾸고, 점검해' 의 '고,'도

@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 479
+   "minutes": 463
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6483,6 +6483,40 @@
    ],
    "days": null,
    "folder": "다운로드"
+  }
+ },
+ "컨트롤 c 눌러줘": {
+  "intent": "act",
+  "args": {
+   "op": "hotkey",
+   "key": "ctrl+c"
+  }
+ },
+ "f5 눌러": {
+  "intent": "act",
+  "args": {
+   "op": "hotkey",
+   "key": "f5"
+  }
+ },
+ "시프트 탭 눌러": {
+  "intent": "act",
+  "args": {
+   "op": "hotkey",
+   "key": "shift+tab"
+  }
+ },
+ "alt+f4 눌러": {
+  "intent": "act",
+  "args": {
+   "op": "hotkey",
+   "key": "alt+f4"
+  }
+ },
+ "10분 뒤에 창 최소화해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "정한 때에 창·키·프로그램을 다루는 건 아직 못 해요. 지금 하지도 않았어요. '10분 뒤에 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요."
   }
  },
  "자비스": {

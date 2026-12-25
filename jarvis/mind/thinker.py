@@ -1417,6 +1417,9 @@ class Thinker:
             key, label = str(a.get("key", "")), str(a.get("label", ""))
             if key == "ctrl+w" and not self.gate.allow("close_tab", f"{n}번을 누른 뒤 탭을 닫을까요? (Ctrl+W)"):
                 return Outcome(False, "알겠어요, 하지 않았어요.")
+            stop = None if key == "ctrl+w" else self._key_check(key)
+            if stop is not None:
+                return stop
             ok = part.call(op="click", x=x, y=y) and part.call(op="hotkey" if "+" in key else "key", key=key)
             return Outcome(ok, f"{n}번({el.name})을 누르고 {label}을(를) 눌렀어요." if ok else "멈춘 상태라 하지 않았어요.")
         if a.get("op") in ("click", "double_click", "right_click", "type_into", "hover"):
@@ -1478,6 +1481,9 @@ class Thinker:
                 return Outcome(False, f"{e}. 시작 메뉴에 보이는 이름 그대로 말씀해 주세요 (예: 'Notion 열어줘').")
             return Outcome(ok, f"'{a.get('target', '')}'을(를) 열었어요." if ok else "멈춘 상태라 열지 않았어요.")
         if op == "hotkey":
+            stop = self._key_check(a.get("key", ""))   # 'alt+f4 눌러'는 전에는 묻지 않고 프로그램을 닫았음
+            if stop is not None:
+                return stop
             ok = part.call(op="hotkey", key=a.get("key", ""))
             return Outcome(ok, f"{a.get('key')}를 눌렀어요." if ok else "멈춘 상태라 누르지 않았어요.")
         if op == "shortcut":
@@ -4045,6 +4051,34 @@ class Thinker:
 
     fg_reader = None   # 시험용 (앞 창 읽기)
 
+    _CLOSE_KEYS = {"alt+f4", "ctrl+w", "ctrl+f4", "ctrl+shift+w", "ctrl+q"}
+
+    def _key_check(self, key: str, where: str = "") -> Outcome | None:
+        """누르기 전에: 파일을 아주 지우는 키는 안 누름, 창·탭·프로그램 닫는 키와 화면 잠금은 먼저 물음.
+        탐색기·바탕 화면에서 Delete 는 파일을 지우니 안 누름. 막으면 Outcome, 눌러도 되면 None."""
+        k = re.sub(r"\s+", "", str(key).lower()).replace("del+", "delete+")
+        k = re.sub(r"\bdel$", "delete", k)
+        parts = set(k.split("+"))
+        if {"ctrl", "alt"} <= parts and ("delete" in parts or "del" in parts):
+            return Outcome(False, "Ctrl+Alt+Delete 는 윈도우가 프로그램이 대신 누르지 못하게 막아 둔 키라 누를 수 없어요. 직접 눌러 주세요.")
+        if "delete" in parts and "shift" in parts:
+            return Outcome(False, "Shift+Delete 는 파일을 휴지통 없이 아주 지울 수 있는 키라 누르지 않아요.")
+        if "delete" in parts:
+            read = self.fg_reader
+            if read is None:
+                from jarvis.core.foreground import foreground as read
+            fg = read() or {}
+            if (fg.get("process") or "").lower() == "explorer.exe":
+                return Outcome(False, "지금 앞에 파일 탐색기(또는 바탕 화면)가 있어서 Delete 를 누르면 파일이 지워져요. 파일은 지우지 않아요.")
+            if not self.gate.allow("press_delete", f"앞 창{where}에서 Delete 키를 누를까요? (고른 것이 지워져요)"):
+                return Outcome(False, "알겠어요, 누르지 않았어요.")
+            return None
+        if k in self._CLOSE_KEYS and not self.gate.allow("close_app", f"앞 창{where}을(를) 닫는 {key} 를 누를까요?"):
+            return Outcome(False, "알겠어요, 닫지 않았어요.")
+        if k == "win+l" and not self.gate.allow("lock_screen", "Win+L 로 화면을 잠글까요?"):
+            return Outcome(False, "알겠어요, 잠그지 않았어요.")
+        return None
+
     def _shortcut(self, part, a) -> Outcome:
         """'저장해줘' -> 앞 창에 Ctrl+S. '크롬에서 새 탭 열어줘' -> 크롬 창을 앞으로 가져온 뒤.
         자비스 채팅 창이 앞에 있으면 누르지 않음 (거기 누르면 소용없어서). 탭 닫기는 먼저 묻기."""
@@ -4063,6 +4097,10 @@ class Thinker:
                                   f"'크롬에서 {label}해줘'처럼 창을 같이 말해 주세요.")
         if key == "ctrl+w" and not self.gate.allow("close_tab", f"'{title[:40]}' 창의 탭을 닫을까요? (Ctrl+W)"):
             return Outcome(False, "알겠어요, 탭을 닫지 않았어요.")
+        if key != "ctrl+w":
+            stop = self._key_check(key, f" '{title[:40]}'" if title else "")
+            if stop is not None:
+                return stop
         ok = part.call(op="hotkey" if "+" in key else "key", key=key)
         where = f" ('{title[:40]}' 창)" if title else ""
         shown = "+".join({"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift", "win": "Win", "oem_plus": "'+'", "oem_minus": "'-'"}.get(k, k.upper())

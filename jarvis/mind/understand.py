@@ -928,6 +928,32 @@ _KEYS = [  # (말, 키, 이름) — 앞 창에 누름 (자비스 채팅 창이�
 ]
 
 
+_KO_MOD = {"컨트롤": "ctrl", "ctrl": "ctrl", "알트": "alt", "alt": "alt", "시프트": "shift", "쉬프트": "shift", "shift": "shift", "윈도우": "win", "윈": "win", "win": "win"}
+_KO_KEY = {"엔터": "enter", "탭": "tab", "스페이스": "space", "스페이스바": "space", "삭제": "delete", "딜리트": "delete", "del": "delete", "delete": "delete",
+           "이에스씨": "esc", "esc": "esc", "백스페이스": "backspace", "홈": "home", "엔드": "end"}
+
+
+def ko_hotkey(t: str) -> str | None:
+    """'컨트롤 c 눌러줘', 'ctrl z', 'f5 키 눌러', '알트 f4 눌러', 'delete 눌러' -> 'ctrl+c', 'ctrl+z', 'f5', 'alt+f4', 'delete'. 아니면 None."""
+    s = t.strip().rstrip(".! ").lower()
+    mods = "|".join(sorted(map(re.escape, _KO_MOD), key=len, reverse=True))
+    keys = "|".join(sorted(map(re.escape, _KO_KEY), key=len, reverse=True))
+    m = re.fullmatch(rf"((?:(?:{mods})\s*\+?\s*)*)((?:{keys})|f\d{{1,2}}|[a-z0-9])\s*(키|버튼)?\s*(를|을|좀)?\s*(한\s*번\s*)?(눌러|쳐|눌러\s*줘|쳐\s*줘|눌러줘|쳐줘|눌러\s*주세요|쳐\s*주세요)?", s)
+    if not m:
+        return None
+    mod_txt, key = m.group(1), m.group(2)
+    pressed = m.group(6)
+    mod_list = [_KO_MOD[w] for w in re.findall(mods, mod_txt)] if mod_txt else []
+    if not mod_list and not pressed:   # 'f5', 'c' 만 말하면 키가 아님 ('ctrl z' 는 됨)
+        return None
+    if not mod_list and re.fullmatch(r"[a-z0-9]", key):   # 'a 눌러'는 글자 입력이라 여기서 안 받음
+        return None
+    if mod_list and mod_list[0] == "win" and not pressed and mod_txt.strip().startswith(("윈도우", "윈")):
+        return None   # '윈도우 r' 처럼 누르란 말이 없으면 안 받음
+    key = _KO_KEY.get(key, key)
+    return "+".join(dict.fromkeys(mod_list + [key]))
+
+
 def key_args(t: str) -> dict | None:
     """'엔터 쳐줘', 'esc 눌러줘', '뒤로 가기', '페이지 맨 위로'. 짧은 말만."""
     s = t.strip()
@@ -988,8 +1014,9 @@ def named_act_args(t: str) -> dict | None:
         text = re.sub(r"\s*(치고|쓰고|입력하고)$", "", m.group(4)).strip()
         return {"op": "type_named", "name": m.group(1).strip(), "text": text, "submit": bool(re.search(r"(엔터|enter)", s, re.I))}
     m = re.match(r"^(\S{1,12}(?:\s\S{1,12})?)\s*(버튼|단추|메뉴|링크|탭|아이콘)\s*(을|를|좀)?\s*(눌러|클릭)\S*$", s)
-    if m and not re.search(r"(새|탭\s*닫|뒤로|앞으로)", m.group(1)) and not re.match(r"^\d", m.group(1)):
-        return {"op": "click_named", "name": m.group(1).strip()}
+    if m and not re.search(r"(새|탭\s*닫|뒤로|앞으로)", m.group(1)) and not re.match(r"^\d", m.group(1)) \
+            and not re.fullmatch(r"(컨트롤|알트|시프트|쉬프트|ctrl|alt|shift|윈도우|win)(\s*\+?\s*(컨트롤|알트|시프트|쉬프트|ctrl|alt|shift))*", m.group(1).strip(), re.I):
+        return {"op": "click_named", "name": m.group(1).strip()}   # '시프트 탭 눌러'는 키 (단추 이름이 아님)
     return None
 
 
@@ -1456,7 +1483,7 @@ def web_search_args(t: str) -> dict | None:
     return None
 
 
-def rule_understand(text: str) -> dict:
+def rule_understand(text: str, _inner: bool = False) -> dict:
     t = _casual(text.strip())
     mneg = re.match(r"^(.+?)지\s*말고\s+(.+)$", t)
     if mneg and not re.search(r"(잊|까먹)", mneg.group(1)):   # '에어컨 켜지 말고 선풍기 켜' -> '선풍기 켜' (하지 말라는 쪽은 버림)
@@ -1468,7 +1495,9 @@ def rule_understand(text: str) -> dict:
     def _ny(say: str) -> dict:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": say}, "feedback": 0}
     if re.search(r"(이따|이따가|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따|자기\s*전에|잘\s*때|자러\s*갈\s*때|집에\s*(가면|오면|도착하면)|도착하면|들어가면|나가면|외출하면|일어나면)", t) \
-            and re.search(r"(켜|꺼|끄|열어|닫아|잠가|잠그|틀어|보내|맞춰)", t) and not re.search(r"(알려|알림|루틴|일정|할\s*일|메모|기억)", t):
+            and re.search(r"(켜|꺼|끄|열어|닫아|잠가|잠그|틀어|보내|맞춰|눌러|쳐줘|쳐\s*$)", t) and not re.search(r"(알려|알림|루틴|일정|할\s*일|메모|기억)", t):
+        if _HOTKEY.search(t) or ko_hotkey(re.sub(r"^.*?(이따가?|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따)\s*", "", t)) or re.search(r"(엔터|키)\s*(를|을)?\s*(눌러|쳐)", t):
+            return _ny("정한 때에 키를 누르는 건 아직 못 해요. 지금 누르지도 않았어요.")   # 전에는 '이따가 alt+f4 눌러'가 바로 눌렀음
         if re.search(r"(메일|답장|문자|방송|녹화|공지|디스코드|치지직|마크|서버)", t):
             return _ny("정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 메일 보내라고 알려줘'처럼 알림은 맡길 수 있어요.")
         if re.search(r"(컴퓨터|pc|PC|피씨)", t):
@@ -1478,7 +1507,14 @@ def rule_understand(text: str) -> dict:
         return _ny("언제 할지 시각으로 말씀해 주세요. 예: '30분 뒤에 거실 불 꺼줘', '밤 11시에 거실 불 꺼줘'. 지금 바로 하지는 않았어요.")   # 전에는 '이따가 거실 불 켜줘'가 바로 켰음
     _lg = _later_guard(t.strip().rstrip(".!? "))
     if _lg:
-        return _ny(_lg)   # 전에는 '10분 뒤에 메일 보내'가 시간을 버리고 바로 보내려 했음
+        return _ny(_lg)
+    _mt = re.match(r"^\s*(?:(?:매일|오늘|내일)\s*)?(?:(?:\d{1,4}\s*시간\s*(?:\d{1,4}\s*분\s*)?|\d{1,4}\s*분\s*)(?:뒤|후|있다가|지나면|지나서)\s*에?"
+                   r"|(?:오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*시\s*(?:\d{1,2}\s*분|반)?\s*(?:쯤|정각)?\s*에|\d{1,2}:\d{2}\s*에)\s+(.+)$", t)
+    if _mt and not _inner:
+        _ru = rule_understand(_mt.group(1), _inner=True)   # 시각 뒤의 말이 창·키·프로그램 다루기면 지금 하지 않음
+        if _ru["intent"] in ("act", "window_snap", "window_focus") or (_ru["intent"] == "system" and _ru["args"].get("op") == "close_app"):
+            _tp = _mt.group(0)[:len(_mt.group(0)) - len(_mt.group(1))].strip()
+            return _ny(f"정한 때에 창·키·프로그램을 다루는 건 아직 못 해요. 지금 하지도 않았어요. '{_tp} 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")   # 전에는 '10분 뒤에 창 최소화해줘'가 바로 했음   # 전에는 '10분 뒤에 메일 보내'가 시간을 버리고 바로 보내려 했음
     if re.search(r"(빼고|제외하고|말고는)\s*(다|전부|모두|나머지)", t) and re.search(r"(켜|꺼|끄|닫|열|지워|보내|잠가|잠그)", t):
         return _ny("'~ 빼고 다'는 아직 못 해요 (잘못하면 반대로 할 수 있어서요). 켜거나 끌 것을 하나씩 말해 주세요.")   # 전에는 '거실 불만 빼고 다 꺼'가 거실 불을 껐음
     if re.search(r"(더우면|추우면|더워지면|추워지면|어두우면|어두워지면|밝으면|습하면|건조하면|비\s*오면|눈\s*오면|\d+\s*도\s*(넘으면|이상이면|이하면|밑이면|아래면))", t) \
@@ -1490,8 +1526,8 @@ def rule_understand(text: str) -> dict:
     if mq and not re.search(r"(알려|알림|알람|타이머)", t) and home_args(mq.group(1).strip() + " 켜줘") is not None:
         _dev = (home_args(mq.group(1).strip() + " 켜줘") or {}).get("device") or mq.group(1).strip()
         t = f"{_dev} 켜져 있어?"   # 기기 이름만 ('거실 불 켜져 있으면 꺼도 돼?' 가 전에는 켰음)   # '에어컨 켜야 하나': 묻는 말이라 켜지 않고 지금 상태만 (전에는 켰음)
-    elif (re.search(r"(아|어|여|해|워|와|켜|꺼|내|봐|줘|겨|춰|뤄|꿔|려|쳐|져|가|와)\s*(야|도)\s*(하나|될까|할까|되나|되니|하나요|할까요|될까요|괜찮을까)\s*[?？]?$", t)
-          or re.search(r"(아|어|여|해|워|와|켜|꺼|내|봐|줘|겨|춰|뤄|꿔|려|쳐|져|가|와)\s*(야|도)\s*(해|돼|돼요|괜찮아)\s*[?？]$", t)
+    elif (re.search(r"(아|어|여|해|워|와|켜|꺼|내|봐|줘|겨|춰|뤄|꿔|려|쳐|져|가|와|러|라)\s*(야|도)\s*(하나|될까|할까|되나|되니|하나요|할까요|될까요|괜찮을까)\s*[?？]?$", t)
+          or re.search(r"(아|어|여|해|워|와|켜|꺼|내|봐|줘|겨|춰|뤄|꿔|려|쳐|져|가|와|러|라)\s*(야|도)\s*(해|돼|돼요|괜찮아)\s*[?？]$", t)
           or re.search(r"(옮길까|미룰까|당길까|바꿀까|늦출까|지울까|보낼까|취소할까|끝낼까|할까|해\s*줄까|해\s*볼까|올릴까|켤까|끌까|닫을까|열까)\s*(요)?\s*[?？]?$", t)) \
             and re.search(r"(꺼|끄|켜|보내|보낼|닫|열어|지워|지울|삭제|취소|답장|주문|결제|송금|저장|종료|시작|재시작|옮겨|옮길|바꿔|바꿀|넣어|미뤄|미룰|당겨|당길|늦춰|늦출|끝낼|"
                           r"번역|표시|쳐|눌러|누를|확대|축소|크게|작게|추가|실행|돌려|틀어|재생|정리|복사|붙여|설치|업데이트|로그인|로그아웃|잠가|잠글|올려|내려|맞춰|설정|녹화|방송|공지|읽음|확인|송출|스트리밍)", t):
@@ -2693,6 +2729,10 @@ def rule_understand(text: str) -> dict:
     m = _HOTKEY.search(t)
     if m:
         out.update(intent="act", args={"op": "hotkey", "key": m.group(1).lower()})
+        return out
+    hk = ko_hotkey(t)
+    if hk:   # '컨트롤 c 눌러줘', 'ctrl z', 'f5 키 눌러' (전에는 못 알아들음)
+        out.update(intent="act", args={"op": "hotkey", "key": hk})
         return out
     if re.fullmatch(r"(화면\s*|페이지\s*)?(스크롤\s*(을\s*)?(좀\s*)?(내려|올려)|(밑|아래)\s*(으로|로)\s*(좀\s*)?내려|위\s*(으로|로)\s*(좀\s*)?올려)\S*", t.strip()):
         out.update(intent="act", args={"op": "scroll", "amount": 5 if "올려" in t else -5})
