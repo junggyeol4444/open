@@ -141,6 +141,9 @@ def _small_talk(text: str) -> str:
         (r"^(나\s*)?(나간다|나갈게|나갔다\s*올게|다녀올게)$", "다녀오세요. '불 다 꺼줘'라고 하시면 집 불을 끌게요."),
         (r"^(다녀왔어|왔어|집\s*왔어)$", "어서 오세요, 정결 님."),
         (r"^(너무\s*)?(시끄러워|시끄럽다)$", "소리를 줄일까요? '소리 줄여'나 '볼륨 30'이라고 하시면 바꿀게요."),
+        (r"^(아니\s*)?(그거|그게|이거)\s*(말고|아니야|아니고)$|^아니\s*그게\s*아니(라)?$", "무엇을 원하시는지 한 번 더 말씀해 주세요. 바로 할게요."),
+        (r"^(좀\s*)?(더\s*)?(친근하게|편하게|부드럽게)\s*(말해|해|해줘|말해줘)?$", "'반말해'라고 하시면 반말로, '짧게 말해'라고 하시면 짧게 할게요. '나를 형이라고 불러'처럼 부르는 말도 바꿀 수 있어요."),
+        (r"^(나에\s*대해|날|나를)\s*(뭐|얼마나)\s*(알아|아니)\??$", "'나에 대해 뭐 기억해?'라고 하시면 정결 님이 알려 주신 것만 보여 드려요."),
         (r"^(운동|산책|헬스|조깅)\s*(하러\s*)?(다녀올게|갔다\s*올게|하고\s*올게|간다|갈게)$", "다녀오세요. 오래 걸리면 '1시간 뒤에 알려줘'처럼 맞춰 드릴게요."),
         (r"^(샤워|씻고|밥\s*먹고|화장실)\s*(하고\s*)?(올게|오겠다|다녀올게)$", "다녀오세요."),
         (r"^(물|약|밥)\s*(마셨어|먹었어|챙겼어)$", "잘하셨어요. 정해서 알려 드리길 바라면 '두 시간마다 물 마시라고 알려줘'처럼 말씀해 주세요."),
@@ -904,6 +907,17 @@ class Thinker:
         if not self.last_reply or not self.last_reply[0]:
             return Outcome(False, "다시 말씀드릴 앞 대답이 없어요.")
         said, private = self.last_reply
+        if a.get("plain"):
+            lang = self._part(Kind.LANGUAGE)
+            if lang is not None and not private:
+                try:
+                    easy = str(lang.call(mode="chat", text="아래 대답을 쉬운 말로 두세 문장으로 다시 풀어 말해. 없는 내용은 보태지 마.\n\n" + said[:2000], context=""))
+                    if easy.strip():
+                        return Outcome(True, easy)
+                except Exception:
+                    pass
+            return Outcome(True, "더 쉽게 풀어 말하려면 언어 부품(Ollama)이 켜져 있어야 해요. 앞 대답을 다시 보여 드려요:\n" + said,
+                           {"private": True} if private else {})
         return Outcome(True, said, {"private": True} if private else {})
 
     def _do_window_list(self, a, u, text) -> Outcome:
@@ -1041,6 +1055,10 @@ class Thinker:
         if a.get("reset"):
             style.save(self.data_dir, {})
             return Outcome(True, "말투를 기본으로 돌렸어요.")
+        if a.get("call"):
+            new = {**cur, "call": "" if a["call"] == "-" else str(a["call"])}
+            style.save(self.data_dir, new)
+            return Outcome(True, "알겠어요, 원래대로 정결 님이라고 부를게요." if a["call"] == "-" else f"알겠어요, 앞으로 {a['call']}(이)라고 부를게요. ('원래대로 불러줘'로 되돌려요)")
         new = {**cur, **{k: v for k, v in a.items() if k in ("length", "speech") and v}}
         style.save(self.data_dir, new)
         d = style.describe(new)

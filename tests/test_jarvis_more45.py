@@ -1,5 +1,5 @@
 """열두 번째 바퀴: 보여 준 번호로 바로 두 번·오른쪽 누르기·칸에 쓰기, 이름 있는 키 누르기, 이번 달·다음 달·이름 붙은 날 일정."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from jarvis.app import Jarvis
 from jarvis.core.part import Kind, Needs, Part
@@ -99,7 +99,7 @@ def test_month_weekend_named_days():
     assert day_range(parse_when("크리스마스 일정", datetime(2026, 12, 26)))[0] == datetime(2027, 12, 25)   # 지났으면 내년
     assert day_range(parse_when("이번 주말에 뭐 있어", now)) == (datetime(2026, 12, 26), datetime(2026, 12, 28))
     assert day_range(parse_when("다음 주말", now)) == (datetime(2027, 1, 2), datetime(2027, 1, 4))
-    assert day_range(parse_when("같이 달리기 일정", now))[0] == datetime(2026, 12, 23)   # '달리기'는 달이 아님
+    assert day_range(parse_when("같이 달리기 일정", now))[0] == datetime.combine(date.today(), datetime.min.time())   # '달리기'는 달이 아님 (날짜 없으면 오늘)
 
 
 def test_weekend_routing():

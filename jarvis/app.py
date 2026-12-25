@@ -115,6 +115,10 @@ class Jarvis:
             finally:
                 self.thinker.stream_cb = None
             self.registry.enforce()
+            if type(reply) is str and self.thinker.data_dir is not None:   # '나를 형이라고 불러' 뒤로는 '정결 님' 대신
+                from jarvis.mind import style
+
+                reply = style.apply_call(style.load(self.thinker.data_dir), reply)
             return reply
 
     def handle_files(self, text: str, paths: list[str], stream=None) -> str:

@@ -28,14 +28,15 @@ def test_light_warm_and_busy_days(cfg):
     assert a["action"] == "color_temp" and a["value"] == 2700
     assert rule_understand("거실 불 하얗게 해줘")["args"]["value"] == 6500
     now = datetime.now()
-    mon = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    mon = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=2)   # '이번 주'는 오늘부터라서 오늘을 바쁜 날로 둠 (날짜에 따라 깨지지 않게)
     cal = Cal([ev("회의", mon + timedelta(days=2, hours=9), mon + timedelta(days=2, hours=12)),
-               ev("치과", mon + timedelta(days=3, hours=10), mon + timedelta(days=3, hours=11))])
+               ev("치과", mon + timedelta(days=2, hours=13), mon + timedelta(days=2, hours=13, minutes=30))]
+              + ([ev("치과2", mon + timedelta(days=3, hours=10), mon + timedelta(days=3, hours=11))] if now.weekday() < 6 else []))
     j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
     j.registry.add(cal)
     out = j.handle("이번 주 바쁜 날 언제야")
     first = out.splitlines()[1]
-    assert first.startswith(f"- {(mon + timedelta(days=2)):%m-%d}") and "3시간 0분" in first
+    assert first.startswith(f"- {(mon + timedelta(days=2)):%m-%d}") and "3시간 30분" in first
     j.close()
 
 

@@ -1405,6 +1405,9 @@ def rule_understand(text: str) -> dict:
             or re.fullmatch(r"(다시|한\s*번\s*더)\s*(말해|얘기해)\s*(줘|줄래|주세요)?[.?!]?", t):
         out.update(intent="repeat", args={})
         return out
+    if re.fullmatch(r"(그게\s*|그건\s*|방금\s*거\s*)?(무슨\s*(말|뜻|소리)(이야|이에요|예요|야)?|뭔\s*말이야|못\s*알아\s*들었어|이해가\s*안\s*(돼|가)|쉽게\s*(다시\s*)?(말해|설명해)\s*(줘|줄래)?)\s*\??", t.strip()):
+        out.update(intent="repeat", args={"plain": True})   # 앞 대답을 다시 (쉽게 풀기는 언어 부품이 있어야)
+        return out
     m = re.search(r"(내가|나|제가|저|정결이?)\s*(는|가)?\s*(뭐|뭘|무엇을?|어떤\s*(거|것)을?)\s*(좋아|싫어|못\s*먹|잘\s*먹)", t) \
         or re.search(r"(내가|제가)\s*(좋아|싫어)하는\s*(거|것|게)\s*(뭐|뭘|뭔지|알아)", t)
     if m:
@@ -1577,6 +1580,9 @@ def rule_understand(text: str) -> dict:
     if re.search(r"(브라우저|사이트|웹에서|홈페이지)", t) and re.search(r"(해줘|해 줘|들어가|찾아|눌러|열어)", t):
         u = _URL.search(t)
         out.update(intent="browse", args={"goal": t, "url": u.group(0) if u else ""})
+        return out
+    if re.fullmatch(r"(방금|아까)\s*(기억한|저장한|기억해\s*둔)\s*(거|것|말)?\s*(은|는|을|를)?\s*(취소|취소해\S*|잊어\S*|지워\S*|빼\S*)|(그거|그건|그\s*말|방금\s*거)\s*(은|는)?\s*(기억|저장)\s*(하지\s*마|안\s*해도\s*돼|하지\s*말아\S*|하지\s*말고)", t.strip().rstrip(".! ")):
+        out.update(intent="forget", args={"what": ""})   # 방금 기억한 것 (잊기 전에 물음)
         return out
     if any(w in t for w in ("잊어", "지워줘 기억", "기억 지워")):
         what = re.sub(r"(잊어\S*|기억 지워\S*)", "", t).strip()
