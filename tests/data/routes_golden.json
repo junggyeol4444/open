@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 557
+   "minutes": 549
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6154,6 +6154,51 @@
    "op": "open_type",
    "target": "메모장",
    "text": "장보기 목록"
+  }
+ },
+ "거실 불 반만 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 50
+  }
+ },
+ "거실 불 최대로 밝게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 100
+  }
+ },
+ "거실 불 제일 어둡게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 1
+  }
+ },
+ "거실 불 밝기 10% 올려줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness_step",
+   "value": 10
+  }
+ },
+ "거실 불 밝기 30 낮춰줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness_step",
+   "value": -30
   }
  },
  "자비스": {

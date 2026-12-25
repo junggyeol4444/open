@@ -1100,6 +1100,12 @@ def split_devices(dev: str) -> list[str]:
 _IF_STATE = re.compile(r"^(?P<dev>.+?)\s*(?:이|가)?\s*(?:지금\s*)?(?P<st>켜져|꺼져|열려|닫혀|잠겨)\s*(?:있|있으)\S*?(?:면|으면)\s*,?\s*(?P<rest>.+)$")
 
 
+def is_light_word(t: str) -> bool:
+    from jarvis.parts.home import KIND_WORDS as _KWL
+
+    return any(w in t.lower() for w in _KWL["light"])
+
+
 def home_args(t: str) -> dict | None:
     """'거실 불 꺼줘', '에어컨 24도로 맞춰', '스탠드 밝기 30%' 같은 말."""
     from jarvis.parts.home import KIND_WORDS
@@ -1108,6 +1114,11 @@ def home_args(t: str) -> dict | None:
     ua = home_undo_args(t)
     if ua is not None:
         return ua
+    hm_ = re.search(r"\s*(을|를|좀)?\s*(반만|절반만|반쯤)\s*(켜|밝게)", t)
+    if hm_ and is_light_word(t) and not re.search(r"(화면|모니터|디스플레이|노트북)", t):   # '거실 불 반만 켜줘' (전에는 그냥 켰음)
+        dev = t[:hm_.start()].strip(" ,.을를은는이가")
+        if dev:
+            return {"op": "act", "device": dev, "action": "brightness", "value": 50}
     fm = re.search(r"(\d{1,3})\s*(분|시간)\s*(동안|만|정도만?)\s*", t)
     if fm and not re.search(r"(뒤|후|있다가|지나면)", t):   # '거실 불 30분 동안 켜줘': 지금 켜고 30분 뒤에 끔
         rest = (t[:fm.start()] + " " + t[fm.end():]).strip()
@@ -1152,6 +1163,18 @@ def home_args(t: str) -> dict | None:
         return {"op": "state", "device": dev}
     if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|밝게|어둡게)", t):
         return None   # 화면 밝기는 PC 쪽 (system brightness)
+    bm = re.search(r"\s*(의)?\s*밝기\s*(을|를)?\s*(\d{1,3})\s*(%|퍼센트|프로)?\s*(만큼|정도)?\s*(더\s*)?(올려|높여|키워|내려|낮춰|줄여)", t)
+    if bm and not re.search(r"(화면|모니터|디스플레이|노트북)", t):   # '거실 불 밝기 10% 올려줘': 10%만큼 (전에는 밝기를 10%로 맞췄음)
+        dev = t[:bm.start()].strip(" ,.을를은는이가")
+        n = min(100, int(bm.group(3)))
+        if dev:
+            return {"op": "act", "device": dev, "action": "brightness_step", "value": n if bm.group(7) in ("올려", "높여", "키워") else -n}
+    xm = re.search(r"\s*(을|를|좀)?\s*(최대로|최대한|제일|가장|끝까지|최고로|최소로|최소한)\s*(밝게|어둡게)", t) or re.search(r"\s*(을|를|좀)?\s*(반만|절반만|반쯤)\s*(켜|밝게)", t)
+    if xm and is_light_word(t) and not re.search(r"(화면|모니터|디스플레이|노트북)", t):   # '거실 불 최대로 밝게', '거실 불 반만 켜줘'
+        dev = t[:xm.start()].strip(" ,.을를은는이가")
+        val = 50 if re.search(r"(반만|절반만|반쯤)", xm.group(0)) else (1 if ("어둡게" in xm.group(0) or "최소" in xm.group(0)) else 100)
+        if dev:
+            return {"op": "act", "device": dev, "action": "brightness", "value": val}
     # 조금씩: '스탠드 밝기 올려줘', '거실 불 좀 어둡게', '에어컨 온도 올려줘' (숫자를 안 말했을 때)
     if not re.search(r"\d", t):
         step = None
@@ -1335,9 +1358,10 @@ def _english(t: str) -> str:
 def _casual(t: str) -> str:
     """줄임말·말끝 바꾸기 ('크롬 꺼주셈', '오늘 머해', '볼륨업'). 따옴표나 쓰기 말이 있으면 손대지 않음 (쓸 글이 바뀌지 않게)."""
     t = _english(t)
-    t = re.sub(r"^\s*(자비스|jarvis|Jarvis|JARVIS)\s*(야|아)?\s*[,!~]?\s+(?=\S)(?!(꺼|끄|종료|설정|업데이트|버전|재시작|켜|닫|창|로그|기록|목소리|말투|이름|폴더|파일|위치|소리|표시|아이콘|화면|구석|모습|얼굴)\S*)", "", t)
-    # '자비스 캡처해줘'에서 부르는 말 '자비스'는 뺌 (전에는 '자비스'가 붙으면 못 알아들음). '자비스 꺼', '자비스 설정 열어'처럼 자비스 자신을 말하면 그대로
-    t = re.sub(r"^\s*좀\s+(?!(있다|이따|이따가|있으면)\S*)(?=\S)", "", t)   # '좀 캡처해줘' ('좀 있다가'는 그대로)
+    for _ in range(2):   # '좀 자비스 캡처해줘'처럼 겹쳐도
+        t = re.sub(r"^\s*(자비스|jarvis|Jarvis|JARVIS)\s*(야|아)?\s*[,!~]?\s+(?=\S)(?!(꺼|끄|종료|설정|업데이트|버전|재시작|켜|닫|창|로그|기록|목소리|말투|이름|폴더|파일|위치|소리|표시|아이콘|화면(?!에서|에|을|를)|구석|모습|얼굴)\S*)", "", t)
+        # '자비스 캡처해줘'에서 부르는 말 '자비스'는 뺌 (전에는 '자비스'가 붙으면 못 알아들음). '자비스 꺼', '자비스 설정 열어'처럼 자비스 자신을 말하면 그대로
+        t = re.sub(r"^\s*좀\s+(?!(있다|이따|이따가|있으면)\S*)(?=\S)", "", t)   # '좀 캡처해줘' ('좀 있다가'는 그대로)
     t = re.sub(r"\s+(부탁해요?|부탁할게요?|부탁합니다|부탁드려요|부탁드립니다|plz|please)\s*[.!~]*\s*$", "", t)   # '캡처해줘 부탁해'
     if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
         if not re.search(r"['\"“”‘’]", t):
@@ -1397,7 +1421,7 @@ def rule_understand(text: str) -> dict:
     mneg = re.match(r"^(.{1,20}?)\s*(은|는)?\s*(?<!지\s)(?<!지)말고\s+(.+)$", t)
     if mneg and re.search(r"(켜|꺼|끄|열어|닫아|틀어|보여|알려|맞춰|취소|지워|삭제|옮겨|미뤄|보내)", mneg.group(3)):   # '에어컨 말고 선풍기 켜' -> '선풍기 켜' (전에는 에어컨을 켰음)
         t = mneg.group(3).strip()
-    t = re.sub(r"(?<=[가-힣])만\s+(?=(켜|꺼|끄|열어|닫아)\S*$)", " ", t)   # '선풍기만 켜'
+    t = re.sub(r"(?<=[가-힣])(?<!반)(?<!절반)만\s+(?=(켜|꺼|끄|열어|닫아)\S*$)", " ", t)   # '선풍기만 켜' ('반만 켜'는 밝기 반)
     def _ny(say: str) -> dict:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": say}, "feedback": 0}
     if re.search(r"(이따|이따가|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따|자기\s*전에|잘\s*때|자러\s*갈\s*때|집에\s*(가면|오면|도착하면)|도착하면|들어가면|나가면|외출하면|일어나면)", t) \
