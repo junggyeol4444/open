@@ -21,7 +21,7 @@ from jarvis.core.part import Kind, Needs, Part
 APP_ALIASES = {
     "메모장": "notepad", "계산기": "calc", "그림판": "mspaint", "탐색기": "explorer",
     "파일 탐색기": "explorer", "명령 프롬프트": "cmd", "터미널": "wt", "파워셸": "powershell",
-    "작업 관리자": "taskmgr", "제어판": "control", "설정": "ms-settings:", "크롬": "chrome",
+    "작업 관리자": "taskmgr", "제어판": "control", "설정": "ms-settings:", "윈도우 설정": "ms-settings:", "윈도우설정": "ms-settings:", "크롬": "chrome",
     "엣지": "msedge", "워드": "winword", "엑셀": "excel", "파워포인트": "powerpnt",
     "디스코드": "discord", "카카오톡": "kakaotalk", "카톡": "kakaotalk", "스팀": "steam", "obs": "obs64", "OBS": "obs64",
     "vs코드": "code", "vs 코드": "code", "비주얼 스튜디오 코드": "code", "인텔리제이": "idea64", "스포티파이": "spotify",

@@ -2004,6 +2004,26 @@ def rule_understand(text: str) -> dict:
     if m:   # '내 생일까지 며칠', '엄마 생신까지 며칠': 기억시킨 날짜로만
         out.update(intent="date_calc", args={"fact": m.group(3), "who": (m.group(2) or "").strip()})
         return out
+    if re.fullmatch(r"(자비스\s*)?(버전|버젼)\s*(뭐야|몇이야|알려\s*줘|알려줘)?", s):
+        from jarvis import __version__
+
+        out.update(intent="notyet", args={"say": f"자비스 {__version__} 이에요."})
+        return out
+    if re.fullmatch(r"자비스\s*(설정|환경\s*설정|세팅)\s*(파일\s*)?(보여\s*줘|보여줘|열어|열어줘|어디야|어디\s*있어|바꾸고\s*싶어)|(자비스\s*)?(설정|세팅)\s*(파일\s*)?(보여\s*줘|보여줘|어디야|어디\s*있어)|(설정|세팅)\s*파일\s*(열어|열어줘)", s):
+        out.update(intent="notyet", args={"say": "자비스 설정은 jarvis.toml 파일이에요 (jarvis.example.toml 을 본떠 만들어요). 메일·치지직 같은 연결은 '연결.bat'으로 해요. 윈도우 설정 화면은 '윈도우 설정 열어'라고 해 주세요."})
+        return out   # 전에는 '자비스 설정'이라는 프로그램을 열려 했음
+    if re.fullmatch(r"(사용법|쓰는\s*법|어떻게\s*써)\s*(좀\s*)?(알려\s*줘|알려줘|뭐야)?|(너|자비스)\s*(어떻게\s*써|사용법)\S*", s):
+        out.update(intent="help", args={})
+        return out
+    if re.fullmatch(r"(지금\s*)?(무슨|어떤|뭔)\s*(프로그램|앱|창)\s*(이|들)?\s*(켜져|열려|떠)\s*(있어|있니|있지)", s):
+        out.update(intent="window_list", args={"front": False})
+        return out
+    if re.fullmatch(r"(먼저\s*)?말\s*(좀\s*)?걸지\s*마\S*", s):
+        out.update(intent="focus", args={"op": "quiet", "minutes": 60})
+        return out
+    if re.fullmatch(r"(이제\s*|다시\s*)*(말\s*걸어도\s*(돼|괜찮아)|알림\s*(다시\s*)?켜\S*|먼저\s*말\s*걸어도\s*(돼|괜찮아))", s):
+        out.update(intent="focus", args={"op": "stop"})   # 전에는 '알림' 프로그램을 열려 했음
+        return out
     if re.fullmatch(r"(퇴근|퇴근\s*시간)\S*\s*(까지\s*)?(얼마나|몇\s*시간|몇\s*분)\s*남았(어|지|나)|몇\s*시에\s*퇴근(이야|하지|해)?|(내\s*)?퇴근\s*시간\s*(이\s*)?(언제야|몇\s*시야)", s):
         out.update(intent="worktime", args={})   # 기억한 퇴근 시간으로만 셈 (모르면 모른다고)
         return out
