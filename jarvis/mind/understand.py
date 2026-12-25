@@ -1401,7 +1401,7 @@ def _later_guard(s: str):
     """정한 때에 할 수 없는 일(메일·방송·공지·일정 지우기)에 때를 붙인 말이면 안내 문장, 아니면 None. 따옴표 안의 시각은 내용이라 안 봄."""
     s = re.sub(r"'[^']*'|\"[^\"]*\"|[‘“][^’”]*[’”]", " 내용 ", s)
     if not re.search(r"(알려|알림|깨워|기억|메모|할\s*일|일정\s*(추가|잡|넣|만들)|잡아|예약\s*(해|걸))", s):
-        _later_act = re.search(r"(메일|답장|문자|방송|녹화|스트림|송출|공지)", s) if re.search(r"(보내|켜|꺼|끄|시작|종료|끝내|멈춰|올려|써|해)\S*$",
+        _later_act = re.search(r"(메일|답장|문자|방송|녹화|스트림|송출|공지)", s) if re.search(r"(보내|답장|켜|꺼|끄|시작|종료|끝내|멈춰|올려|써)\S*$",
                                                                                                   re.sub(r"\s+((오늘|내일|낼|모레|밤|새벽|아침|저녁|오후|오전|낮)\s+)*(\S*\d\S*\s*)+(뒤에|후에|뒤|후|있다가|시에|시\s*반에)$|\s+(자정|정오)에$", "", s)) else None
         _when = _DELAY.search(s) or (re.search(r"\d\s*시", s) and _AT.search(s)) or re.search(r"(자정|정오)에", s)
         if _when and _later_act and _when.start() < _later_act.start() and re.search(
@@ -1721,6 +1721,8 @@ def rule_understand(text: str) -> dict:
                 and re.match(r"^\s*(오늘|내일|그날|새|안\s*읽은)?\s*(일정|스케줄|메일|이메일)", sch["text"]):
             # '매일 아침 9시에 일정 알려줘' 는 그 시각에 실제로 일정을 보고 알려 주는 일
             sch["kind"], sch["text"] = "task", ("오늘 일정 알려줘" if _CAL.search(t) else "새 메일 확인해줘")
+        elif sch.get("kind") == "remind" and re.fullmatch(r"\s*(오늘\s*)?(날씨|뉴스|오늘\s*뉴스|환율|달러\s*환율|미세먼지)\s*(좀)?\s*", sch["text"]) and re.search(r"알려\s*(줘|주세요|줄래)?\s*$", t):
+            sch["kind"], sch["text"] = "task", f"오늘 {sch['text'].replace('오늘', '').strip()} 알려줘"   # '매일 아침 7시에 날씨 알려줘': 그때 날씨를 보고 알려 줌 (전에는 '날씨'라는 말만 알렸음)
         out.update(intent="schedule", args=sch)
         return out
     m = re.search(r"^(.+?)\s*(?:에\s*대해(?:서)?|을|를|좀)?\s*(?:공부해|배워|학습해|알아봐\s*둬|찾아서 익혀)", t)

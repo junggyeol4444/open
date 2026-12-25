@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 501
+   "minutes": 495
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6396,6 +6396,30 @@
   "args": {
    "minutes": 10,
    "text": "빨래 꺼내기"
+  }
+ },
+ "매일 9시에 새 메일 확인해줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "daily:09:00",
+   "text": "새 메일 확인해줘",
+   "kind": "task"
+  }
+ },
+ "매일 아침 7시에 날씨 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "daily:07:00",
+   "text": "오늘 날씨 알려줘",
+   "kind": "task"
+  }
+ },
+ "매일 8시에 뉴스 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "daily:08:00",
+   "text": "오늘 뉴스 알려줘",
+   "kind": "task"
   }
  },
  "자비스": {
