@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 492
+   "minutes": 482
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6421,6 +6421,34 @@
    "text": "오늘 뉴스 알려줘",
    "kind": "task"
   }
+ },
+ "송출 시작": {
+  "intent": "obs",
+  "args": {
+   "op": "start_stream"
+  }
+ },
+ "스트리밍 시작해": {
+  "intent": "obs",
+  "args": {
+   "op": "start_stream"
+  }
+ },
+ "방송 그만할래": {
+  "intent": "obs",
+  "args": {
+   "op": "stop_stream"
+  }
+ },
+ "송출 중지": {
+  "intent": "obs",
+  "args": {
+   "op": "stop_stream"
+  }
+ },
+ "방송 몇 시간 했어": {
+  "intent": "stream_report",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",
