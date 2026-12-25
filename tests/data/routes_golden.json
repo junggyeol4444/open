@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 463
+   "minutes": 456
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6518,6 +6518,25 @@
   "args": {
    "say": "정한 때에 창·키·프로그램을 다루는 건 아직 못 해요. 지금 하지도 않았어요. '10분 뒤에 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요."
   }
+ },
+ "마크 서버에서 steve 킥해": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "kick steve"
+  }
+ },
+ "steve 밴 풀어줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "화이트리스트에 steve 추가해": {
+  "intent": "chat",
+  "args": {}
+ },
+ "steve 오피 줘": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",

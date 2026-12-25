@@ -561,6 +561,27 @@ def minecraft_args(t: str) -> dict:
     m = re.search(r"(공지|메시지|말)\s*(을|를)?\s*(좀\s*)?(보내|해|띄워)\s*(줘)?\s*[:：]?\s*(.{2,80})$", t)
     if m:   # '서버에 공지 보내 곧 재시작': /say (보내기 전에 물음)
         return {"op": "command", "cmd": "say " + m.group(6).strip()}
+    _nm = r"([A-Za-z0-9_]{3,16})"   # 마크 닉네임 (영문·숫자·_ 3~16자)
+    m = re.search(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(킥|추방|강퇴|쫓아\s*내|내보내)", t)
+    if m:   # '마크 서버에서 steve 킥해': /kick (먼저 물음)
+        return {"op": "command", "cmd": "kick " + m.group(1)}
+    m = re.search(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(밴|차단|영구\s*정지)", t)
+    if m and not re.search(r"(풀어|해제|언밴)", t):
+        return {"op": "command", "cmd": "ban " + m.group(1)}
+    m = re.search(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(밴|차단)\s*(을|를)?\s*(풀어|해제)|" + _nm + r"\s*(을|를)?\s*언밴", t)
+    if m:
+        return {"op": "command", "cmd": "pardon " + (m.group(1) or m.group(6))}
+    m = re.search(r"화이트\s*리스트\s*(에|에서)?\s*" + _nm + r"\s*(을|를|님)?\s*(추가|넣어|등록|빼|제거|삭제)", t) or \
+        re.search(_nm + r"\s*(을|를|님)?\s*화이트\s*리스트\s*(에|에서)?\s*()(추가|넣어|등록|빼|제거|삭제)", t)
+    if m:
+        name, verb = m.group(2) if m.re.pattern.startswith("화이트") else m.group(1), m.group(4)
+        return {"op": "command", "cmd": ("whitelist remove " if re.search(r"(빼|제거|삭제)", verb) else "whitelist add ") + name}
+    m = re.search(_nm + r"\s*(한테|에게|님한테)?\s*(을|를)?\s*(오피|op|관리자\s*권한)\s*(을|를)?\s*(줘|주|해)", t, re.I)
+    if m:   # 관리자 권한은 큰일이라 먼저 물음
+        return {"op": "command", "cmd": "op " + m.group(1)}
+    m = re.search(_nm + r"\s*(한테서|에게서)?\s*(오피|op|관리자\s*권한)\s*(을|를)?\s*(빼|뺏|해제|회수)", t, re.I)
+    if m:
+        return {"op": "command", "cmd": "deop " + m.group(1)}
     if re.search(r"(재시작|재부팅|리부트|껐다\s*켜|다시\s*켜)", t):
         return {"op": "notyet", "say": "마크 서버 재시작은 아직 못 해요 (서버를 다시 켜는 실행 파일을 몰라요). 서버 창에서 직접 해 주세요."}
     if re.search(r"(서버)\s*(을|를|좀)?\s*(꺼|끄|종료|내려|stop)", t, re.I):
@@ -1512,6 +1533,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                    r"|(?:오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*시\s*(?:\d{1,2}\s*분|반)?\s*(?:쯤|정각)?\s*에|\d{1,2}:\d{2}\s*에)\s+(.+)$", t)
     if _mt and not _inner:
         _ru = rule_understand(_mt.group(1), _inner=True)   # 시각 뒤의 말이 창·키·프로그램 다루기면 지금 하지 않음
+        if _ru["intent"] in ("minecraft", "live_setting") and _ru["args"].get("op") in ("command", "set", "title", "category"):
+            return _ny("정한 때에 마크 서버 명령·방송 설정을 하는 건 아직 못 해요. 지금 하지도 않았어요.")   # 전에는 '10분 뒤에 마크 서버에 공지 보내 점검'이 바로 보냈음
         if _ru["intent"] in ("act", "window_snap", "window_focus") or (_ru["intent"] == "system" and _ru["args"].get("op") == "close_app"):
             _tp = _mt.group(0)[:len(_mt.group(0)) - len(_mt.group(1))].strip()
             return _ny(f"정한 때에 창·키·프로그램을 다루는 건 아직 못 해요. 지금 하지도 않았어요. '{_tp} 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")   # 전에는 '10분 뒤에 창 최소화해줘'가 바로 했음   # 전에는 '10분 뒤에 메일 보내'가 시간을 버리고 바로 보내려 했음
@@ -1530,7 +1553,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
           or re.search(r"(아|어|여|해|워|와|켜|꺼|내|봐|줘|겨|춰|뤄|꿔|려|쳐|져|가|와|러|라)\s*(야|도)\s*(해|돼|돼요|괜찮아)\s*[?？]$", t)
           or re.search(r"(옮길까|미룰까|당길까|바꿀까|늦출까|지울까|보낼까|취소할까|끝낼까|할까|해\s*줄까|해\s*볼까|올릴까|켤까|끌까|닫을까|열까)\s*(요)?\s*[?？]?$", t)) \
             and re.search(r"(꺼|끄|켜|보내|보낼|닫|열어|지워|지울|삭제|취소|답장|주문|결제|송금|저장|종료|시작|재시작|옮겨|옮길|바꿔|바꿀|넣어|미뤄|미룰|당겨|당길|늦춰|늦출|끝낼|"
-                          r"번역|표시|쳐|눌러|누를|확대|축소|크게|작게|추가|실행|돌려|틀어|재생|정리|복사|붙여|설치|업데이트|로그인|로그아웃|잠가|잠글|올려|내려|맞춰|설정|녹화|방송|공지|읽음|확인|송출|스트리밍)", t):
+                          r"번역|표시|쳐|눌러|누를|확대|축소|크게|작게|추가|실행|돌려|틀어|재생|정리|복사|붙여|설치|업데이트|로그인|로그아웃|잠가|잠글|올려|내려|맞춰|설정|녹화|방송|공지|읽음|확인|송출|스트리밍|"
+                          r"킥|밴|추방|강퇴|차단|오피|화이트\s*리스트|맑게|흐리게|낮으로|밤으로)", t):
         return _ny("물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요.")   # '메일 보내야 하나', '알람 꺼도 될까': 전에는 그 일을 하려 했음
     if re.search(r"(켜|꺼|끄|열|닫|잠가|잠그|보내|지워|삭제|취소|주문|결제)\S{0,2}\s*면\s*(안\s*(돼|된다|되는데|돼요)|어떡해|어떡하지|큰일)\S*\s*[.!?]?$|"
                  r"안\s*\S{1,6}(아|어|여|해)?도\s*(돼|된다|괜찮아|돼요)\S*\s*[.!]?$", t) and not re.search(r"(알려|알림|기억|말\s*걸)", t):
