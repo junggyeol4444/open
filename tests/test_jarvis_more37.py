@@ -1,4 +1,5 @@
 """네 번째 바퀴: 기억 보기·고치기(지우지 않음), 화면 조작 걸음 알림·다시 하기(먼저 물음), 일정 옮기기(늘 물음)."""
+import pytest
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 
@@ -166,7 +167,7 @@ def test_backend_move_requests(monkeypatch):
 
 
 def test_caldav_move_edits_and_saves(monkeypatch):
-    import icalendar
+    icalendar = pytest.importorskip("icalendar")   # 'connect' 꾸러미가 없는 시험 환경(윈도우 unit)에서는 건너뜀
 
     import jarvis.parts.calendar as calmod
 

@@ -68,7 +68,7 @@ def test_mail_by_name_and_reply_safety(cfg):
     assert m.sent[-1]["to"] == "mom@family.example" and m.sent[-1]["body"] == "알겠습니다."   # 전에는 본문이 '거기에 알겠다고'
     j.handle("김팀장 메일 읽어줘")
     j.handle("김팀장한테 늦는다고 답장해줘")
-    assert m.sent[-1]["to"] == "kim@corp.example" and m.sent[-1]["body"] == "조금 늦을 것 같습니다."
+    assert m.sent[-1]["to"] == "kim@corp.example" and m.sent[-1]["body"] == "늦을 것 같습니다."   # 98묶음: 정결 님이 안 한 '조금'을 빼고
     n = len(m.sent)
     assert "무슨 내용" in j.handle("답장해줘") and len(m.sent) == n   # 빈 본문은 보내지 않음
     assert "엄마" in j.handle("엄마한테 온 거 있어?")

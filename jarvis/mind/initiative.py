@@ -193,7 +193,7 @@ class Initiative:
                 day = "오늘" if due.date() == now.date() else "내일"
                 out.append(Idea(f"'{ttext}' 할 일 기한이 {day} {due:%H:%M}이에요.", "기한이 다가온 할 일", [n], 0.75))
             elif -72 <= hours < 0:
-                out.append(Idea(f"'{ttext}' 할 일 기한이 {due:%m월 %d일 %H:%M}로 지났어요. 끝냈으면 '할 일 끝냈어'라고 말씀해 주세요.",
+                out.append(Idea(f"'{ttext}' 할 일 기한이 {due:%m}월 {due:%d}일 {due:%H:%M}로 지났어요. 끝냈으면 '할 일 끝냈어'라고 말씀해 주세요.",
                                 "기한이 지난 할 일", [n], 0.7))
         # 오늘 비·눈 소식이 있고, 오늘 밖에 나가는 일정(장소 있음)이 있으면 우산 말하기
         w = getattr(self, "weather", None)

@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 366
+   "minutes": 361
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6826,6 +6826,10 @@
    "action": "temperature",
    "value": 50.0
   }
+ },
+ "어제 서버 로그": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",

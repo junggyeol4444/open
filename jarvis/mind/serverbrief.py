@@ -68,7 +68,7 @@ def backup_line(j, now: datetime) -> str | None:
     last = datetime.fromtimestamp(bs[-1].stat().st_mtime)
     days = (now.date() - last.date()).days
     when = "오늘" if days <= 0 else ("어제" if days == 1 else f"{days}일 전")
-    return f"마크 월드 백업: 마지막 {when} ({last:%m월 %d일 %H:%M})"
+    return f"마크 월드 백업: 마지막 {when} ({last:%m}월 {last:%d}일 {last:%H:%M})"
 
 
 def lines(j, now: datetime | None = None) -> list[str]:

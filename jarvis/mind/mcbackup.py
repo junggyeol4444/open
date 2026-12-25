@@ -126,6 +126,6 @@ def backups_text(dest: Path) -> str:
     total = sum(p.stat().st_size for p in bs)
     last = bs[-1]
     when = datetime.fromtimestamp(last.stat().st_mtime)
-    lines = [f"마크 월드 백업 {len(bs)}개, 모두 {total / 2**30:.2f}GB ({dest}). 가장 최근: {last.name} ({when:%m월 %d일 %H:%M})"]
+    lines = [f"마크 월드 백업 {len(bs)}개, 모두 {total / 2**30:.2f}GB ({dest}). 가장 최근: {last.name} ({when:%m}월 {when:%d}일 {when:%H:%M})"]
     lines += [f"- {p.name} {p.stat().st_size / 2**20:.0f}MB" for p in bs[-5:][::-1]]
     return "\n".join(lines)

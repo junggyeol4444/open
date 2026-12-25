@@ -75,7 +75,7 @@ def test_real_mail_server_through_wizard_and_chat(tmp_path):
             break
         time.sleep(0.5)
     sent = _maildir("jarvisfriend")[-1]
-    assert "From: jarvistest@jarvis.test" in sent and "10분 늦는다고" in sent
+    assert "From: jarvistest@jarvis.test" in sent and "10분 늦을 것 같습니다" in sent   # 옮겨 말한 '늦는다고'는 보내기 전에 보여 드리는 대로 바꿔 보냄
     reply = _maildir("boss")[-1]
     assert "In-Reply-To: <first@jarvis.test>" in reply and "자료 보내드릴게요" in reply
 

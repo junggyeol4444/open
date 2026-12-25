@@ -1829,7 +1829,7 @@ class Thinker:
         if op == "to_todo":
             due = day.replace(hour=st[0], minute=st[1]) if (day and st) else (day.replace(hour=23, minute=59) if day else None)
             tid = self.memory.add_todo(title, due.timestamp() if due else None)
-            when = f" (기한 {due:%m월 %d일 %H:%M}, 메일: \"{ev[:60]}\")" if due else " (메일에 기한이 안 보여서 기한 없이)"
+            when = f" (기한 {due:%m}월 {due:%d}일 {due:%H:%M}, 메일: \"{ev[:60]}\")" if due else " (메일에 기한이 안 보여서 기한 없이)"
             return Outcome(True, f"할 일 {tid}번으로 넣었어요: {title}{when}")
         cal = self._part(Kind.CALENDAR)
         if cal is None:
@@ -1902,8 +1902,8 @@ class Thinker:
             body = re_.sub(r"\s*(이?라고|하고)\s*(써\s*서|써서|해서)?$", "", body).strip(" .,'\"“”")   # '~ 라고 메일 보내줘'의 '라고'
             if re_.search(r"다고$", body):   # '알겠다고 답장해줘': 옮겨 말한 꼴을 그대로 보내지 않게 자주 쓰는 말만 바꿈
                 said = {"알겠다고": "알겠습니다.", "알았다고": "알겠습니다.", "고맙다고": "감사합니다.", "감사하다고": "감사합니다.",
-                        "확인했다고": "확인했습니다.", "괜찮다고": "괜찮습니다.", "좋다고": "좋습니다.", "늦는다고": "조금 늦을 것 같습니다.",
-                        "늦을 것 같다고": "조금 늦을 것 같습니다.", "참석한다고": "참석하겠습니다.", "못 간다고": "죄송하지만 참석하지 못합니다."}
+                        "확인했다고": "확인했습니다.", "괜찮다고": "괜찮습니다.", "좋다고": "좋습니다.", "늦는다고": "늦을 것 같습니다.",
+                        "늦을 것 같다고": "늦을 것 같습니다.", "참석한다고": "참석하겠습니다.", "못 간다고": "죄송하지만 참석하지 못합니다."}
                 key = next((k for k in sorted(said, key=len, reverse=True) if body.endswith(k)), "")
                 body = (body[: -len(key)] + said[key]).strip() if key else body[:-1].rstrip() + "."   # 모르는 말은 '~다.'로 (보내기 전에 늘 보여 드림)
             if self.carry and re_.search(r"(그거|그걸|이거|이걸|결과|위\s*내용|그\s*내용|일정|목록)", text):
@@ -5181,7 +5181,8 @@ class Thinker:
         n = last_report(self.data_dir)
         if n is None:
             return Outcome(True, "아직 요약한 방송이 없어요. 자비스를 켜 둔 채 OBS 로 방송하면 끝날 때 요약해 드려요.")
-        when = __import__("datetime").datetime.fromtimestamp(n["start"]).strftime("%m월 %d일 %H:%M")
+        _st = __import__("datetime").datetime.fromtimestamp(n["start"])
+        when = f"{_st:%m}월 {_st:%d}일 {_st:%H:%M}"   # 날짜 꼴에 한글을 넣으면 윈도우 strftime 이 오류 (GitHub 윈도우 시험에서 봄)
         return Outcome(True, f"마지막 방송 ({when} 시작)\n" + report_text(n))
 
     # --- 마인크래프트 서버 ------------------------------------------------------
@@ -5308,14 +5309,14 @@ class Thinker:
             when = date.today() - timedelta(days=day)
             files = mclog.day_logs(path.parent.parent, when)
             if not files:
-                return Outcome(False, f"{when:%m월 %d일} 서버 로그가 없어요 ({path.parent} 에 {when:%Y-%m-%d}-N.log.gz 가 없음).")
+                return Outcome(False, f"{when:%m}월 {when:%d}일 서버 로그가 없어요 ({path.parent} 에 {when:%Y-%m-%d}-N.log.gz 가 없음).")
             lines = []
             try:
                 for fp in files:
                     lines += mclog.read_gz(fp)
             except OSError as e:
                 return Outcome(False, f"서버 로그를 못 읽었어요: {e}")
-            label = f"{when:%m월 %d일}, 파일 {len(files)}개"
+            label = f"{when:%m}월 {when:%d}일, 파일 {len(files)}개"
             return Outcome(True, mclog.summarize(mclog.parse(lines), label=label), {"private": True})
         if not path.is_file():
             return Outcome(False, f"서버 로그 파일이 없어요: {path}")
