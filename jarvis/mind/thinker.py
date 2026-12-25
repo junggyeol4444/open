@@ -1141,6 +1141,8 @@ class Thinker:
 
     def _do_read_web(self, a, u, text) -> Outcome:
         part = self._part(Kind.READ)
+        if part is None:   # 전에는 'NoneType' 오류가 났음
+            return Outcome(False, "웹 페이지 읽기 부품을 쓸 수 없어요. '점검.bat'으로 부품 상태를 확인해 주세요.")
         page = part.call(url=a["url"])
         task = a.get("task", "")
         lang = self._part(Kind.LANGUAGE) if task else None
