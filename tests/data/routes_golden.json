@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 482
+   "minutes": 479
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6449,6 +6449,41 @@
  "방송 몇 시간 했어": {
   "intent": "stream_report",
   "args": {}
+ },
+ "회의록 문서 찾아줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "회의록",
+   "exts": [],
+   "days": null
+  }
+ },
+ "바탕화면에 있는 엑셀 파일 찾아줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [
+    "xlsx",
+    "xls",
+    "csv"
+   ],
+   "days": null,
+   "folder": "바탕화면"
+  }
+ },
+ "다운로드 폴더에서 pdf 찾아줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [
+    "pdf"
+   ],
+   "days": null,
+   "folder": "다운로드"
+  }
  },
  "자비스": {
   "intent": "chat",

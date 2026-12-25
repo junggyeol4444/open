@@ -3103,6 +3103,14 @@ class Thinker:
             from jarvis.mind.findfile import default_roots
 
             roots = default_roots() + ([P_(dl_cfg)] if P_(dl_cfg).is_dir() else [])   # 설정에서 바꾼 다운로드 폴더도
+        if a.get("folder"):   # '바탕화면에 있는 엑셀 파일': 그 폴더만
+            from pathlib import Path as P_
+
+            from jarvis.parts.control import resolve_folder
+
+            fp = resolve_folder(a["folder"])
+            if fp and P_(fp).is_dir():
+                roots = [P_(fp)]
         found, scanned = find(a.get("query", ""), a.get("exts") or [], a.get("days"), roots=roots)
         if a.get("open_one") and len(found) == 1:   # '보고서 파일 열어줘': 하나만 맞으면 그걸 엶 (먼저 물음)
             self.last_files = found

@@ -356,13 +356,26 @@ def find_file_args(t: str) -> dict:
         days = 7
     elif "이번 달" in t or "이번달" in t:
         days = 31
-    q = t
-    for w in list(_EXT_WORDS) + ["파일", "문서", "오늘", "어제", "이번 주", "이번주", "최근", "요즘", "이번 달", "이번달",
-                                 "받은", "만든", "저장한", "다운로드한", "다운받은", "내", "컴퓨터", "PC", "pc", "에서", "중에",
-                                 "찾아줘", "찾아", "어디", "있어", "있는", "좀", "줘", "의"]:
-        q = re.sub(re.escape(w), " ", q, flags=re.I)
-    q = re.sub(r"[\s.,?]+", " ", q).strip()
-    return {"op": "find", "query": q, "exts": exts, "days": days}
+    folder = None
+    mf = re.search(r"(바탕\s*화면|데스크톱|다운로드\s*폴더|다운로드에|다운로드에서|내\s*문서|문서\s*폴더|사진\s*폴더|음악\s*폴더|동영상\s*폴더)", t)
+    q = re.sub(r"(이번\s*주|이번\s*달)", " ", t)
+    if mf:   # '바탕화면에 있는 엑셀 파일': 그 폴더에서만 찾음 (전에는 '바탕화면'이란 이름을 찾았음)
+        folder = re.sub(r"\s+", "", re.sub(r"(폴더|에서|에)$", "", mf.group(1).replace(" 폴더", "폴더")))
+        folder = re.sub(r"폴더$", "", folder)
+        q = q.replace(mf.group(1), " ")
+    stop = {w.lower() for w in _EXT_WORDS} | {"파일", "문서", "파일들", "오늘", "어제", "이번주", "최근", "요즘", "이번달", "일주일", "받은", "만든", "저장한",
+                                              "다운로드한", "다운받은", "다운", "내려받은", "내", "제", "컴퓨터", "pc", "중에", "찾아줘", "찾아", "찾아봐", "찾아줄래",
+                                              "어디", "있어", "있지", "있는", "있는지", "있니", "있나", "좀", "줘", "거", "것", "그", "에", "에서", "있던"}
+    words = []
+    for w in re.findall(r"[^\s.,?]+", q):   # 낱말 통째로만 뺌 (전에는 '회의록'의 '의'까지 빼서 '회 록'을 찾았음)
+        w2 = re.sub(r"(에서|에|을|를|은|는|이|가|도)$", "", w) if len(w) > 2 and not w.lower().endswith(tuple(_EXT_WORDS)) else w
+        if w.lower() in stop or w2.lower() in stop:
+            continue
+        words.append(w2 if w2 else w)
+    out = {"op": "find", "query": " ".join(words).strip(), "exts": exts, "days": days}
+    if folder:
+        out["folder"] = folder
+    return out
 
 
 _ORD = {"첫": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10}
