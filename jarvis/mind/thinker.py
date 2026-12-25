@@ -306,6 +306,17 @@ class Thinker:
                 rows = [r for r in self.memory.todos() if key and key in str(r[1]).replace(" ", "")]
                 if len(rows) == 1:
                     return {**u, "intent": "todo", "args": {"op": "set_due", "number": 0, "name": m.group(1).strip(), "when": m.group(3).strip()}}
+        if u["intent"] == "routine" and u["args"].get("op") == "run" and re.search(r"모드", text):   # '외출 모드 켜줘': 루틴이 없으면 같은 이름의 스마트홈 장면
+            from jarvis.mind import routine as rt_
+
+            try:
+                have = rt_.norm(u["args"].get("name", "")) in rt_.load(self.data_dir).get("routines", {})
+            except Exception:
+                have = False
+            if not have:
+                h = self._home_by_name(text)
+                if h is not None:
+                    return h
         if u["intent"] in ("chat", "act"):
             h = self._home_by_name(text)
             if h is not None:
@@ -4705,7 +4716,8 @@ class Thinker:
             if len(near) == 1:
                 name, steps = near[0], d["routines"][near[0]]
             else:
-                return Outcome(False, f"'{name}' 루틴이 없어요." + (f" 있는 루틴: {', '.join(d['routines'])}" if d["routines"] else ""))
+                return Outcome(False, f"'{name}' 루틴이 없어요." + (f" 있는 루틴: {', '.join(d['routines'])}" if d["routines"]
+                                                                   else f" '{name} 루틴 만들어줘: 거실 불 끄고 에어컨 꺼'처럼 먼저 만들어 주세요."))
         return Outcome(True, self.run_steps(list(steps), f"'{name}' 루틴 {len(steps)}단계를 차례로 할게요."))
 
     # --- 프로젝트 백업 ---------------------------------------------------------

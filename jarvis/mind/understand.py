@@ -436,6 +436,8 @@ def todo_args(t: str) -> dict:
 
 
 def obs_args(t: str) -> dict | None:
+    if re.search(r"(방송|스트림|송출|스트리밍|녹화)", t) and re.search(r"(끝났|꺼졌|켜졌|시작했|시작됐|종료했|종료됐|껐|켰|켜져\s*있|꺼져\s*있|되고\s*있|나가고\s*있)", t):
+        return {"op": "status"}   # '방송 끝났어?': 상태만 봄 (전에는 방송을 끄려 했음)
     if re.search(r"(방송|스트림|송출|스트리밍)", t):
         if re.search(r"(켜|시작|틀어)", t) and not re.search(r"(그만|중지|중단)", t):
             return {"op": "start_stream"}
@@ -1557,8 +1559,11 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             return _ny("정한 때에 프로그램을 열거나 닫는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")
         return _ny("언제 할지 시각으로 말씀해 주세요. 예: '30분 뒤에 거실 불 꺼줘', '밤 11시에 거실 불 꺼줘'. 지금 바로 하지는 않았어요.")   # 전에는 '이따가 거실 불 켜줘'가 바로 켰음
     if re.search(r"(끄|켜|꺼|키|닫|열|보내|잠그|잠가|틀|지우|지워|삭제|취소|종료|시작|올리|내리|바꾸|옮기|눌러|누르)\S{0,2}\s*(고\s*싶|야겠|야\s*지|야\s*겠|버릴까|볼까)\S*\s*[.!~]*$", t) \
-            or re.search(r"(끌|켤|킬|닫을|열|보낼|잠글|지울|틀|끝낼|바꿀|옮길|누를)\s*(게|께|게요|께요)\s*[.!~]*$", t):
+            or re.search(r"(끌|켤|킬|닫을|열|보낼|잠글|지울|틀|끝낼|바꿀|옮길|누를|시작할|종료할|올릴|내릴)\s*(게|께|게요|께요)\s*[.!~]*$", t):
         return _ny("지금은 하지 않았어요. 제가 하길 원하시면 '불 꺼줘', '메일 보내줘'처럼 '~해줘'로 말씀해 주세요.")   # '불 끄고 싶어'·'불 끌게': 전에는 '불 끄고 싶어'라는 기기를 끄려 했음
+    if not re.search(r"[?？]", text) and re.search(r"(방송|녹화|송출|스트리밍|메일|불|에어컨|선풍기|문|컴퓨터|크롬|창|마크|서버|공지)\S*\s*(을|를|이|가|은|는|도)?\s*(다\s*)?"
+                                                  r"(끝났|껐|켰|꺼졌|켜졌|보냈|닫았|닫혔|시작했|잠갔|잠겼|열었|열렸|종료했|끝냈)(어|다|어요|습니다|네|지|거든)?\s*[.!~]*$", t):
+        return {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}   # '방송 끝났어': 알려 주는 말이라 아무것도 하지 않음 (전에는 방송을 끄려 했음)
     _lg = _later_guard(t.strip().rstrip(".!? "))
     if _lg:
         return _ny(_lg)
@@ -1794,6 +1799,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         or re.search(r"^(\S{1,12}?)\s*(창\s*)?(을|를)?\s*(맨\s*)?앞으로\s*(가져와|가져와\s*줘|띄워|띄워\s*줘|꺼내\S*)\s*$", t)
     if m and not re.search(r"(배치|모드|화면\s*보호기|언어|한영|키보드)", t):
         out.update(intent="window_focus", args={"name": m.group(1).strip(" ,.")})
+        return out
+    mm = re.fullmatch(r"(\S{1,8})\s*모드\s*(로|으로)?\s*(좀\s*)?(켜|실행|시작|해|돌려|전환|바꿔)\S*", t.strip().rstrip(".! "))
+    if mm and not re.fullmatch(r"(절전|슬립|다크|라이트|어두운|밝은|야간|냉방|난방|제습|송풍|자동|전체|비행기|방해금지|게임|집중|안전|개발자|태블릿|고대비|읽기|시크릿|저전력|절약)", mm.group(1)):
+        out.update(intent="routine", args={"op": "run", "name": mm.group(1)})   # '출근 모드 켜줘': '출근' 루틴 (전에는 '출근 모드'라는 프로그램을 열려 했음)
         return out
     sc = shortcut_args(t)
     if sc:

@@ -1533,10 +1533,10 @@
   }
  },
  "외출 모드 켜줘": {
-  "intent": "act",
+  "intent": "routine",
   "args": {
-   "op": "open_app",
-   "target": "외출 모드"
+   "op": "run",
+   "name": "외출"
   }
  },
  "방금 말한 거 기억해줘": {
@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 392
+   "minutes": 382
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6755,6 +6755,33 @@
   "args": {
    "op": "state",
    "device": "현관문"
+  }
+ },
+ "방송 끝났어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방송 끝났어?": {
+  "intent": "obs",
+  "args": {
+   "op": "status"
+  }
+ },
+ "불 껐어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방송 시작할게": {
+  "intent": "notyet",
+  "args": {
+   "say": "지금은 하지 않았어요. 제가 하길 원하시면 '불 꺼줘', '메일 보내줘'처럼 '~해줘'로 말씀해 주세요."
+  }
+ },
+ "출근 모드 켜줘": {
+  "intent": "routine",
+  "args": {
+   "op": "run",
+   "name": "출근"
   }
  },
  "자비스": {
