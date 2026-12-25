@@ -31,7 +31,11 @@ def _finish(part: str) -> str:
 
 
 def _space(text: str) -> str:
-    """'안방불끄고거실불켜' -> '안방불끄고 거실불켜' (띄어쓰기 없는 두 명령)."""
+    """'안방불끄고거실불켜' -> '안방불끄고 거실불켜' (띄어쓰기 없는 두 명령).
+    '에어컨 켜지 말고 선풍기 켜' -> '선풍기 켜' (하지 말라는 쪽은 나누지 않고 버림. 전에는 에어컨을 켰음)."""
+    m = re.match(r"^(.+?)지\s*말고\s+(.+)$", text.strip())
+    if m and not re.search(r"(잊|까먹)", m.group(1)):
+        text = m.group(2)
     if re.search(r"(불|에어컨|선풍기|조명|플러그)", text) and " " not in text.strip():
         return re.sub(r"(끄|켜|꺼)고(?=\S)", r"\1고 ", text)
     return text

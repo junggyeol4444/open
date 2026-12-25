@@ -1344,7 +1344,10 @@ def _casual(t: str) -> str:
 
 def rule_understand(text: str) -> dict:
     t = _casual(text.strip())
-    if re.search(r"(보내|전송|켜|끄|꺼|열|닫|삭제|지우|주문|결제|송금|답장)\s*지\s*(마|말아|말고)\S*\s*[.!]?$|(안\s*보내도|안\s*켜도|안\s*꺼도|안\s*해도)\s*(돼|된다|괜찮아)\S*$", t) \
+    mneg = re.match(r"^(.+?)지\s*말고\s+(.+)$", t)
+    if mneg and not re.search(r"(잊|까먹)", mneg.group(1)):   # '에어컨 켜지 말고 선풍기 켜' -> '선풍기 켜' (하지 말라는 쪽은 버림)
+        t = mneg.group(2).strip()
+    if re.search(r"(보내|전송|켜|끄|꺼|열|닫|삭제|지우|주문|결제|송금|답장|취소|넣|추가|바꾸|옮기|끝내|종료|멈추|미루|당기|사|팔)\s*(하)?\s*지\s*(마|말아|말고)\S*\s*[.!]?$|(취소|삭제|주문|결제|구매|추가|변경|이동|종료)\s*하지\s*(마|말아)\S*\s*[.!]?$|(안\s*보내도|안\s*켜도|안\s*꺼도|안\s*해도)\s*(돼|된다|괜찮아)\S*$", t) \
             and not re.search(r"(알려|알림|기억|말\s*걸|존댓말|반말|부르)", t):
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": "알겠어요, 하지 않을게요."}, "feedback": 0}   # '메일 보내지 마': 전에는 '마'라는 메일을 보내려 했음
     m = re.fullmatch(r"(\d{1,2})\s*번\s*(거|것|할\s*일)?\s*(은|는|도)?\s*(다\s*)?(했어|끝냈어|끝났어|완료|완료했어|마쳤어)", ordinals(t).rstrip(".!? "))

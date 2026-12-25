@@ -34,3 +34,19 @@ def test_no_recipient_from_generic_word(cfg):
 def test_not_yet_words():
     for t in ("메일 임시저장", "방금 보낸 메일 취소", "엄마한테 문자 보내줘", "김팀장한테 전화해"):
         assert r(t)["intent"] == "notyet", t
+
+
+def test_negated_clause_never_runs(cfg):
+    from tests.test_jarvis_more52 import VHome
+
+    j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
+    h = VHome()
+    j.registry.add(h)
+    j.handle("에어컨 켜지 말고 선풍기 켜")
+    assert h.calls == [("선풍기 플러그", "on", None)]   # 전에는 에어컨도 켰음
+    j.handle("타이머 5분")
+    j.handle("타이머 취소하지 마")
+    assert j.thinker.memory.pending_reminders()   # 전에는 타이머를 껐음
+    j.close()
+    for t in ("팀 회의 취소하지 마", "일정 넣지 마", "주문하지 마", "파일 옮기지 마"):
+        assert r(t)["intent"] == "notyet", t
