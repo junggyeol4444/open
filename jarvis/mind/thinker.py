@@ -728,7 +728,7 @@ class Thinker:
                 vision = self.reg.find(OllamaVision)
                 if vision is not None and vision.available():
                     try:
-                        desc = self.reg.use(vision).call(png=to_png(Path(path)), question=f"사용자의 말: \"{text}\". 이 그림을 보고 한국어로 답해라.")
+                        desc = self.reg.use(vision).call(png=to_png(_Path(path)), question=f"사용자의 말: \"{text}\". 이 그림을 보고 한국어로 답해라.")
                         blocks.append(f"[그림 {info['name']}에 대한 화면 이해 모델의 답]\n{desc}")
                     except Exception as e:
                         notes.append(f"{info['name']}: 그림을 못 봤어요 ({e})")
