@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 599
+   "minutes": 595
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5956,6 +5956,29 @@
   "args": {
    "op": "add",
    "text": "내일 오후 3시에 치과 가야 돼 일정 넣어줘"
+  }
+ },
+ "타이머 몇 개야": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "2번 타이머 꺼": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 2,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "3번 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "3번"
   }
  },
  "자비스": {

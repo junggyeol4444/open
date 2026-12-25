@@ -70,6 +70,11 @@ def is_correction(text: str) -> bool:
     return rule_understand(rest).get("intent") in ("chat", "feedback", "remember_offer")   # '아니, 내 생일은 3월 5일이야'도 고친 말   # '아니, 메일 보여줘' 같은 새 부탁은 평소대로
 
 
+def _timer_label(txt: str) -> str:
+    """'라면 3분 타이머가 끝났어요.' -> '라면 3분 타이머' (목록·끄기 말에서)."""
+    return re.sub(r"((가|이)\s*끝났어요|이에요)\.?$", "", str(txt)).strip() or str(txt)
+
+
 def _dt_iso(s: str):
     from datetime import datetime as dt_
 
@@ -440,6 +445,10 @@ class Thinker:
         if not ctx or time.time() - ctx[3] > 180:
             return None
         intent, args, prev, _ = ctx
+        ids = getattr(self, "last_timer_ids", ([], 0.0))
+        mt = re.fullmatch(r"(\d{1,2})\s*번\s*(은|도|것도|거)?\s*(꺼|꺼줘|꺼\s*줘|취소|취소해|취소해\s*줘|지워|지워줘|없애|없애줘)", text.strip().rstrip(".!? "))
+        if mt and ids[0] and time.time() - ids[1] < 600:
+            return f"{mt.group(1)}번 타이머 꺼"   # 타이머 목록을 본 뒤 '3번 꺼' (전에는 '3번'이라는 프로그램을 닫으려 했음)
         if intent == "home" and re.fullmatch(r"((방금|아까)\s*(거|것|그거)\s*)?(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
             return "방금 거 되돌려"   # 집 기기 바로 뒤의 '방금 거 취소'는 Ctrl+Z 가 아니라 그 기기 되돌리기
         pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
@@ -5357,12 +5366,13 @@ class Thinker:
         if op == "list":
             from jarvis.mind.schedule import describe
 
+            self.last_timer_ids = ([r[0] for r in rows], time.time())   # '2번 꺼'가 이 목록 번호를 따르게 (하나 끈 뒤에도 번호가 안 밀림)
             sch = self.memory.schedules()   # '30분마다', '매일 9시', '30분 뒤에 거실 불' 같은 예약도 같이
             if not rows and not sch:
                 return Outcome(True, "맞춰 둔 타이머·알람·예약이 없어요.")
             lines = [f"타이머·알람 {len(rows)}개"] if rows else ["타이머·알람 없음"]
             for i, (_, due, txt) in enumerate(rows, 1):
-                lines.append(f"{i}. {dt_.fromtimestamp(due):%m-%d %H:%M:%S} ({left_text(due - now)} 남음) {txt}")
+                lines.append(f"{i}. {dt_.fromtimestamp(due):%m-%d %H:%M:%S} ({left_text(due - now)} 남음) {_timer_label(txt)}")   # '라면 3분 타이머' (전에는 '…타이머가 끝났어요.')
             if sch:
                 lines.append(f"예약 {len(sch)}개 (끄려면 /예약취소 번호)")
                 lines += [f"- 예약 {sid}번: {describe(every)} '{text}'" + (" (알림)" if kind == "remind" else "") for sid, kind, text, every, _ in sch]
@@ -5380,7 +5390,7 @@ class Thinker:
             if hit:
                 for rid, _, _ in hit:
                     self.memory.cancel_reminder(rid)
-                return Outcome(True, f"{len(hit)}개를 껐어요: " + ", ".join(t_ for _, _, t_ in hit))
+                return Outcome(True, f"{len(hit)}개를 껐어요: " + ", ".join(_timer_label(t_) for _, _, t_ in hit))
             sch = [r for r in self.memory.schedules() if lab in r[2]]
             if len(sch) == 1:   # 반복 알림이면 그 예약을 끔 (지우지 않음)
                 from jarvis.mind.schedule import describe
@@ -5400,7 +5410,7 @@ class Thinker:
                 return Outcome(False, "끌 타이머·알람이 없어요.")
             n = int(a.get("number", 0) or 0)
             kind_word = "" if re.search(r"(알림|전부|모든\s*거)", text) else ("타이머" if "타이머" in text else ("알람" if re.search(r"(알람|모닝콜)", text) else ""))
-            if kind_word:   # '타이머 다 꺼'는 타이머만, '알람 다 꺼'는 타이머가 아닌 것만 (전에는 알림까지 다 껐음)
+            if kind_word and not n:   # '타이머 다 꺼'는 타이머만 ('2번 타이머 꺼'의 번호는 보여 준 목록 번호라 거르지 않음), '알람 다 꺼'는 타이머가 아닌 것만 (전에는 알림까지 다 껐음)
                 rows = [r for r in rows if ("타이머" in r[2]) == (kind_word == "타이머")] or ([] if a.get("all") else rows)
                 if not rows:
                     return Outcome(False, f"끌 {kind_word}가 없어요.")
@@ -5411,16 +5421,22 @@ class Thinker:
                 if len(rows) > 1 and not self.gate.allow("reminder_cancel_all", f"타이머·알람·알림 {len(rows)}개를 모두 끌까요? ({', '.join(t for _, _, t in rows[:3])}{' 등' if len(rows) > 3 else ''})"):
                     return Outcome(False, "알겠어요, 하나도 끄지 않았어요.")
             elif n:
-                if not (1 <= n <= len(rows)):
-                    return Outcome(False, f"{n}번은 없어요. '남은 시간'이라고 하시면 목록을 보여 드려요.")
-                pick = [rows[n - 1]]
+                ids, t_ids = getattr(self, "last_timer_ids", ([], 0.0))
+                if ids and time.time() - t_ids < 600 and 1 <= n <= len(ids):   # 보여 드린 목록의 번호
+                    pick = [r for r in rows if r[0] == ids[n - 1]]
+                    if not pick:
+                        return Outcome(False, f"{n}번은 이미 껐거나 울렸어요.")
+                else:
+                    if not (1 <= n <= len(rows)):
+                        return Outcome(False, f"{n}번은 없어요. '남은 시간'이라고 하시면 목록을 보여 드려요.")
+                    pick = [rows[n - 1]]
             elif len(rows) == 1:
                 pick = rows
             else:
                 return Outcome(False, f"타이머·알람이 {len(rows)}개 있어요. '1번 타이머 꺼줘' 또는 '알람 다 꺼줘'라고 해 주세요.")
             for rid, _, _ in pick:
                 self.memory.cancel_reminder(rid)
-            return Outcome(True, f"{len(pick)}개를 껐어요: " + ", ".join(t for _, _, t in pick))
+            return Outcome(True, f"{len(pick)}개를 껐어요: " + ", ".join(_timer_label(t) for _, _, t in pick))
         return Outcome(False, "타이머로 무엇을 할지 모르겠어요.")
 
     # --- 할 일 목록 ---------------------------------------------------------
