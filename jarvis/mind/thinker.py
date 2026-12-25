@@ -3259,6 +3259,30 @@ class Thinker:
     def _do_date_calc(self, a, u, text) -> Outcome:
         from jarvis.mind.datecalc import answer
 
+        if a.get("fact"):   # '내 생일까지 며칠': 정결 님이 기억시킨 날짜로만 셈
+            from datetime import date as d_
+
+            who, what = str(a.get("who") or ""), str(a["fact"])
+            for f in self.memory.facts(what, k=10):
+                if what not in f or (who and who not in f) or (not who and re.search(r"(엄마|아빠|형|누나|언니|오빠|동생|친구|님)", f.split(what)[0])):
+                    continue
+                m = re.search(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일", f)
+                if not m:
+                    continue
+                today = d_.today()
+                try:
+                    nxt = d_(today.year, int(m.group(1)), int(m.group(2)))
+                    if nxt < today:
+                        nxt = d_(today.year + 1, nxt.month, nxt.day)
+                except ValueError:
+                    continue
+                n = (nxt - today).days
+                label = f"{who} {what}".strip() if who else f"정결 님 {what}"
+                if n == 0:
+                    return Outcome(True, f"오늘이 {label}이에요! (기억한 말: {f})")
+                return Outcome(True, f"{label}({nxt.month}월 {nxt.day}일)까지 {n}일 남았어요 (D-{n}, 기억한 말: {f}).")
+            who_txt = f"{who} " if who else "내 "
+            return Outcome(False, f"{who_txt}{what} 날짜를 기억하는 게 없어요. '{who_txt}{what}은 3월 5일이야 기억해'처럼 알려 주세요.")
         out = answer(text)
         return Outcome(bool(out), out or "어떤 날짜를 계산할지 못 알아들었어요. 예: 크리스마스까지 며칠 남았어")
 

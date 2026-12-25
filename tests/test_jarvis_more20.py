@@ -109,7 +109,7 @@ def test_worldtime_answers():
     from jarvis.mind.worldtime import answer
 
     now = datetime(2026, 12, 22, 8, 0, tzinfo=ZoneInfo("Asia/Seoul"))
-    assert answer("일본은 지금 몇 시야", now) == "일본은 지금 12/22(화) 오전 8시예요 (같아요)."
+    assert answer("일본은 지금 몇 시야", now) == "일본은 지금 12/22(화) 오전 8시예요 (한국과 시간이 같아요)."
     assert "14시간 늦어요" in answer("뉴욕은 지금 몇 시야", now)
     assert "13시간 늦어요" in answer("뉴욕은 지금 몇 시야", datetime(2026, 7, 1, 8, tzinfo=ZoneInfo("Asia/Seoul")))  # 서머타임
     assert answer("뉴욕 오후 3시는 한국 몇 시야", now) == "뉴욕 12/21(월) 오후 3시는 한국 12/22(화) 오전 5시예요."

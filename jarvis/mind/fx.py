@@ -32,7 +32,7 @@ def parse(t: str) -> tuple[float, str, str] | None:
     m = re.search(rf"(\d+(?:\.\d+)?)?\s*(?<![가-힣a-z])({_NAME_RE})", s)   # '후원'의 '원' 같은 것 빼기
     if m and not m.group(1) and not re.search(r"(환율|환전)", s):
         return None   # 금액도 '환율'도 없으면 돈 얘기가 아님 ('엔진 얼마야' 등)
-    if not m or not re.search(rf"(환율|몇\s*({_NAME_RE})|얼마|원으로|원이야|원\s*이에요|바꾸면|환전)", s):
+    if not m or not re.search(rf"(환율|몇\s*({_NAME_RE})|얼마|원으로|원화로|원화\s*로|원이야|원\s*이에요|바꾸면|환전|({_NAME_RE})\s*(으로|로)\s*(바꿔|계산|환산|$))", s):
         return None
     amount = float(m.group(1)) if m.group(1) else 1.0
     frm = NAMES[m.group(2)]

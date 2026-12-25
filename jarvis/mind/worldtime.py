@@ -66,6 +66,12 @@ def _eun(word: str) -> str:
     return word + "은"
 
 
+def _ida(word: str) -> str:
+    """'6시' -> '6시예요', '6시 39분' -> '6시 39분이에요'."""
+    c = word[-1:]
+    return word + ("이에요" if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "예요")
+
+
 def _fmt(d: datetime, home: datetime | None = None) -> str:
     ampm = "오전" if d.hour < 12 else "오후"
     h12 = d.hour % 12 or 12
@@ -89,8 +95,8 @@ def answer(t: str, now: datetime | None = None) -> str:
         place = others[0]
         there = now.astimezone(ZoneInfo(ZONES[place]))
         diff = (there.utcoffset() - now.utcoffset()) / timedelta(hours=1)
-        rel = "같아요" if diff == 0 else f"한국보다 {abs(diff):g}시간 {'빨라요' if diff > 0 else '늦어요'}"
-        return f"{_eun(place)} 지금 {_fmt(there)}예요 ({rel})."
+        rel = "한국과 시간이 같아요" if diff == 0 else f"한국보다 {abs(diff):g}시간 {'빨라요' if diff > 0 else '늦어요'}"
+        return f"{_eun(place)} 지금 {_ida(_fmt(there))} ({rel})."
     h, mi = clock
     # 시각 바로 앞에 나온 곳이 출발 (없으면 한국이 아닌 곳)
     tpos = re.search(r"(오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*(시|:)", t).start()
@@ -102,4 +108,4 @@ def answer(t: str, now: datetime | None = None) -> str:
     src_tz, dst_tz = ZoneInfo(ZONES[src_name]), ZoneInfo(ZONES[dst_name])
     src = now.astimezone(src_tz).replace(hour=h, minute=mi, second=0, microsecond=0)
     dst = src.astimezone(dst_tz)
-    return f"{src_name} {_fmt(src)}는 {dst_name} {_fmt(dst)}예요."
+    return f"{src_name} {_eun(_fmt(src))} {dst_name} {_ida(_fmt(dst))}."
