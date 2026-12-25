@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 571
+   "minutes": 557
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6116,6 +6116,44 @@
   "intent": "notyet",
   "args": {
    "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "자비스 캡처해줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "자비스야 거실 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "좀 캡처해줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "캡처해줘 부탁해": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "메모장에 장보기 목록 적어 주세요": {
+  "intent": "act",
+  "args": {
+   "op": "open_type",
+   "target": "메모장",
+   "text": "장보기 목록"
   }
  },
  "자비스": {
