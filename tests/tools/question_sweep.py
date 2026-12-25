@@ -1,0 +1,49 @@
+"""설명서 예시 말 중 시키는 말을 모두 '~도 돼?', '~야 하나?', '~야 할까?', '혹시 ~도 될까?' 묻는 꼴로 바꿔, 하나라도 묻기(허락)·보내기·기기 움직임·키 누르기가 일어나는지 본다 (가짜만).
+
+    python tests/tools/question_sweep.py
+"""
+import contextlib, io, pathlib, re, sys, tempfile
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+from jarvis.app import Jarvis
+from jarvis.config import Config
+from tests.fakemail import RMail
+from tests.test_jarvis_more52 import VHome
+from tests.test_jarvis_more47 import Hand
+s = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+phr = []
+for line in s.splitlines():
+    if line.startswith('| "'):
+        phr += re.findall(r'"([^"]{2,60})"', line.split("|")[1])
+phr = list(dict.fromkeys(phr))
+cands = []
+for p in phr:
+    q = p.strip().rstrip(".!")
+    if "'" in q or "?" in q or re.search(r"(지\s*마|말고|하나|될까|할까|법|어떻게|돼\??$)", q):
+        continue
+    m = re.match(r"^(.*?)(\s*줘|\s*줄래|\s*주세요)$", q)
+    base = m.group(1) if m else q
+    if not re.search(r"(아|어|여|해|꺼|켜|줘|내|워|와|춰|뤄|겨|가|봐|쳐)$", base):
+        continue
+    cands.append((p, [base + "도 돼?", base + "야 하나?", base + "야 할까?", "혹시 " + base + "도 될까?"]))
+c = Config(home=pathlib.Path(tempfile.mkdtemp()) / "home"); c.parts.ollama_url = "http://127.0.0.1:9"; c.proactive.think_minutes = 0; c.parts.overlay = False; c.connect.highlight_hotkey = ""
+bad = []; n = 0
+for p, qs in cands:
+    for q in qs:
+        asked = []
+        j = Jarvis(c, register_parts=False, ask=lambda x: asked.append(x) or True)
+        h = VHome(); m = RMail(); hand = Hand()
+        j.registry.add(h); j.registry.add(m); j.registry.add(hand)
+        opened = []; j.thinker.open_url = lambda u: opened.append(u) or True
+        j.thinker.shutdown_run = lambda *a, **k: (_ for _ in ()).throw(AssertionError("shutdown"))
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                out = str(j.handle(q))
+        except Exception as e:
+            out = "EXC " + repr(e)
+        n += 1
+        moved = [x for x in h.calls if x[1] != "state"]
+        if asked or m.sent or moved or hand.done or "EXC" in out:
+            bad.append((q, "asked" if asked else "", m.sent[:1], moved[:2], hand.done[:2], out[:60]))
+        j.close()
+for b in bad: print(b)
+print(len(cands), "phrases,", n, "questions;", len(bad), "acted")
