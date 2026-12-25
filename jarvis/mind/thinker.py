@@ -434,7 +434,7 @@ class Thinker:
         if not ctx or time.time() - ctx[3] > 180:
             return None
         intent, args, prev, _ = ctx
-        if intent == "home" and re.fullmatch(r"(방금|아까)\s*(거|것|그거)\s*(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
+        if intent == "home" and re.fullmatch(r"((방금|아까)\s*(거|것|그거)\s*)?(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
             return "방금 거 되돌려"   # 집 기기 바로 뒤의 '방금 거 취소'는 Ctrl+Z 가 아니라 그 기기 되돌리기
         pointing = bool(re.match(r"^(그거|그것|이거|그것도)\s", text.strip())) and intent == "home"   # '그거 다시 꺼줘'
         pointing = pointing or (intent == "home" and bool(re.match(r"^밝기\s", text.strip()))
@@ -449,7 +449,7 @@ class Thinker:
         if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
             return None
         t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))
-        if re.fullmatch(r"(다시|한\s*번\s*더|또)\s*(해|해\s*줘|해줘|해\s*봐)|(그거|그것|방금\s*(한\s*)?거)\s*(다시|한\s*번\s*더)(\s*(해|해\s*줘|해줘|해\s*봐))?", t):
+        if re.fullmatch(r"(다시|한\s*번\s*더|또)\s*(해|해\s*줘|해줘|해\s*봐)?|(그거|그것|방금\s*(한\s*)?거)\s*(다시|한\s*번\s*더)(\s*(해|해\s*줘|해줘|해\s*봐))?", t):
             return prev   # '다시 해', '그거 다시', '방금 한 거 다시 해': 앞 명령 그대로 (묻는 일은 다시 물음)
         mo = re.fullmatch(r"(\d{1,2}|첫|두|세|네|다섯)\s*(번째|번\s*째|번)\s*(거|것|꺼)?\s*(도)?\s*(읽어|읽어\s*줘|읽어줘|열어|열어줘|보여\s*줘|보여줘)", t)
         if intent == "mail" and mo:   # 메일 목록·읽기 바로 뒤 '두 번째 거 읽어'
@@ -2492,6 +2492,9 @@ class Thinker:
                                   "앞 창에서 방금 한 걸 되돌리려면 '실행 취소'라고 해 주세요 (Ctrl+Z).")
         t0, dev, did, before = lh
         expect = a.get("expect") or ""
+        lc = getattr(self, "last_ctx", None)
+        if not expect and lc and lc[0] == "home" and lc[1].get("action") not in (None, "on", "off", "toggle") and time.time() - lc[3] < 600:
+            return Outcome(False, f"온도·밝기·세기 바꾸기는 아직 되돌리지 못해요. 원래 값을 말씀해 주세요 (예: '{lc[1].get('device') or dev['name']} 25도로').")
         if not expect and self.last_action_name != "home":
             return Outcome(False, f"바로 앞에 한 일은 집 기기가 아니라서 되돌리지 않았어요. 집 기기라면 '방금 켠 {dev['name']} 다시 꺼줘'처럼 말해 주세요.")
         if expect and expect != did:   # '아까 끈 거 다시 켜': 30분 안에 끈 것 중 가장 최근 것
