@@ -47,3 +47,21 @@ def test_risky_actions_not_even_asked(cfg, t):
     j.handle(t)
     j.close()
     assert asked == [], (t, asked)   # 하지 말라는·묻는 말에는 허락을 묻는 일조차 시작하지 않음
+
+
+@pytest.mark.parametrize("t,want", [
+    ("거실 불 켜고 에어컨은 켜지 마", [("거실 불", "on", None)]),
+    ("불 다 끄고 현관문은 그냥 둬", [("거실 불", "off", None), ("안방 불", "off", None)]),   # 전에는 현관문을 잠갔음
+    ("에어컨은 그대로 두고 거실 불 꺼", [("거실 불", "off", None)]),                         # 전에는 에어컨을 껐음
+    ("선풍기는 켜 두고 에어컨 꺼", [("에어컨", "off", None)]),
+    ("에어컨 꺼줘 거실 불은 그냥 둬", [("에어컨", "off", None)]),                             # 전에는 거실 불을 껐음
+    ("거실 불 말고 에어컨 켜줘", [("에어컨", "on", None)]),                                   # 전에는 거실 불을 켰음
+    ("거실 불 끄고 에어컨 켜 둬", [("거실 불", "off", None), ("에어컨", "on", None)]),          # '켜 둬'는 켜는 것
+])
+def test_mixed_do_and_leave(cfg, t, want):
+    j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
+    h = VHome()
+    j.registry.add(h)
+    j.handle(t)
+    j.close()
+    assert h.calls == want, t

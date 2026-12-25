@@ -30,6 +30,31 @@ def _finish(part: str) -> str:
     return p + " 해줘"
 
 
+_LEAVE = re.compile(r"(그대로|그냥|가만)\s*(둬|두어|두고|놔|놔둬|놔두고|둬요|두세요|놔\s*둬)\s*$|(은|는)\s+(켜|꺼|열어|잠가|닫아)\s*(둬|두어|두고|놔|놔둬|놔두고|둬요|두세요)\s*$|"
+                    r"지\s*(마|말아|말아줘|마세요)\S*\s*$")   # '에어컨 켜 둬'(켜서 두기)는 할 일이라 버리지 않음, '선풍기는 켜 두고'(손대지 말기)는 버림
+
+
+def drop_leave(text: str) -> str:
+    """'에어컨은 그대로 두고 불 꺼' -> '불 꺼', '거실 불 켜고 에어컨은 켜지 마' -> '거실 불 켜'.
+    그대로 두라는·하지 말라는 쪽 조각은 버리고 할 일만 남김. 할 일이 하나도 안 남으면 원래 말 그대로 (그 말은 따로 '안 함'으로 처리됨)."""
+    t = text.strip()
+    if "'" in t or '"' in t or not re.search(r"(둬|두고|놔|지\s*마|지\s*말)", t):
+        return text
+    m = re.match(r"^(.+?)지\s*말고\s+(.+)$", t)
+    if m and not re.search(r"(잊|까먹)", m.group(1)):   # '에어컨 켜지 말고 그냥 둬' -> '그냥 둬' (하지 말라는 쪽을 할 일로 남기지 않음)
+        t = m.group(2).strip()
+        if _LEAVE.search(t) and not re.search(r"(,|고\s)", t):
+            return t
+    t2 = re.sub(r"(두|놔두|놔)고\s+", r"\1어, ", t)   # '그대로 두고 불 꺼' -> '그대로 두어, 불 꺼'
+    parts = [p.strip() for p in re.split(r"\s*,\s*|(?<=[가-힣])(?<![다라자냐])고\s+|(?<=줘)\s+|(?<=해)\s+(?=\S+\s*(?:은|는)\s)", t2) if p and p.strip()]
+    if len(parts) < 2:
+        return text
+    keep = [p for p in parts if not _LEAVE.search(p)]
+    if not keep or len(keep) == len(parts):
+        return text
+    return ", ".join(keep)
+
+
 def _space(text: str) -> str:
     """'안방불끄고거실불켜' -> '안방불끄고 거실불켜' (띄어쓰기 없는 두 명령).
     '에어컨 켜지 말고 선풍기 켜' -> '선풍기 켜' (하지 말라는 쪽은 나누지 않고 버림. 전에는 에어컨을 켰음)."""
@@ -102,4 +127,4 @@ def looks_multi(text: str) -> bool:
     if re.search(r"\S\s*,\s*\S.*(켜|꺼|열어|닫아|줘|해)\S*$", text) and not re.search(r"['\"“”‘’]", text) \
             and len(re.findall(r"(켜|꺼|끄|열어|닫아|맞춰|올려|내려|틀어)", text)) >= 2:
         return True   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 두 개
-    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰)$|고\s+.{1,15}도\s*$)", text)) and len(text) >= 10
+    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰|둬|놔)$|고\s+.{1,15}도\s*$)", text)) and len(text) >= 10
