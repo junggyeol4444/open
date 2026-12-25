@@ -1905,7 +1905,8 @@ def rule_understand(text: str) -> dict:
     if _NOTICE.search(t):
         out.update(intent="notice", args={"detail": t})
         return out
-    if _VOICE.search(t) and not re.search(r"(녹음|목소리\s*(학습|복제|클론|모델))", t):
+    if _VOICE.search(t) and not re.search(r"(녹음|목소리\s*(학습|복제|클론|모델))", t) \
+            and not re.fullmatch(r"(목소리|음성)\s*(을|를|은|는|좀)?\s*(꺼|꺼줘|켜|켜줘|하지\s*마|그만|크게|작게|키워|줄여)\S*", t.strip().rstrip(".!? ")):
         out.update(intent="voice", args=voice_args(t))
         return out
     if _RECS.search(t) and not re.search(r"(시작|멈춰|중지|그만|켜|꺼)", t):
@@ -2029,6 +2030,18 @@ def rule_understand(text: str) -> dict:
         return out
     if re.fullmatch(r"(반복\s*|매일\s*|정해\s*둔\s*)?(예약|반복\s*알림|매일\s*알림|루틴\s*예약)\s*(을|를|들)?\s*(다|전부|모두|싹)\s*(취소|꺼|끄|없애|멈춰|그만)\S*", s):
         out.update(intent="schedule", args={"op": "cancel_all"})   # 지우지 않고 끔, 먼저 물음 (전에는 '반복 예약' 프로그램을 닫으려 했음)
+        return out
+    if re.fullmatch(r"(목소리|음성|음성\s*대답|말로\s*대답|대답\s*소리|소리\s*내서\s*대답)\s*(을|를|은|는|좀)?\s*(꺼|꺼줘|켜|켜줘|하지\s*마|그만)\S*|말로\s*대답\s*(하지\s*마|해\s*줘|해줘)", s):
+        out.update(intent="notyet", args={"say": "말로 대답하는 건 run-voice.bat 으로 켰을 때만 해요. 글로만 쓰려면 run.bat 이나 run-app.bat 으로 켜 주세요. 목소리 종류는 '여자 목소리로', '말 빠르게'처럼 바꿀 수 있어요."})
+        return out   # 전에는 '음성' 프로그램을 열려 했음
+    if re.fullmatch(r"(목소리|대답\s*소리)\s*(좀\s*)?(크게|작게|키워|줄여)\S*", s):
+        out.update(intent="notyet", args={"say": "자비스 목소리 크기는 윈도우 소리 크기를 따라요. '볼륨 키워', '볼륨 30'처럼 말씀해 주세요."})
+        return out
+    if re.fullmatch(r"(말|말하는\s*거)\s*(좀\s*)?(더\s*)?(빠르게|빨리|천천히|느리게)\S*", s):
+        out.update(intent="voice", args=voice_args(s))
+        return out
+    if re.fullmatch(r"(녹음|음성\s*녹음|소리\s*녹음)\s*(을|를)?\s*(시작|해|해줘|켜|그만|멈춰|꺼|들려\S*)\S*|방금\s*녹음\S*\s*들려\S*|마이크\s*테스트\S*", s):
+        out.update(intent="notyet", args={"say": "소리 녹음과 마이크 테스트는 아직 못 해요. 화면 녹화는 '화면 녹화 시작', OBS 녹화는 'OBS 녹화 시작'이라고 해 주세요."})
         return out
     if re.fullmatch(r"(퇴근|퇴근\s*시간)\S*\s*(까지\s*)?(얼마나|몇\s*시간|몇\s*분)\s*남았(어|지|나)|몇\s*시에\s*퇴근(이야|하지|해)?|(내\s*)?퇴근\s*시간\s*(이\s*)?(언제야|몇\s*시야)", s):
         out.update(intent="worktime", args={})   # 기억한 퇴근 시간으로만 셈 (모르면 모른다고)
