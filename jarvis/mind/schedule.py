@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 _DAYS = "월화수목금토일"
 _EVERY_MIN = re.compile(r"(\d+)\s*(분|시간)\s*마다")
-_TIME = re.compile(r"(오전|오후|아침|저녁|밤|낮)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?")
+_TIME = re.compile(r"(오전|오후|아침|저녁|밤|낮|새벽)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?")
 _DAILY = re.compile(r"매일|날마다|하루마다")
 _WEEKLY = re.compile(r"매주\s*([월화수목금토일])요일|([월화수목금토일])요일\s*마다")
 _WEEKDAYS = re.compile(r"(평일|주중)(마다|에는|엔)?|매주\s*주말|주말마다|(?<!이번\s)(?<!다음\s)주말(에는|엔)")
@@ -33,7 +33,9 @@ def _hm(m: re.Match, text: str = "") -> tuple[int, int]:
         h += 12
     elif not ampm and 1 <= h <= 6 and not re.search(r"(새벽|오전|아침)", text):
         h += 12   # '매일 6시 퇴근': 1~6시는 오후로 (새벽에 맞추는 일은 드묾). 대답에 오후라고 밝힘
-    if ampm in ("오전", "아침") and h == 12:
+    if ampm in ("오전", "아침", "밤", "새벽") and h == 12:
+        h = 0   # '매일 밤 12시'는 자정 (전에는 낮 12시로 잡았음)
+    if re.search(r"자정", text) and not m.group(2):
         h = 0
     return h % 24, (int(mm) if mm else (30 if half else 0))
 

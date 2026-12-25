@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 495
+   "minutes": 492
   }
  },
  "10분 뒤에 메일 보내": {

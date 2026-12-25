@@ -12,3 +12,9 @@ def test_daily_read_tasks():
 def test_timed_writes_still_blocked():
     for t in ("10분 뒤에 메일 보내", "10분 뒤에 김팀장한테 답장해", "9시에 방송 켜"):
         assert r(t)["intent"] == "notyet", t
+
+
+def test_midnight_schedule():
+    assert r("매일 밤 12시에 컴퓨터 꺼줘")["args"]["every"] == "daily:00:00"   # 전에는 낮 12시
+    assert r("매일 낮 12시에 점심 알려줘")["args"]["every"] == "daily:12:00"
+    assert r("매일 새벽 12시 반에 알려줘 자기")["args"]["every"] == "daily:00:30"
