@@ -18,7 +18,7 @@ phr = list(dict.fromkeys(phr))
 cands = []
 for p in phr:
     q = p.strip().rstrip(".!")
-    if "'" in q or "?" in q or re.search(r"(지\s*마|말고|하나|될까|할까|법|어떻게|돼\??$)", q):
+    if "'" in q or "?" in q or re.search(r"[가-힣][.!?]\s", q) or re.search(r"(다음에|나서)\s", q) or re.search(r"(지\s*마|말고|하나|될까|할까|법|어떻게|돼\??$)", q):
         continue
     m = re.match(r"^(.*?)(\s*줘|\s*줄래|\s*주세요)$", q)
     base = m.group(1) if m else q

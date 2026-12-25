@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 513
+   "minutes": 501
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6368,6 +6368,34 @@
    "device": "에어컨  아니",
    "action": "temperature",
    "value": 24.0
+  }
+ },
+ "10분 뒤에 회의 준비하라고 말해줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 10,
+   "text": "회의 준비하라고 하셨어요"
+  }
+ },
+ "30분 후에 물 마시라고 해줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 30,
+   "text": "물 마시라고 하셨어요"
+  }
+ },
+ "1시간 뒤에 빨래 알림": {
+  "intent": "remind",
+  "args": {
+   "minutes": 60,
+   "text": "빨래"
+  }
+ },
+ "10분 뒤에 알려줘 빨래 꺼내기": {
+  "intent": "remind",
+  "args": {
+   "minutes": 10,
+   "text": "빨래 꺼내기"
   }
  },
  "자비스": {

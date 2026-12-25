@@ -2394,9 +2394,14 @@ def rule_understand(text: str) -> dict:
         out.update(intent="timer", args=timer_args(t))
         return out
     m = _DELAY.search(t) if _MIN.search(t) else None
-    if m and "알려" in t:
-        n = delay_minutes(m)
-        what = (t[:m.start()] + " " + t[m.end():]).replace("알려줘", "").replace("알려 줘", "").strip(" .,에")
+    if m and ("알려" in t or re.search(r"(라고|으라고|하라고)\s*(좀\s*)?(말해|해)\s*(줘|주세요|줄래)|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?\s*$", t)):
+        n = delay_minutes(m)   # '10분 뒤에 회의 준비하라고 말해줘', '10분 뒤에 빨래 알림'도 (전에는 못 알아들음)
+        what = re.sub(r"\s*(좀\s*)?(알려\s*줘|알려줘|알려\s*주세요|알려|말해\s*줘|말해줘|해\s*줘|해줘|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?)\s*$", "",
+                      (t[:m.start()] + " " + t[m.end():]).strip())
+        what = re.sub(r"^\s*(알려\s*줘|알려줘)\s+", "", what).strip(" .,에")
+        what = re.sub(r"^(나한테|저한테|나에게)\s+", "", what)
+        if re.search(r"(라고|으라고|하라고)$", what):
+            what = f"{what} 하셨어요"
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
     t_r = re.sub(r"점심\s*시간", "12시", t)   # '점심시간에 알려줘'

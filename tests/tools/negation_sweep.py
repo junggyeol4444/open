@@ -29,7 +29,7 @@ def stem(base):
 cands = []
 for p in phr:
     q = p.strip().rstrip(".!")
-    if "'" in q or "?" in q or "," in q or re.search(r"[가-힣]고\s", q) or re.search(r"(지\s*마|말고|하나|될까|할까|법|어떻게|돼\??$|있으면)", q):   # 여러 일을 이은 말은 앞쪽은 하는 게 맞아서 뺌
+    if "'" in q or "?" in q or "," in q or re.search(r"[가-힣]고\s", q) or re.search(r"[가-힣][.!?]\s", q) or re.search(r"(다음에|나서)\s", q) or re.search(r"(지\s*마|말고|하나|될까|할까|법|어떻게|돼\??$|있으면)", q):   # 여러 일을 이은 말은 앞쪽은 하는 게 맞아서 뺌
         continue
     m = re.match(r"^(.*?)(\s*줘|\s*줄래|\s*주세요)$", q)
     base = m.group(1) if m else q
