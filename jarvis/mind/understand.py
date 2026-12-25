@@ -1698,8 +1698,12 @@ def rule_understand(text: str) -> dict:
     if re.search(r"기억해야\s*(할|될|하는)|기억할\s*(거|것|게|일)\s*(뭐|있어|알려)", t):
         out.update(intent="briefing", args={})   # '오늘 기억해야 할 거': 저장이 아니라 오늘 할 일·일정 (전에는 '오늘 할 거'를 기억으로 저장했음)
         return out
+    if re.search(r"(내가|제가)?\s*(뭐|뭘|무엇)\s*(을|를)?\s*(좀\s*)?기억\s*(하라고|해\s*달라고|해\s*두라고|해\s*놓으라고)\s*(했|했었)", t):
+        out.update(intent="memory_view", args={"query": "", "fixed": False})   # '내가 뭐 기억하라고 했지'
+        return out
     if "기억해" in t:
         fact = re.sub(r"\s+", " ", re.sub(r"(이거\s*)?기억해\S*", "", t)).strip(" .,:")
+        fact = re.sub(r"^(줘|줄래|주세요|둬|놔|봐|두고|놓고)\s+", "", fact)   # '기억해 줘 우리 집 ...' (전에는 '줘 우리 집 ...'으로 남김)
         fact = re.sub(r"^(내|제)\s*이름\s+(\S+?)(이야|야|예요|에요|입니다)$", r"\1 이름은 \2", fact)
         out.update(intent="remember", args={"fact": fact})
         return out

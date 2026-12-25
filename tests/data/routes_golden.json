@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 614
+   "minutes": 609
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5795,6 +5795,41 @@
   "args": {
    "op": "add",
    "text": "2027-03-01 오후 2시 병원 일정 추가해줘"
+  }
+ },
+ "기억해 줘 우리 집 와이파이 이름은 home5g": {
+  "intent": "remember",
+  "args": {
+   "fact": "우리 집 와이파이 이름은 home5g"
+  }
+ },
+ "와이파이 이름 뭐였지": {
+  "intent": "system",
+  "args": {
+   "op": "wifi_name"
+  }
+ },
+ "내 차번호 뭐야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "엄마 번호 뭐야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "내가 못 먹는 거 뭐야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "차 어디 댔지": {
+  "intent": "chat",
+  "args": {}
+ },
+ "내가 뭐 기억하라고 했지": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
   }
  },
  "자비스": {

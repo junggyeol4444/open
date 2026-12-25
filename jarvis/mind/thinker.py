@@ -688,6 +688,10 @@ class Thinker:
             fn = getattr(self, f"_do_{action}", None)
             if fn is None:
                 return Outcome(False, f"아직 '{action}'은(는) 할 줄 몰라요.")
+            if action in ("notyet", "chat", "system") and (action != "system" or a.get("op") in ("wifi", "notyet", "wifi_name")):
+                fa = self._fact_answer(text, strict=True)   # '와이파이 이름 뭐였지': 기억해 둔 게 있으면 그걸로 (전에는 '와이파이 보기는 못 해요')
+                if fa:
+                    return Outcome(True, fa)
             return fn(a, u, text)
         except OverBudget as e:
             return Outcome(False, f"자원 한도 때문에 못 했어요: {e}")
@@ -785,6 +789,47 @@ class Thinker:
         ctx = self._context_for_chat(text) + "\n[지금 화면]\n" + view[:3000]
         return Outcome(True, str(lang.call(mode="chat", text=text, context=ctx)))
 
+    _FACT_Q = re.compile(r"(뭐|뭘|뭐였|뭐더라|뭐지|뭐야|언제|어디|몇|누구|알려|말해|였지|더라|\?)")
+    _FACT_STOP = {"내", "제", "나", "너", "뭐야", "뭐지", "뭐였지", "뭐더라", "언제야", "어디야", "알려줘", "있어", "우리", "이야", "뭐", "좀", "정결",
+                  "내가", "제가", "거", "건", "게", "그거", "말해줘", "알려", "줘", "였지", "더라", "언제였지", "몇이야", "누구야", "어디였지"}
+
+    def _fact_answer(self, text: str, strict: bool = False) -> str | None:
+        """기억해 둔 말에서 답 찾기. 띄어쓰기를 무시하고 ('차번호' = '차 번호'), 물은 낱말을 가장 많이 담은 기억만 ('엄마 번호'에 차 번호까지 늘어놓지 않게).
+        strict: 물은 낱말이 모두 들어간 기억만 (다른 일로 갈 말을 가로채지 않게)."""
+        q = text.strip().rstrip("?.! ")
+        if not self._FACT_Q.search(text):
+            return None
+        words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{1,}", q) if w not in self._FACT_STOP]
+        stems = []
+        for w in words:
+            w2 = re.sub(r"(은|는|이|가|을|를|도|의|야|이야|였지|더라)$", "", w) if len(w) >= 3 else w
+            if len(w2) >= 2 and not self._FACT_Q.fullmatch(w2):
+                stems.append(w2)
+        for x, y in zip(words, words[1:]):   # '못 먹는' -> '못먹'
+            j = re.sub(r"(는|은|던|을|를|어|아|지|거|게)$", "", x + y)
+            if len(x) == 1 and len(j) >= 2:
+                stems.append(j)
+        if re.search(r"(댔|대놨|대\s*놨|세웠|세워\s*뒀|주차했)", q):
+            stems.append("주차")   # '차 어디 댔지' -> '회사 주차는 B2'
+        stems = list(dict.fromkeys(stems))
+        if not stems:
+            return None
+        rows = [txt for _i, _t, txt in self.memory.fact_rows(None, 200)]
+        scored = []
+        for f in rows:
+            fc = f.replace(" ", "")
+            s = sum(1 for w in stems if w.replace(" ", "") in fc)
+            if s:
+                scored.append((s, f))
+        if not scored:
+            return None
+        best = max(s for s, _ in scored)
+        need = len([w for w in stems if not any(w in o and w != o for o in stems)])   # '못먹'이 있으면 '먹는'은 덜 중요
+        if strict and best < max(1, min(need, len(stems))):
+            return None
+        top = [f for s, f in scored if s == best][:3]
+        return "기억하는 것: " + " / ".join(top)
+
     def _do_chat(self, a, u, text) -> Outcome:
         if _SCREEN_WORDS.search(text):
             out = self._screen_answer(text)
@@ -795,12 +840,9 @@ class Thinker:
             small = _small_talk(text)
             if small:
                 return Outcome(True, small)
-            stop = {"내", "제", "나", "너", "뭐야", "뭐지", "언제야", "어디야", "알려줘", "있어", "우리", "이야", "뭐", "좀", "정결"}
-            words = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text) if w not in stop}
-            words |= {w[:-1] for w in words if len(w) >= 3 and w[-1] in "은는이가을를도"}
-            facts = [f for f in self.memory.facts(text, k=3) if any(w in f for w in words)]   # 겹치는 말이 있는 기억만 ('몇 살이야'에 아무 기억이나 늘어놓지 않게)
-            if facts:
-                return Outcome(True, "기억하는 것: " + " / ".join(facts))
+            fa = self._fact_answer(text)
+            if fa:
+                return Outcome(True, fa)
             qm = re.match(r"^(내|제|나의|저의|우리\s*\S+)\s+(.{1,12}?)\s*(은|는|이|가)?\s*(언제|뭐|어디|몇\s*\S*|누구)(야|예요|에요|였지|더라|지)?\s*\??$", text.strip())
             if qm:   # '내 생일 언제야': 기억에 없으면 그렇다고 말하고 알려 주는 법을 안내
                 what = f"{qm.group(1)} {qm.group(2)}"
@@ -4040,6 +4082,9 @@ class Thinker:
         need = str(a.get("require") or "").strip()
         if need:   # '엄마 주소 뭐야': 그 사람 이름이 든 기억만 (다른 사람 주소를 답하지 않게)
             rows = [r for r in rows if need in r[2]]
+            if not rows:   # '김팀장 메일 주소 뭐야' 인데 기억은 '김팀장 메일은 kim@…' ('주소'라는 말이 없음)
+                cand = self.memory.fact_rows(need, 30)
+                rows = [r for r in cand if "@" in r[2]] if "메일" in q else [r for r in cand if re.search(r"(주소|시|구|동|로|길)\s*\d|주소", r[2])]
             if not rows:
                 return Outcome(False, f"'{need}' 주소는 기억하는 게 없어요. '{need} 메일 주소는 abc@naver.com 이야 기억해'처럼 알려 주시면 기억해 둘게요.")
         if q and not rows:   # 글자가 그대로 안 들어 있으면 비슷한 기억으로 ('좋아하는 음식' → '떡볶이를 좋아해')
