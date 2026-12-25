@@ -13,7 +13,7 @@ _URL = re.compile(r"https?://\S+")
 _CODE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S)
 _MIN = re.compile(r"(\d+)\s*(분|시간)\s*(?:뒤|후)")
 _CLICK = re.compile(r"(\d+)\s*번\s*(?:눌러|클릭)")
-_OPEN = re.compile(r"^(.+?)\s*(?:열어|켜)\s*(?:줘|주세요)?\s*$")
+_OPEN = re.compile(r"^(.+?)\s*(?:을|를)?\s*(?:좀\s*)?(?:열어|켜|실행해|실행시켜|실행|띄워|켜\s*봐|열어\s*봐)\s*(?:줘|주세요)?\s*$")   # '크롬 실행해줘', '메모장 띄워줘'도
 _FOLDER = re.compile(r'("?[A-Za-z]:\\[^"\n]+?"?|~[\\/][^\s]+)\s*(?:폴더|프로젝트|에서|의|안)')
 _HOTKEY = re.compile(r"((?:ctrl|alt|shift|win)\s*\+\s*[a-z0-9]+(?:\s*\+\s*[a-z0-9]+)*)", re.I)
 
@@ -1770,6 +1770,9 @@ def rule_understand(text: str) -> dict:
             if m and m.group(1).strip():
                 name = re.sub(r"\s*(을|를)$", "", m.group(1).strip())
                 break
+        if not name and re.fullmatch(r"(스팀|steam)\s*(앱|프로그램)?\s*(좀\s*)?(켜|열어|실행해|실행|띄워)\S*", t.strip(), re.I):
+            out.update(intent="act", args={"op": "open_app", "target": "스팀"})   # '스팀 켜줘': 스팀 프로그램 (전에는 어떤 게임인지 물었음)
+            return out
         out.update(intent="steam", args={"op": "run", "name": name})
         return out
     if re.search(r"다운(로드)?\S*\s*(알림)?\s*(그만|꺼|취소|안\s*알려)", t) and "정리" not in t:
@@ -2322,10 +2325,10 @@ def rule_understand(text: str) -> dict:
     if _YT.search(t):
         out.update(intent="youtube_chat", args=youtube_args(t))
         return out
-    if re.fullmatch(r"(디스코드|디코)\s*(앱|프로그램)?\s*(좀\s*)?(켜|열어|실행해|띄워)\S*", t.strip()):
+    if re.fullmatch(r"(디스코드|디코)\s*(앱|프로그램)?\s*(좀\s*)?(켜|열어|실행해|실행|띄워)\S*", t.strip()):
         out.update(intent="act", args={"op": "open_app", "target": "디스코드"})   # '디스코드 켜': 앱 열기 (봇 기능이 아님)
         return out
-    if re.fullmatch(r"(디스코드|디코)\s*(앱|프로그램)?\s*(좀\s*)?(꺼|닫아|종료해)\S*", t.strip()):
+    if re.fullmatch(r"(디스코드|디코)\s*(앱|프로그램)?\s*(좀\s*)?(꺼|닫아|종료해|종료|끝내)\S*", t.strip()):
         out.update(intent="system", args={"op": "close_app", "target": "디스코드"})
         return out
     if _DISCORD.search(t):
@@ -2620,8 +2623,11 @@ def rule_understand(text: str) -> dict:
         out.update(intent="act", args={"op": "open_app", "target": m.group(1)})
         return out
     m = _OPEN.search(t)
+    if m and re.search(r"(실행|띄워)", t[m.end(1):]) and re.search(r"(^(이|그|저|방금|아까)\s|코드|파일|명령|스크립트|업데이트|검사|매크로|배치|\.(py|bat|exe|ps1|cmd)\b)", m.group(1).strip()) \
+            and m.group(1).strip() not in __import__("jarvis.parts.control", fromlist=["APP_ALIASES"]).APP_ALIASES:
+        m = None   # '그 파일 실행해줘', '이 코드 실행해줘', '윈도우 업데이트 실행해줘'는 프로그램 이름이 아님
     if m and not _URL.search(t):
-        out.update(intent="act", args={"op": "open_app", "target": m.group(1).strip()})
+        out.update(intent="act", args={"op": "open_app", "target": re.sub(r"\s*(을|를|좀)$", "", m.group(1).strip())})   # '크롬 좀 열어' (전에는 '크롬 좀'을 찾음)
         return out
     m = _HOTKEY.search(t)
     if m:

@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 544
+   "minutes": 537
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6220,6 +6220,41 @@
   "args": {
    "op": "brightness",
    "step": -15
+  }
+ },
+ "크롬 실행해줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "크롬"
+  }
+ },
+ "메모장 띄워줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "메모장"
+  }
+ },
+ "크롬 좀 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "크롬"
+  }
+ },
+ "스팀 켜줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "스팀"
+  }
+ },
+ "디스코드 끝내줘": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "디스코드"
   }
  },
  "자비스": {
