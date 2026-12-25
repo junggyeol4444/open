@@ -62,8 +62,10 @@ def test_mail_by_name_and_reply_safety(cfg):
     # 말한 사람과 방금 읽은 메일의 보낸 사람이 다르면 답장하지 않음 (전에는 쿠팡에 보냈음)
     out = j.handle("김팀장한테 답장 보내줘")
     assert "쿠팡" in out and m.sent == []
+    assert "답장을 받지 않는" in j.handle("거기에 알겠다고 답장해줘") and m.sent == []   # 70묶음: no-reply 주소에는 보내지 않음
+    j.handle("엄마 메일 읽어줘")
     j.handle("거기에 알겠다고 답장해줘")
-    assert m.sent[-1]["to"] == "no-reply@coupang.example" and m.sent[-1]["body"] == "알겠습니다."   # 전에는 본문이 '거기에 알겠다고'
+    assert m.sent[-1]["to"] == "mom@family.example" and m.sent[-1]["body"] == "알겠습니다."   # 전에는 본문이 '거기에 알겠다고'
     j.handle("김팀장 메일 읽어줘")
     j.handle("김팀장한테 늦는다고 답장해줘")
     assert m.sent[-1]["to"] == "kim@corp.example" and m.sent[-1]["body"] == "조금 늦을 것 같습니다."

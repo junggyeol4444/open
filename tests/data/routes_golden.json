@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 592
+   "minutes": 588
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6016,6 +6016,51 @@
    "op": "drop",
    "number": -1,
    "all": false
+  }
+ },
+ "답장할까?": {
+  "intent": "notyet",
+  "args": {
+   "say": "물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요."
+  }
+ },
+ "쿠팡 메일 읽어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "쿠팡",
+   "read": true,
+   "summary": false
+  }
+ },
+ "답장해 '감사합니다'": {
+  "intent": "mail",
+  "args": {
+   "op": "reply",
+   "number": 0,
+   "text": "답장해 '감사합니다'"
+  }
+ },
+ "김팀장이 보낸 메일 열어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "김팀장",
+   "read": true,
+   "summary": false
+  }
+ },
+ "가장 최근 메일 읽어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "read_latest"
+  }
+ },
+ "마지막 메일 읽어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "read",
+   "number": -1
   }
  },
  "자비스": {

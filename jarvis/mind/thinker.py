@@ -1666,6 +1666,19 @@ class Thinker:
             on = bool(self.app.cfg.connect.notify_new_mail)
             return Outcome(True, "새 메일이 오면 보낸 사람과 제목을 먼저 알려 드려요. 지금 켜져 있어요. 특정한 분만 꼭 알리려면 '김팀장 메일 오면 바로 알려줘'라고 해 주세요."
                            if on else "새 메일 알림이 꺼져 있어요 (설정의 notify_new_mail). 특정한 분 메일만 알리려면 '김팀장 메일 오면 바로 알려줘'라고 해 주세요.")
+        if op == "read_latest":   # '가장 최근 메일 읽어줘': 읽었든 안 읽었든 가장 최근 것
+            r = hub.call(op="recent", limit=10, unread_only=False)
+            if not r["items"]:
+                return Outcome(True, "받은 메일이 없어요.")
+            self.last_mails = r["items"]
+            a, op = {"op": "read", "number": 1}, "read"
+        if op == "read" and int(a.get("number") or 0) == -1:   # '마지막 메일 읽어줘': 보여 드린 목록의 마지막
+            if not getattr(self, "last_mails", None):
+                r = hub.call(op="recent", limit=10, unread_only=True)
+                self.last_mails = r["items"]
+            if not self.last_mails:
+                return Outcome(True, "안 읽은 메일이 없어요.")
+            a = dict(a, number=len(self.last_mails))
         if op == "read" and not a.get("number"):   # '방금 메일 요약해줘': 방금 읽은 메일, 없으면 가장 최근 안 읽은 메일
             m = getattr(self, "last_read_mail", None)
             if m is None:
@@ -1874,6 +1887,8 @@ class Thinker:
             hint = (f" 또는 '{who.group(1)} 메일 주소는 abc@naver.com 이야 기억해'라고 해 두시면 다음부터 이름으로 보낼 수 있어요"
                     " (받은 메일에서 주소를 몰래 가져다 쓰지는 않아요).") if who else ""
             return Outcome(False, "받는 사람 메일 주소를 모르겠어요. 'abc@naver.com 으로 ... 보내줘'처럼 주소를 같이 말해 주세요." + hint)
+        if re.search(r"^(no-?reply|noreply|do-?not-?reply|donotreply|mailer-daemon|postmaster|bounce|notifications?)[@.+_-]|^[^@]*(no-?reply|donotreply)[^@]*@", str(to).strip().lower()):
+            return Outcome(False, f"{to} 은(는) 답장을 받지 않는 주소예요 (자동 발송용). 보내지 않았어요. 그 회사 고객센터 주소나 앱으로 문의해 주세요.")   # 전에는 그대로 보냈음
         if re.fullmatch(r"(회의록|자료|파일|문서|보고서|사진|첨부\s*파일|첨부|이력서|견적서|계약서)\s*(을|를|좀)?", body.strip()) and not self.carry:
             return Outcome(False, f"'{body.strip()}' 파일을 붙여 보내기는 아직 못 해요. 메일 앱에서 파일을 붙여 보내 주세요. "
                                   "내용만 보내려면 '\"내용\" 이라고 메일 보내줘'처럼 말해 주세요.")
