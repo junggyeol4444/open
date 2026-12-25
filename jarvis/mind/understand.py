@@ -212,6 +212,15 @@ def system_args(t: str) -> dict | None:
             return {"op": "shutdown_cancel"}
         m = _DELAY.search(t)
         mins = delay_minutes(m) if m else 1   # '1시간 30분 뒤에 컴퓨터 꺼줘' 는 90분 (전에는 30분)
+        if not m:
+            at = at_time(t) if re.search(r"\d\s*시", t) else None
+            if at and at[0] > 0:
+                import math, time as _time
+                mins = max(1, math.ceil((at[0] - _time.time()) / 60))   # '밤 11시에 컴퓨터 꺼줘': 전에는 1분 뒤로 예약하려 했음
+                if mins > 24 * 60:
+                    return {"op": "notyet", "say": "컴퓨터 끄기는 24시간 안쪽으로만 예약해요."}
+            elif at is not None or re.search(r"(자정|정오|내일|모레|이따|나중|시에)", t):
+                return {"op": "notyet", "say": "언제 끌지 '30분 뒤에 컴퓨터 꺼줘'나 '밤 11시에 컴퓨터 꺼줘'처럼 말씀해 주세요. 지금 끄지는 않았어요."}
         return {"op": "restart" if re.search(r"(재시작|다시\s*시작|리부팅)", t) else "shutdown", "minutes": mins}
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
@@ -1343,6 +1352,25 @@ def _casual(t: str) -> str:
     return t
 
 
+def _later_guard(s: str):
+    """정한 때에 할 수 없는 일(메일·방송·공지·일정 지우기)에 때를 붙인 말이면 안내 문장, 아니면 None. 따옴표 안의 시각은 내용이라 안 봄."""
+    s = re.sub(r"'[^']*'|\"[^\"]*\"|[‘“][^’”]*[’”]", " 내용 ", s)
+    if not re.search(r"(알려|알림|깨워|기억|메모|할\s*일|일정\s*(추가|잡|넣|만들)|잡아|예약\s*(해|걸))", s):
+        _later_act = re.search(r"(메일|답장|문자|방송|녹화|스트림|송출|공지)", s) if re.search(r"(보내|켜|꺼|끄|시작|종료|끝내|멈춰|올려|써|해)\S*$",
+                                                                                                  re.sub(r"\s+((오늘|내일|낼|모레|밤|새벽|아침|저녁|오후|오전|낮)\s+)*(\S*\d\S*\s*)+(뒤에|후에|뒤|후|있다가|시에|시\s*반에)$|\s+(자정|정오)에$", "", s)) else None
+        _when = _DELAY.search(s) or (re.search(r"\d\s*시", s) and _AT.search(s)) or re.search(r"(자정|정오)에", s)
+        if _when and _later_act and _when.start() < _later_act.start() and re.search(
+                r"(자고|라고|다고|냐고|하고|까지|부터|대해|관련|회의|일정|약속|만나|보자|오라)", s[_when.end():_later_act.start()]):
+            _when = None   # '김팀장한테 내일 3시에 회의하자고 메일 보내': 시각은 메일 내용이라 보내는 때가 아님
+        if _later_act and _when:
+            return ("정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. 그때 알려 드릴 수는 있어요. 예: '" + (_DELAY.search(s).group(0).strip() if _DELAY.search(s) else "밤 11시에") + " 메일 보내라고 알려줘'"
+            )  # 전에는 '10분 뒤에 메일 보내', '10분 뒤에 방송 꺼'가 시간을 버리고 바로 하려 했음
+        if re.search(r"(일정|회의|약속)\S*\s*(을|를|좀)?\s*(취소|지워|삭제|빼)", s) and _DELAY.search(s):
+            return ("정한 때에 일정을 지우는 건 아직 못 해요. 지금 지우지는 않았어요. 바로 지우려면 '팀 회의 취소해'라고 말씀해 주세요."
+            )
+    return None
+
+
 def rule_understand(text: str) -> dict:
     t = _casual(text.strip())
     mneg = re.match(r"^(.+?)지\s*말고\s+(.+)$", t)
@@ -1356,7 +1384,16 @@ def rule_understand(text: str) -> dict:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": say}, "feedback": 0}
     if re.search(r"(이따|이따가|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따|자기\s*전에|잘\s*때|자러\s*갈\s*때|집에\s*(가면|오면|도착하면)|도착하면|들어가면|나가면|외출하면|일어나면)", t) \
             and re.search(r"(켜|꺼|끄|열어|닫아|잠가|잠그|틀어|보내|맞춰)", t) and not re.search(r"(알려|알림|루틴|일정|할\s*일|메모|기억)", t):
+        if re.search(r"(메일|답장|문자|방송|녹화|공지|디스코드|치지직|마크|서버)", t):
+            return _ny("정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 메일 보내라고 알려줘'처럼 알림은 맡길 수 있어요.")
+        if re.search(r"(컴퓨터|pc|PC|피씨)", t):
+            return _ny("언제 끌지 '30분 뒤에 컴퓨터 꺼줘'나 '밤 11시에 컴퓨터 꺼줘'처럼 말씀해 주세요. 지금 끄지는 않았어요.")
+        if re.search(r"(크롬|창|프로그램|앱|게임|탭)", t) and home_args(t) is None:
+            return _ny("정한 때에 프로그램을 열거나 닫는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")
         return _ny("언제 할지 시각으로 말씀해 주세요. 예: '30분 뒤에 거실 불 꺼줘', '밤 11시에 거실 불 꺼줘'. 지금 바로 하지는 않았어요.")   # 전에는 '이따가 거실 불 켜줘'가 바로 켰음
+    _lg = _later_guard(t.strip().rstrip(".!? "))
+    if _lg:
+        return _ny(_lg)   # 전에는 '10분 뒤에 메일 보내'가 시간을 버리고 바로 보내려 했음
     if re.search(r"(빼고|제외하고|말고는)\s*(다|전부|모두|나머지)", t) and re.search(r"(켜|꺼|끄|닫|열|지워|보내|잠가|잠그)", t):
         return _ny("'~ 빼고 다'는 아직 못 해요 (잘못하면 반대로 할 수 있어서요). 켜거나 끌 것을 하나씩 말해 주세요.")   # 전에는 '거실 불만 빼고 다 꺼'가 거실 불을 껐음
     if re.search(r"(더우면|추우면|더워지면|추워지면|어두우면|어두워지면|밝으면|습하면|건조하면|비\s*오면|눈\s*오면|\d+\s*도\s*(넘으면|이상이면|이하면|밑이면|아래면))", t) \
