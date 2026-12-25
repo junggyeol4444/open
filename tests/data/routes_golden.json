@@ -4926,7 +4926,11 @@
  "내일 3시 회의 있어?": {
   "intent": "calendar",
   "args": {
-   "op": "list",
+   "op": "at",
+   "day": 1,
+   "part": "",
+   "hour": 3,
+   "minute": 0,
    "text": "내일 3시 회의 있어",
    "word": "회의"
   }
@@ -5673,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 420
+   "minutes": 411
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6643,6 +6647,48 @@
    "device": "에어컨 끄고 선풍기도",
    "action": "off",
    "value": null
+  }
+ },
+ "3시에 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "at",
+   "day": 0,
+   "part": "",
+   "hour": 3,
+   "minute": 0,
+   "text": "3시에 뭐 있어"
+  }
+ },
+ "내일 9시에 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "at",
+   "day": 1,
+   "part": "",
+   "hour": 9,
+   "minute": 0,
+   "text": "내일 9시에 뭐 있어"
+  }
+ },
+ "3시 회의 있어?": {
+  "intent": "calendar",
+  "args": {
+   "op": "at",
+   "day": 0,
+   "part": "",
+   "hour": 3,
+   "minute": 0,
+   "text": "3시 회의 있어?",
+   "word": "회의"
+  }
+ },
+ "치과 몇 시야": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "치과",
+   "text": "치과 몇 시야"
   }
  },
  "자비스": {

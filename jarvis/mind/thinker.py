@@ -2131,6 +2131,38 @@ class Thinker:
                 xs, ys = _dt_iso(x["start"]), _dt_iso(y["start"])
                 lines.append(f"- {ko_day(xs)} {xs:%H:%M}~{_dt_iso(x['end']):%H:%M} {x['title']} ↔ {ys:%H:%M}~{_dt_iso(y['end']):%H:%M} {y['title']}")
             return Outcome(True, "\n".join(lines))
+        if a["op"] == "at":   # '3시에 뭐 있어', '내일 오후 2시에 약속 있어?': 그 시각에 걸쳐 있거나 그 시간 안에 시작하는 일정
+            from datetime import timedelta as td_
+
+            from jarvis.mind.when import ko_day
+
+            d0 = _dt_now().replace(hour=0, minute=0, second=0, microsecond=0) + td_(days=int(a.get("day", 0)))
+            h, mi, part = int(a.get("hour", 0)), int(a.get("minute", 0)), str(a.get("part", ""))
+            if part in ("오후", "저녁", "밤", "낮"):
+                hours = [h if h >= 12 else h + 12]
+            elif part in ("오전", "아침", "새벽"):
+                hours = [h % 12]
+            else:
+                hours = [h] if h >= 12 or h == 0 else [h, h + 12]   # '3시': 새벽 3시와 오후 3시 둘 다 봄
+            r = hub.call(op="events", start=d0, end=d0 + td_(days=1))
+            hits, seen = [], set()
+            for hh in hours:
+                t0 = d0 + td_(hours=hh, minutes=mi)
+                for e in r["items"]:
+                    if e.get("all_day") or e.get("id") in seen or (a.get("word") and a["word"] not in str(e.get("title", ""))):
+                        continue
+                    s_, e_ = _dt_iso(e["start"]), _dt_iso(e["end"])
+                    if s_ <= t0 < e_ or t0 <= s_ < t0 + td_(hours=1):
+                        seen.add(e.get("id"))
+                        hits.append(e)
+            err = ("\n(못 읽은 캘린더: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            when = " 또는 ".join(f"{hh:02d}:{mi:02d}" for hh in hours)
+            if not hits:
+                return Outcome(not r["errors"], f"{ko_day(d0)} {when}에는 {repr(a['word']) + ' 들어간 ' if a.get('word') else ''}일정이 없어요." + err)
+            hits.sort(key=lambda e: e["start"])
+            lines = [f"- {_dt_iso(e['start']):%H:%M}~{_dt_iso(e['end']):%H:%M} {e['title']}" + (f" ({e['location']})" if e.get("location") else "")
+                     + (" (이미 끝났어요)" if _dt_iso(e["end"]) <= _dt_now() else "") for e in hits]
+            return Outcome(True, f"{ko_day(d0)} {when} 무렵 일정:\n" + "\n".join(lines) + err)
         if a["op"] == "find":   # '다음 치과 언제야': 제목에 그 말이 든 가장 가까운 일정 (말한 날이 있으면 그 안에서)
             from datetime import datetime as dt_, timedelta as td_
 
@@ -2142,8 +2174,8 @@ class Thinker:
                 start, end = day_range(w)
                 span = "말씀하신 기간"
             else:
-                start, end = now, now + td_(days=180)
-                span = "앞으로 180일"
+                start, end = now.replace(hour=0, minute=0, second=0, microsecond=0), now + td_(days=180)   # 오늘 이미 지난 일정도 (전에는 '치과 몇 시야'가 오늘 지난 치과를 못 찾았음)
+                span = "오늘부터 180일"
             r = hub.call(op="events", start=start, end=end)
             items = sorted((e for e in r["items"] if word and word.replace(" ", "") in str(e["title"]).replace(" ", "")), key=lambda e: e["start"])
             items = [e for e in items if _dt_iso(e["end"]) > now] or items

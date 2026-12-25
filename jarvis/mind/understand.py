@@ -831,6 +831,10 @@ def find_word(t: str) -> str | None:
     return word
 
 
+_CAL_AT = re.compile(r"^(?:(오늘|내일|낼|모레)\s*)?(오전|오후|아침|저녁|밤|낮|새벽)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?\s*(?:에|쯤|쯤에|에는|엔)?\s*"
+                     r"(뭐|무슨\s*(일|일정|약속|회의)|일정|약속|회의|미팅|스케줄)\s*(이|가|은|는)?\s*(있|잡혀|알려|보여|뭐|돼)\S*\s*[?？]?$")
+
+
 def calendar_args(t: str) -> dict:
     if re.fullmatch(r"(일정|약속|스케줄)\s*(을|를)?\s*(다|전부|모두)\s*(보여|알려)\S*", t.strip()):
         return {"op": "list", "text": "이번 주 일정"}   # '일정 다 보여줘': 오늘만이 아니라 이번 주
@@ -839,6 +843,11 @@ def calendar_args(t: str) -> dict:
         return mv
     if re.search(r"(겹치|겹쳐|충돌|중복|시간\s*같은)", t):
         return {"op": "conflicts", "text": t}
+    ma = _CAL_AT.match(t.strip())
+    if ma and int(ma.group(3)) <= 24:   # '3시에 뭐 있어': 그 시각의 일정 (전에는 다음 3시가 든 날 일정을 다 보였음)
+        return {"op": "at", "day": {"오늘": 0, "내일": 1, "낼": 1, "모레": 2}.get(ma.group(1) or "", 0), "part": ma.group(2) or "",
+                "hour": int(ma.group(3)), "minute": 30 if ma.group(5) else int(ma.group(4) or 0), "text": t,
+                **({"word": re.sub(r"^무슨\s*", "", ma.group(6))} if re.search(r"(회의|미팅)", ma.group(6)) else {})}   # '3시 회의 있어?': 회의가 든 것만
     if not re.search(r"(추가|잡아|넣어|등록|취소|지워|삭제|옮겨)", t):
         if re.search(r"(몇\s*시간|총\s*시간|시간\s*합|합쳐서|다\s*합하면)", t) and not re.search(r"(남았|걸려|뒤|후)", t):
             return {"op": "hours", "text": t}
@@ -2331,6 +2340,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     m = re.fullmatch(r"((?:오늘|내일|모레|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(?:오전|오후|아침|점심|저녁|밤)?\s*(?:\d{1,2}\s*시)?)\s*(에)?\s*(.{0,12}?)\s*(있어|있나|있니|있나요|잡혀\s*있어|있었나)\s*\??", s)
     if m and m.group(1).strip() and not re.search(r"(할\s*일|메일|비|눈|택배|수\s*$|올\s*수|갈\s*수|오실|가능)", m.group(3)):   # '내일 3시 회의 있어?'
+        if _CAL_AT.match(s) and re.search(r"\d\s*시", m.group(1)) and int(_CAL_AT.match(s).group(3)) <= 24:
+            out.update(intent="calendar", args=calendar_args(s))   # '내일 9시에 뭐 있어': 그 시각만 (전에는 그날 일정을 다 보였음)
+            return out
         wd = re.sub(r"\s*(이|가|은|는|도|좀)$", "", m.group(3).strip())
         args = {"op": "list", "text": s}
         if wd and not re.fullmatch(r"(일정|약속|스케줄|뭐|뭔가|무슨\s*일|일)", wd):
@@ -2578,6 +2590,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     if re.search(r"(바쁜|일정\s*많은|제일\s*빡빡한|한가한|여유\s*있는)\s*날", t) and re.search(r"(이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달)", t):
         out.update(intent="calendar", args={"op": "busy_days", "free": bool(re.search(r"(한가|여유)", t)), "text": t})
+        return out
+    if _CAL_AT.match(t.strip()) and int(_CAL_AT.match(t.strip()).group(3)) <= 24:
+        out.update(intent="calendar", args=calendar_args(t))   # '3시에 뭐 있어' (전에는 대화로 갔음)
         return out
     m = re.match(r"^(.{1,15}?)\s*(끝나고|끝나면)\s*(는|엔|에는)?\s*(뭐|무슨\s*(일|일정|약속))\s*(있|해|하)", t)
     if m and re.search(r"(회의|미팅|약속|수업|진료|치과|병원|면접|상담|일정|세미나|발표)", m.group(1)):

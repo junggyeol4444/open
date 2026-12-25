@@ -13,7 +13,7 @@ def test_calendar_routes():
     a = r("모레 저녁 7시 친구 약속")
     assert a["intent"] == "calendar" and a["args"]["op"] == "add"   # 넣기 전에 물어봄
     a = r("내일 3시 회의 있어?")["args"]
-    assert a["op"] == "list" and a["word"] == "회의"
+    assert a["op"] == "at" and a["hour"] == 3 and a["word"] == "회의"   # 91묶음부터 그 시각만 봄 (전에는 그날 회의를 다 보였음)
     assert "word" not in r("금요일에 약속 있나")["args"]
     assert r("내일 비 와?")["intent"] != "calendar"
 
