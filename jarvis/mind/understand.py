@@ -1709,7 +1709,8 @@ def rule_understand(text: str) -> dict:
 
     if re.fullmatch(r"(오늘|지금)?\s*환율\s*(좀|알려\S*|어때|얼마)?\s*\??", t.strip()):
         t = "달러 환율"   # '오늘 환율': 달러 기준
-    if parse_fx(t) is not None and not re.search(r"(타이머|알람|알려|후원|도네|슈퍼챗)", t):
+    if parse_fx(t) is not None and not re.search(r"(타이머|알람|후원|도네|슈퍼챗)", t) \
+            and not (re.search(r"알려", t) and re.search(r"(\d+\s*(분|시간|시)|매일|마다|뒤|후|되면|넘으면|떨어지면|오르면)", t)):   # '유로 환율 알려줘'는 지금 환율 ('매일 9시에 환율 알려줘'는 예약)
         out.update(intent="fx", args={"text": t})
         return out
     from jarvis.mind.schedule import parse as parse_schedule
@@ -2377,7 +2378,7 @@ def rule_understand(text: str) -> dict:
     if _SNAP.search(t):
         out.update(intent="snapshot", args=snapshot_args(t))
         return out
-    if re.fullmatch(r"(지금\s*)?(몇\s*시|시간|시각)\s*(야|예요|에요|이야|지|인지|좀|알려\s*줘|알려줘|돼|됐어|됐지)?\s*(지금)?\s*\??|"
+    if re.fullmatch(r"(지금\s*)?(몇\s*시|시간|시각)\s*(좀\s*)?(야|예요|에요|이야|지|인지|좀|알려\s*줘|알려줘|돼|됐어|됐지)?\s*(지금)?\s*\??|"
                     r"(오늘\s*)?(며칠|몇\s*일|날짜|무슨\s*요일|몇\s*월\s*며칠)\s*(이야|야|예요|에요|이지|지|인지|알려\s*줘|알려줘)?\s*\??|오늘\s*(이\s*)?(며칠|몇\s*일|날짜|무슨\s*요일)\S*|(시계|시간)\s*(보여|보여줘|띄워|띄워줘)", t.strip()):
         out.update(intent="clock", args={})
         return out
@@ -2479,6 +2480,10 @@ def rule_understand(text: str) -> dict:
         return out
     if re.fullmatch(r"(지금\s*|오늘\s*)?(밖|밖에|바깥|바깥은)?\s*(은\s*)?몇\s*도(야|예요|에요|지|냐)?", t.strip().rstrip("? ")):
         out.update(intent="weather", args=weather_args("지금 날씨"))   # '지금 몇 도야': 바깥 기온
+        return out
+    mt_ = re.fullmatch(r"(내일|낼|모레|주말|토요일|일요일|이번\s*주)\s*(은|는)?\s*(최고|최저)?\s*(기온\s*)?몇\s*도(야|예요|에요|지|냐|래|라던데)?", t.strip().rstrip("? "))
+    if mt_:   # '내일 몇 도야': 그날 날씨 (전에는 못 알아들음)
+        out.update(intent="weather", args=weather_args(f"{mt_.group(1)} 날씨"))
         return out
     if re.search(r"몇\s*시(에|까지)?\s*(일어나야|나가야|출발해야|준비해야)", t) and not re.search(r"(알람|깨워)", t):
         out.update(intent="calendar", args={"op": "first", "text": t})   # '내일 몇 시에 일어나야 돼': 그날 첫 일정

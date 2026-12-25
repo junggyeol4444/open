@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 525
+   "minutes": 520
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6294,6 +6294,35 @@
   "intent": "recall",
   "args": {
    "text": "치과 얘기 했던 거 찾아줘"
+  }
+ },
+ "내일 몇 도야": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 1
+  }
+ },
+ "시간 좀 알려줘": {
+  "intent": "clock",
+  "args": {}
+ },
+ "엔화 얼마야": {
+  "intent": "fx",
+  "args": {
+   "text": "엔화 얼마야"
+  }
+ },
+ "달러 지금 얼마": {
+  "intent": "fx",
+  "args": {
+   "text": "달러 지금 얼마"
+  }
+ },
+ "유로 환율 알려줘": {
+  "intent": "fx",
+  "args": {
+   "text": "유로 환율 알려줘"
   }
  },
  "자비스": {

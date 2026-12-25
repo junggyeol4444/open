@@ -30,12 +30,15 @@ def parse(t: str) -> tuple[float, str, str] | None:
     s = re.sub(r"(\d+(?:\.\d+)?)\s*만", lambda m: f"{float(m.group(1)) * 1e4:g}", s)
     s = re.sub(r"(\d+(?:\.\d+)?)\s*천", lambda m: f"{float(m.group(1)) * 1e3:g}", s)
     m = re.search(rf"(\d+(?:\.\d+)?)?\s*(?<![가-힣a-z])({_NAME_RE})", s)   # '후원'의 '원' 같은 것 빼기
-    if m and not m.group(1) and not re.search(r"(환율|환전)", s):
-        return None   # 금액도 '환율'도 없으면 돈 얘기가 아님 ('엔진 얼마야' 등)
+    if m and not m.group(1) and not re.search(r"(환율|환전)", s) \
+            and not re.fullmatch(rf"\s*(오늘|지금|요즘)?\s*({_NAME_RE})\s*(화)?\s*(는|가|이|은)?\s*(지금|오늘)?\s*(얼마|얼마야|얼마예요|얼마임|시세|시세\s*어때)\S*\s*\??\s*", s):
+        return None   # 금액도 '환율'도 없으면 돈 얘기가 아님 ('엔진 얼마야' 등). '엔화 얼마야', '달러 지금 얼마'는 환율
     if not m or not re.search(rf"(환율|몇\s*({_NAME_RE})|얼마|원으로|원화로|원화\s*로|원이야|원\s*이에요|바꾸면|환전|({_NAME_RE})\s*(으로|로)\s*(바꿔|계산|환산|$))", s):
         return None
     amount = float(m.group(1)) if m.group(1) else 1.0
     frm = NAMES[m.group(2)]
+    if frm == "KRW" and not m.group(1) and not re.search(r"(환율|환전)", s):
+        return None   # '원 얼마야'는 환율 질문이 아님
     m2 = re.search(rf"({_NAME_RE})\s*(으로|로|이면|는|은)?\s*(몇|얼마|바꾸|환산)", s[m.end():])
     to = NAMES[m2.group(1)] if m2 else ("KRW" if frm != "KRW" else "USD")
     if frm == to:
