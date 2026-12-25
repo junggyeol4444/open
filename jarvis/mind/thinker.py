@@ -2518,6 +2518,8 @@ class Thinker:
         from jarvis.mind.understand import split_devices
 
         names = split_devices(str(a.get("device", "")))
+        if len(names) == 1 and names[0] != a.get("device"):   # '선풍기도 꺼줘', '에어컨 선풍기 둘 다'에서 '도'·'둘 다'를 뺀 이름
+            a = {**a, "device": names[0]}
         if len(names) > 1:   # '거실 불이랑 안방 불 꺼줘': 이름마다 하나씩 찾음 (전에는 어느 기기인지 물었음)
             found, errors, unclear = [], [], []
             for nm in names:

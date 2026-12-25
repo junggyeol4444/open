@@ -1149,14 +1149,26 @@ def home_undo_args(t: str) -> dict | None:
     return {"op": "undo", "expect": expect, "device": noun}
 
 
+def _drop_do(p: str, kinds) -> str:
+    """'선풍기도', '거실 불도' -> '선풍기', '거실 불' (기기 종류 말 뒤의 '도'만)."""
+    if p.endswith("도") and any(p[:-1].lower().endswith(w) for w in kinds):
+        return p[:-1]
+    return p
+
+
 def split_devices(dev: str) -> list[str]:
     """'거실 불이랑 안방 불', '거실하고 안방 불' -> ['거실 불', '안방 불']. 하나면 [dev]."""
     from jarvis.parts.home import KIND_WORDS
 
-    parts = [p.strip(" ,") for p in re.split(r"(?<=\S)(?:이랑|랑|하고)\s+|\s*,\s*|\s+(?:그리고|및)\s+", dev) if p.strip(" ,")]
-    if len(parts) < 2:
-        return [dev]
     kinds = [w for ws in KIND_WORDS.values() for w in ws]
+    dev = re.sub(r"\s*(둘|셋|세|두|네)?\s*(개|가지)?\s*(다|모두|전부)$", "", dev.strip()) or dev   # '에어컨 선풍기 둘 다'
+    parts = [_drop_do(p.strip(" ,"), kinds) for p in re.split(r"(?<=\S)(?:이랑|랑|하고)\s+|\s*,\s*|\s+(?:그리고|및)\s+", dev) if p.strip(" ,")]   # '선풍기도'
+    if len(parts) == 1:
+        toks = parts[0].split()
+        if len(toks) >= 2 and all(any(tk.lower().endswith(w) for w in kinds) for tk in toks):   # '에어컨 선풍기': 기기 이름만 나란히
+            parts = toks
+    if len(parts) < 2:
+        return parts or [dev]
     last_kind = next((w for w in kinds if parts[-1].endswith(w)), "")
     return [p if any(w in p for w in kinds) or not last_kind else f"{p} {last_kind}" for p in parts]
 
