@@ -1416,6 +1416,33 @@ def _later_guard(s: str):
     return None
 
 
+_SEARCH_TAIL = r"\s*(을|를)?\s*(좀\s*)?(검색|찾아|쳐|찾기)\s*(좀\s*)?(해|해줘|해\s*줘|해\s*봐|해\s*줄래|봐|줘|줄래|주세요|해\s*주세요)?\s*[.!]?$"
+_NOT_WEB = r"(메일|메모|파일|폴더|사진|일정|대화|기억|할\s*일|문서|채팅|카톡|디스코드|다운로드|노래\s*틀|드라이브)"
+
+
+def web_search_args(t: str) -> dict | None:
+    """웹 검색 말에서 검색어와 사이트만 깨끗하게 ('검색 좀 해줘'·'인터넷에서'·'네이버에' 같은 말은 검색어에서 뺌)."""
+    s = t.strip()
+    m = re.match(r"^(네이버|구글|유튜브|다음|빙)\s*(에서|에|으로|로|에다)\s*(.+?)" + _SEARCH_TAIL, s)
+    if m:
+        return {"query": m.group(3).strip(" ,"), "site": m.group(1)}
+    m = re.match(r"^(.+?)\s*(을|를)?\s*(네이버|구글|다음|빙)\s*(에서|에|으로|로)\s*(좀\s*)?(검색|찾아|쳐)\S*(\s*(줘|봐|줄래|주세요))?\s*$", s)
+    if m and not re.search(_NOT_WEB, m.group(1)):
+        return {"query": m.group(1).strip(" ,"), "site": m.group(3)}
+    m = re.match(r"^(인터넷|웹)\s*(에서|에|으로|로)?\s*(.+?)" + _SEARCH_TAIL, s) \
+        or re.match(r"^(.+?)\s*(을|를)?\s*(인터넷|웹)\s*(에서|에|으로|로)\s*(좀\s*)?(검색|찾아)\S*(\s*(줘|봐|줄래|주세요))?\s*$", s)
+    if m:
+        q = m.group(3) if m.group(1) in ("인터넷", "웹") else m.group(1)
+        if not re.search(_NOT_WEB, q):
+            return {"query": q.strip(" ,")}
+    m = re.match(r"^(.+?)\s*(을|를)?\s*(좀\s*)?검색\s*(좀\s*)?(해|해줘|해\s*줘|해\s*봐|해\s*줄래|해\s*주세요)?\s*[.!]?$", s)
+    if m and not re.search(_NOT_WEB, m.group(1)) and not re.search(r"(에서|에)\s*$", m.group(1)):
+        q = re.sub(r"\s*좀$", "", m.group(1).strip(" ,"))
+        if q:
+            return {"query": q}
+    return None
+
+
 def rule_understand(text: str) -> dict:
     t = _casual(text.strip())
     mneg = re.match(r"^(.+?)지\s*말고\s+(.+)$", t)
@@ -1703,7 +1730,7 @@ def rule_understand(text: str) -> dict:
     if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t) and not _CONVERT.search(t) and not _THUMB.search(t):
         out.update(intent="code_project", args={"folder": m.group(1).strip().strip('"'), "goal": t})
         return out
-    if re.search(r"(브라우저|사이트|웹에서|홈페이지)", t) and re.search(r"(해줘|해 줘|들어가|찾아|눌러|열어)", t):
+    if re.search(r"(브라우저|사이트|웹에서|홈페이지)", t) and re.search(r"(해줘|해 줘|들어가|찾아|눌러|열어)", t) and not web_search_args(t):
         u = _URL.search(t)
         out.update(intent="browse", args={"goal": t, "url": u.group(0) if u else ""})
         return out
@@ -2481,9 +2508,18 @@ def rule_understand(text: str) -> dict:
     if m:   # '1번 예약 취소' = /예약취소 1
         out.update(intent="schedule", args={"op": "cancel", "id": int(m.group(1))})
         return out
-    m = re.match(r"^(네이버|구글|유튜브|다음|빙)\s*(에서|에|으로|로)\s*(.+?)\s*(을|를)?\s*(검색|찾아)\S*$", t.strip())
-    if m:   # '네이버에서 날씨 검색해줘': 날씨 부품이 아니라 검색으로
-        out.update(intent="search_web", args={"query": m.group(3).strip(), "site": m.group(1)})
+    mm_ = re.match(r"^메모\s*(에서|를|좀)?\s*(검색|찾기|찾아)\S*\s*[:：]?\s*(.+)$", t.strip()) or re.match(r"^(.+?)\s*(을|를)?\s*메모\s*(에서)\s*(검색|찾아)\S*$", t.strip())
+    if mm_:   # '메모 검색 장보기', '장보기 메모에서 찾아줘' (전에는 웹 검색으로 갔음)
+        q = mm_.group(3) if mm_.re.pattern.startswith("^메모") else mm_.group(1)
+        out.update(intent="memo", args={"op": "find", "query": re.sub(r"\s*(해줘|해|줘)$", "", q.strip())})
+        return out
+    mr_ = re.match(r"^(대화|얘기|채팅\s*기록|대화\s*기록)\s*(에서|중에)\s*(.+?)\s*(을|를)?\s*(검색|찾아)\S*$", t.strip())
+    if mr_:   # '대화에서 치과 검색해줘': 나눈 대화에서 찾기
+        out.update(intent="recall", args={"text": f"{mr_.group(3)} 얘기 했던 거 찾아줘"})
+        return out
+    sq = web_search_args(t)
+    if sq:   # '네이버에서 날씨 검색해줘', '구글에 X 쳐줘', 'X 네이버에 검색해줘', '인터넷에 X 검색', 'X 검색 좀 해줘'
+        out.update(intent="search_web", args=sq)
         return out
     if re.fullmatch(r"(오늘|요즘|최신|주요)?\s*(뉴스|헤드라인)\s*(좀)?\s*[.?]?", t.strip()):
         out.update(intent="news", args={"topic": ""})
@@ -2679,9 +2715,13 @@ def rule_understand(text: str) -> dict:
     if "화면" in t:
         out.update(intent="read_screen")
         return out
-    if any(w in t for w in ("검색", "찾아봐", "찾아 봐", "찾아줘")):
+    if any(w in t for w in ("검색", "찾아봐", "찾아 봐", "찾아줘")) and not re.search(_NOT_WEB, t) and not re.search(r"(했지|했었지|했나|했어\s*\??$|했던)", t):
         q = re.sub(r"(검색\S*|찾아\s*\S*)", "", t).strip(" .,")
-        out.update(intent="search_web", args={"query": q or t})
+        q = re.sub(r"\s*(좀|을|를)$", "", re.sub(r"\s+", " ", q)).strip()
+        if not q:
+            out.update(intent="notyet", args={"say": "무엇을 검색할지 말씀해 주세요. 예: '강아지 사료 검색해줘', '네이버에서 날씨 검색해줘'"})   # 전에는 '검색해줘'를 검색
+            return out
+        out.update(intent="search_web", args={"query": q})
         return out
     # 질문('나 뭐 좋아해?')이나 '좋아하다'는 칭찬·불만이 아님 (배움 점수에 잘못 들어가지 않게)
     is_q = t.rstrip().endswith("?") or re.search(r"(뭐|뭘|누구|언제|어디|어떤|무슨|왜|몇|어때|인가|일까|나요$|니$)", t.rstrip())

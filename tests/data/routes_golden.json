@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 537
+   "minutes": 525
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6255,6 +6255,45 @@
   "args": {
    "op": "close_app",
    "target": "디스코드"
+  }
+ },
+ "강아지 사료 검색 좀 해줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "강아지 사료"
+  }
+ },
+ "구글에 강아지 사료 쳐줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "강아지 사료",
+   "site": "구글"
+  }
+ },
+ "강아지 사료 네이버에 검색해줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "강아지 사료",
+   "site": "네이버"
+  }
+ },
+ "강아지 사료 웹에서 찾아줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "강아지 사료"
+  }
+ },
+ "메모 검색 장보기": {
+  "intent": "memo",
+  "args": {
+   "op": "find",
+   "query": "장보기"
+  }
+ },
+ "대화에서 치과 검색해줘": {
+  "intent": "recall",
+  "args": {
+   "text": "치과 얘기 했던 거 찾아줘"
   }
  },
  "자비스": {

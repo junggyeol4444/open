@@ -47,7 +47,11 @@ def find(memory, text: str, now: datetime | None = None, limit: int = 12) -> str
     t0, t1, label = span(text, now)
     who = "user" if re.search(r"내가|제가", text) else ("assistant" if re.search(r"(자비스가|너가|네가)", text) else None)
     kinds = (who,) if who else ("user", "assistant")
-    eps = [e for e in memory.between(t0.timestamp(), t1.timestamp(), kinds) if e.context.strip() != text.strip()]
+    import time as _time
+
+    allx = memory.between(t0.timestamp(), t1.timestamp(), kinds)
+    last_user = max((e.id for e in memory.between(_time.time() - 60, _time.time() + 1, ("user",))), default=None)   # 지금 한 말 (1분 안의 가장 최근 것)
+    eps = [e for e in allx if e.context.strip() != text.strip() and e.id != last_user]   # 지금 막 한 이 말은 빼고 ('대화에서 치과 검색해줘'가 자기 자신을 찾던 것)
     kw = keyword(text)
     if kw and tokens(kw):
         eps = [e for e in eps if overlap(kw, e.context) > 0 or kw.lower() in e.context.lower()]
