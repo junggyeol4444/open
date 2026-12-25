@@ -2324,7 +2324,9 @@ def rule_understand(text: str) -> dict:
 
         w = parse_when(t_r)
         if w.day is not None or w.has_time:   # '저녁 8시에 약 먹으라고 해줘', '금요일에 보고서 내라고 알려줘'
-            src = re.sub(r"(오전|오후|아침|저녁|밤|새벽|낮|점심)\s*(?=\d)", " ", m.group(1))   # '저녁 8시'의 '저녁'
+            from jarvis.mind.when import DATE_WORDS
+
+            src = re.sub(r"(오전|오후|아침|저녁|밤|새벽|낮|점심)\s*(?=\d)", " ", DATE_WORDS.sub(" ", m.group(1)))   # '저녁 8시'의 '저녁'
             part = "" if re.search(r"\d{1,2}\s*시(?!간)|\d{1,2}:\d{2}", src) else "오전|오후|아침|저녁|밤|새벽|낮|점심|"   # 시각이 따로 있으면 '점심'은 알릴 내용
             what = re.sub(r"(오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일|"
                           + part + r"\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|\d{1,2}:\d{2}|쯤|에는|에)\s*", " ", src)

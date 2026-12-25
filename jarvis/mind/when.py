@@ -59,14 +59,32 @@ def _times(text: str) -> list[tuple[int, int]]:
     return out
 
 
+# 제목·알릴 내용에서 지울 날짜 말 ('3일 뒤', '일주일 후', '이번 달 말', '2027-03-01', '3/1', '낼모레')
+DATE_WORDS = re.compile(r"((\d{1,3}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|일)\s*(일|주|주일|달|개월)|이틀|사흘|나흘|닷새|엿새|이레|열흘|보름)\s*(뒤|후|있다가|지나서|지나면)\s*(에|에는)?"
+                        r"|(?<!\d)20\d{2}\s*([-./]|년)\s*\d{1,2}\s*([-./]|월)\s*\d{1,2}\s*일?(?!\d)|(?<![\d/:])\d{1,2}/\d{1,2}(?![\d/])|"
+                        r"(이번|다음|담)?\s*(달|월)\s*말일?\s*(에|쯤)?|월말|말일|낼모레|내일\s*모레|20\d{2}\s*년")
+
+
 def parse_when(text: str, now: datetime | None = None) -> When:
     now = now or datetime.now()
     today = now.date()
     w = When()
     t = text.replace(" ", "")
 
+    # 달 끝 ('이번 달 말', '월말', '다음 달 말'): 기간이 아니라 그 달 마지막 날
+    me = re.search(r"(이번달|이달|이번월|다음달|담달|다음월)?말(일)?(?=$|\d|에|까지|쯤|오전|오후|아침|저녁|밤|낮|새벽|일정|약속|회의|알려|뭐|[^가-힣])|(이번달|이달|다음달|담달)?(말일|월말)", t)
+    if me and (me.group(1) or me.group(3) or me.group(4)):
+        nxt = bool(re.search(r"(다음|담)", me.group(0)))
+        y, mo = today.year, today.month + (1 if nxt else 0)
+        if mo == 13:
+            y, mo = y + 1, 1
+        w.day = (date(y + (mo == 12), 1 if mo == 12 else mo + 1, 1) - timedelta(days=1))
+        t = t.replace(me.group(0), "")
+        text = text.replace("이번 달", "").replace("다음 달", "").replace("이번달", "").replace("다음달", "")
     # 기간 ('이번 주말'은 '이번 주'보다 먼저 봄)
-    if "주말" in t and not re.search(r"(다음주|담주|차주)주?말", t):
+    if w.day:
+        pass
+    elif "주말" in t and not re.search(r"(다음주|담주|차주)주?말", t):
         sat = today + timedelta(days=(5 - today.weekday()) % 7)
         w.range_start, w.range_end = sat, sat + timedelta(days=2)
     elif re.search(r"(다음주|담주|차주)말", t):
@@ -86,15 +104,46 @@ def parse_when(text: str, now: datetime | None = None) -> When:
         w.range_start, w.range_end = mon, mon + timedelta(days=7)
 
     # 날
-    for k, d in _DAY.items():
+    for k, d in sorted(_DAY.items(), key=lambda x: -len(x[0])):   # '낼모레'를 '낼'보다 먼저 (전에는 내일로 잡았음)
         if k in t:
             w.day = today + timedelta(days=d)
             break
+    rel = re.search(r"(\d{1,3}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|일)?(일|주|주일|달|개월)(뒤|후|있다가|지나서|지나면)|"
+                    r"(이틀|사흘|나흘|닷새|엿새|이레|열흘|보름)(뒤|후|있다가|지나서|지나면)", t)
+    if rel and not re.search(r"\d\s*(분|시간)\s*(뒤|후)", text):   # '3일 뒤', '일주일 뒤', '열흘 뒤', '한 달 뒤' (전에는 '3일'을 날짜로 봤음)
+        if rel.group(4):
+            n, unit = {"이틀": 2, "사흘": 3, "나흘": 4, "닷새": 5, "엿새": 6, "이레": 7, "열흘": 10, "보름": 15}[rel.group(4)], "일"
+        else:
+            g = rel.group(1) or "한"
+            n = int(g) if g.isdigit() else (1 if g in ("한", "일") else _NUM.get(g, 1))
+            unit = rel.group(2)
+        if unit == "일":
+            w.day = today + timedelta(days=n)
+        elif unit in ("주", "주일"):
+            w.day = today + timedelta(days=7 * n)
+        else:
+            y, mo = today.year + (today.month - 1 + n) // 12, (today.month - 1 + n) % 12 + 1
+            import calendar
+            w.day = date(y, mo, min(today.day, calendar.monthrange(y, mo)[1]))
+    iso = re.search(r"(?<!\d)(20\d{2})[-./](\d{1,2})[-./](\d{1,2})(?!\d)", text) or re.search(r"(20\d{2})년(\d{1,2})월(\d{1,2})일", t)
+    md = re.search(r"(?<![\d/:])(\d{1,2})/(\d{1,2})(?![\d/])", text)
     m = re.search(r"(\d{1,2})월(\d{1,2})일", t)
-    if m:
-        mo, d = int(m.group(1)), int(m.group(2))
+    if rel and w.day:
+        pass
+    elif iso:
+        try:
+            w.day = date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        except ValueError:
+            pass
+    elif m or md:
+        mo, d = (int(m.group(1)), int(m.group(2))) if m else (int(md.group(1)), int(md.group(2)))
         y = today.year + (1 if (mo, d) < (today.month, today.day) else 0)
-        w.day = date(y, mo, d)
+        try:
+            w.day = date(y, mo, d)
+        except ValueError:
+            w.day = None   # '2월 30일' 같은 없는 날 (전에는 오류로 멈췄음)
+    elif "개월" in t or re.search(r"\d\s*일\s*(동안|간)", text):
+        pass
     else:
         m = re.search(r"(?<![\d월])(\d{1,2})일(?!간|정|요)", t)
         if m and not w.day:

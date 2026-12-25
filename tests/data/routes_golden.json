@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 619
+   "minutes": 614
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5747,6 +5747,55 @@
  "밤 11시~12시 게임": {
   "intent": "chat",
   "args": {}
+ },
+ "낼모레 일정 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "모레 일정 알려줘"
+  }
+ },
+ "3일 뒤 오후 3시에 치과 일정 넣어줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "3일 뒤 오후 3시에 치과 일정 넣어줘"
+  }
+ },
+ "일주일 뒤에 우유 사라고 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "일주일 뒤에 우유 사라고 알려줘",
+   "text": "우유 사라고 하셨어요"
+  }
+ },
+ "한 달 뒤에 카드값 내라고 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "한 달 뒤에 카드값 내라고 알려줘",
+   "text": "카드값 내라고 하셨어요"
+  }
+ },
+ "이번 달 말에 이사 일정 넣어줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "이번 달 말에 이사 일정 넣어줘"
+  }
+ },
+ "3/1 오전 10시 회의 잡아줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "3/1 오전 10시 회의 잡아줘"
+  }
+ },
+ "2027-03-01 오후 2시 병원 일정 추가해줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "2027-03-01 오후 2시 병원 일정 추가해줘"
+  }
  },
  "자비스": {
   "intent": "chat",
