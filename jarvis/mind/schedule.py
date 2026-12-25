@@ -70,6 +70,12 @@ def parse(text: str) -> dict | None:
     if not every:
         return None
     rest = re.sub(r"^\s*(에|에는|마다)\s*", "", rest).strip(" ,.")
+    mm = re.fullmatch(r"(알려|말해)\s*(줘|주세요|줄래)\s+(.+)", rest)
+    if mm:   # '주말마다 10시에 알려줘 청소': 내용이 뒤에 옴
+        rest = f"{mm.group(3)} 알려줘"
+    mm = re.fullmatch(r"(.+?)\s*알림\s*(해\s*줘|해줘|맞춰\S*|설정\S*|줘)?", rest)
+    if mm and not re.search(r"(알려|켜|꺼|열어)", mm.group(1)):   # '매주 월요일 9시 회의 알림' -> 내용은 '회의'
+        rest = f"{mm.group(1)} 알려줘"
     if re.fullmatch(r"(알람|알람\s*맞춰\S*|알람\s*해\S*)", rest):   # '매일 7시 알람'
         return {"every": every, "text": "알람이에요.", "kind": "remind"}
     if re.fullmatch(r"(나\s*)?(좀\s*)?(깨워|모닝콜)\S*", rest):   # '매일 7시에 깨워줘': 그 말을 명령으로 돌리지 않고 알림으로

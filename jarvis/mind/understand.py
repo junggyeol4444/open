@@ -2024,6 +2024,9 @@ def rule_understand(text: str) -> dict:
     if re.fullmatch(r"(이제\s*|다시\s*)*(말\s*걸어도\s*(돼|괜찮아)|알림\s*(다시\s*)?켜\S*|먼저\s*말\s*걸어도\s*(돼|괜찮아))", s):
         out.update(intent="focus", args={"op": "stop"})   # 전에는 '알림' 프로그램을 열려 했음
         return out
+    if re.fullmatch(r"(반복\s*|매일\s*|정해\s*둔\s*)?(예약|반복\s*알림|매일\s*알림|루틴\s*예약)\s*(을|를|들)?\s*(다|전부|모두|싹)\s*(취소|꺼|끄|없애|멈춰|그만)\S*", s):
+        out.update(intent="schedule", args={"op": "cancel_all"})   # 지우지 않고 끔, 먼저 물음 (전에는 '반복 예약' 프로그램을 닫으려 했음)
+        return out
     if re.fullmatch(r"(퇴근|퇴근\s*시간)\S*\s*(까지\s*)?(얼마나|몇\s*시간|몇\s*분)\s*남았(어|지|나)|몇\s*시에\s*퇴근(이야|하지|해)?|(내\s*)?퇴근\s*시간\s*(이\s*)?(언제야|몇\s*시야)", s):
         out.update(intent="worktime", args={})   # 기억한 퇴근 시간으로만 셈 (모르면 모른다고)
         return out

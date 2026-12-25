@@ -2548,6 +2548,15 @@ class Thinker:
             return Outcome(True, "반복 예약:\n" + "\n".join(
                 f"{sid}. {describe(every)} {'알림' if kind == 'remind' else '할 일'}: {txt} (다음 {time_.strftime('%m-%d %H:%M', time_.localtime(due))})"
                 for sid, kind, txt, every, due in rows) + "\n끄려면 '1번 예약 취소'라고 해 주세요.")
+        if a.get("op") == "cancel_all":   # '반복 예약 다 꺼': 지우지 않고 다 끔, 먼저 물음
+            rows = self.memory.schedules()
+            if not rows:
+                return Outcome(True, "켜져 있는 반복 예약이 없어요.")
+            if not self.gate.allow("schedule_cancel_all", f"반복 예약 {len(rows)}개를 다 끌까요? (지우지 않고 꺼 둬요)\n" + "\n".join(f"- {describe(e)} '{t}'" for _, _, t, e, _ in rows[:10])):
+                return Outcome(False, "알겠어요, 그대로 둘게요.")
+            for r_ in rows:
+                self.memory.stop_schedule(r_[0])
+            return Outcome(True, f"반복 예약 {len(rows)}개를 껐어요 (지우지 않았어요).")
         if a.get("op") == "cancel":   # '1번 예약 취소': 지우지 않고 끔 (/예약취소 와 같음)
             sid = int(a.get("id", 0))
             rows = {r[0]: r for r in self.memory.schedules()}
