@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 411
+   "minutes": 402
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6689,6 +6689,34 @@
    "op": "find",
    "word": "치과",
    "text": "치과 몇 시야"
+  }
+ },
+ "엄마한테 온 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "엄마"
+  }
+ },
+ "쿠팡 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "쿠팡"
+  }
+ },
+ "김팀장님 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "김팀장"
+  }
+ },
+ "배송 메일 있어?": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "배송"
   }
  },
  "자비스": {

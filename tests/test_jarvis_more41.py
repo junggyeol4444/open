@@ -101,6 +101,9 @@ class MarkMail(Part):
         if op == "from":
             who = kw["name"]
             return {"items": [i for i in self.items if who in i["sender"]], "errors": []}
+        if op == "search":   # 92묶음: 보낸 사람이 없으면 제목·내용으로 다시 찾음 (실제 메일 부품처럼 맞는 것만)
+            q = str(kw.get("query", ""))
+            return {"items": [i for i in self.items if q and q in i.get("subject", "")], "errors": []}
         return {"items": [i for i in self.items if not i["seen"]] if kw.get("unread_only", True) else self.items, "errors": []}
 
 

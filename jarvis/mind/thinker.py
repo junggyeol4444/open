@@ -1711,7 +1711,14 @@ class Thinker:
         if op == "from":
             err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
             if not r["items"]:
-                return Outcome(not r["errors"], f"최근 2주 동안 '{who}'이(가) 보낸 메일이 없어요 (보낸 사람 이름·주소로 찾음)." + err)
+                try:   # '배송 메일 있어?': 보낸 사람이 아니면 제목으로 다시 찾음 (메일 부품 search 는 제목·보낸 사람만 봄)
+                    s2 = hub.call(op="search", query=who, days=14, limit=10) if who else {"items": []}
+                except Exception:
+                    s2 = {"items": []}
+                if s2.get("items"):
+                    self.last_mails = s2["items"]
+                    return Outcome(True, self._mail_list_text(s2["items"], f"'{who}'이(가) 보낸 메일은 없고, 제목에 '{who}'이(가) 들어간 메일 {len(s2['items'])}통") + err)
+                return Outcome(not r["errors"], f"최근 2주 동안 '{who}'이(가) 보낸 메일이 없어요 (보낸 사람 이름·주소와 제목으로 찾음)." + err)
             unread = sum(1 for i in r["items"] if not i.get("seen"))
             title = f"'{who}' 메일 {len(r['items'])}통 (최근 2주" + (f", 안 읽은 것 {unread}통)" if unread else ")")
             return Outcome(True, self._mail_list_text(r["items"], title) + err)

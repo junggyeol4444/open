@@ -766,7 +766,8 @@ def mail_args(t: str) -> dict:
         return {"op": "search", "query": m.group(1).strip(" ,.'\"")}
     if re.search(r"(중요한?|별표|깃발|플래그)\s*(표시한|친|단|된)?\s*(메일|이메일)", t) and not re.search(r"(보낸\s*사람|알려\s*줘\s*$.*오면)", t):
         return {"op": "flagged"}
-    m = re.match(r"^(.+?)\s*(한테서|에게서|에서|으로부터)\s*(온|보낸)\s*(메일|이메일)\s*(좀\s*)?(보여|알려|찾아|목록)?\S*\s*\??$", t.strip())
+    m = re.match(r"^(.+?)\s*(한테서|에게서|에서|으로부터)\s*(온|보낸)\s*(메일|이메일)\s*(좀\s*)?(보여|알려|찾아|목록)?\S*\s*\??$", t.strip()) \
+        or re.match(r"^(.+?)\s*(한테|에게)\s*(온)\s*(메일|이메일)\s*(좀\s*)?(보여|알려|찾아|목록)?\S*\s*\??$", t.strip())   # '엄마한테 온 메일' (전에는 안 읽은 메일 목록)
     if m and not re.search(r"^(오늘|어제|최근|요즘|이번\s*주)$", m.group(1).strip()):   # '쿠팡에서 온 메일'
         return {"op": "from", "name": re.sub(r"(님|씨)$", "", m.group(1).strip(" ,."))}
     m = re.search(r"(안\s*읽은|읽지\s*않은|새)\s*(메일|이메일)\s*(\d{1,2})\s*(개|통)\s*만", t)
@@ -784,6 +785,9 @@ def mail_args(t: str) -> dict:
         who = re.sub(r"(님|씨)$", "", m.group(1).strip(" ,."))
         if who and not re.search(r"^(새|안\s*읽은|읽지\s*않은|오늘|어제|최근|중요한?|모든|전부|다른|무슨|어떤|요즘|이번\s*주|급한)$", who):
             return {"op": "from", "name": who}
+    m = re.fullmatch(r"(\S{1,12})\s*(님|씨)?\s*(메일|이메일)\s*[?？]?", t.strip())
+    if m and not re.fullmatch(r"(새|안읽은|내|제|오늘|어제|최근|중요|중요한|모든|전부|다른|무슨|어떤|요즘|급한|받은|보낸|회사|개인|네이버|구글|지메일|다음|업무)", m.group(1)):
+        return {"op": "from", "name": re.sub(r"(님|씨)$", "", m.group(1)) or m.group(1)}   # '쿠팡 메일' (전에는 안 읽은 메일 목록)
     return {"op": "recent", "unread_only": not re.search(r"(전부|다\s*보여|모든|최근)", t)}
 
 
