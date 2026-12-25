@@ -198,7 +198,10 @@ def system_args(t: str) -> dict | None:
     if re.fullmatch(r"(다크|라이트|어두운|밝은)\s*모드\s*(로|으로)?\s*(해\s*줘|해줘|해|바꿔\S*|켜\S*)?", bare):
         return {"op": "settings_page", "page": "colors", "said": "다크 모드" if re.search(r"(다크|어두운)", bare) else "라이트 모드"}
     if re.search(r"(화면|모니터|디스플레이)\s*(의)?\s*(밝기|좀\s*(밝게|어둡게)|더\s*(밝게|어둡게)|밝게|어둡게)", t):
-        m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t)
+        ms = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)?\s*(만큼|정도)?\s*(더\s*)?(올려|높여|키워|내려|낮춰|줄여)", t)
+        if ms:   # '화면 밝기 10 올려줘': 10만큼 (전에는 20씩)
+            return {"op": "brightness", "step": int(ms.group(1)) if ms.group(5) in ("올려", "높여", "키워") else -int(ms.group(1))}
+        m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t) or re.search(r"(\d{1,3})\s*(으로|로)(?![가-힣])", t)
         if m:
             return {"op": "brightness", "value": max(0, min(100, int(m.group(1))))}
         if re.search(r"(올려|높여|키워|밝게|더\s*밝)", t):
