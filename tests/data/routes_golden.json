@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 520
+   "minutes": 513
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6323,6 +6323,51 @@
   "intent": "fx",
   "args": {
    "text": "유로 환율 알려줘"
+  }
+ },
+ "에어컨 켜줘. 선풍기 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨 켜줘. 선풍기",
+   "action": "off",
+   "value": null
+  }
+ },
+ "거실 불 끄고 나서 선풍기 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 끄고 나서 선풍기",
+   "action": "off",
+   "value": null
+  }
+ },
+ "에어컨 켜고 그 다음에 선풍기 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨 켜고 그 다음에 선풍기",
+   "action": "off",
+   "value": null
+  }
+ },
+ "에어컨 켜줘? 아니 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨 켜줘? 아니",
+   "action": "off",
+   "value": null
+  }
+ },
+ "에어컨 24도로 아니 26도로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨  아니",
+   "action": "temperature",
+   "value": 24.0
   }
  },
  "자비스": {

@@ -34,6 +34,26 @@ _LEAVE = re.compile(r"(그대로|그냥|가만)\s*(둬|두어|두고|놔|놔둬|
                     r"지\s*(마|말아|말아줘|마세요)\S*\s*$")   # '에어컨 켜 둬'(켜서 두기)는 할 일이라 버리지 않음, '선풍기는 켜 두고'(손대지 말기)는 버림
 
 
+def drop_corrected(text: str) -> str:
+    """'에어컨 켜줘? 아니 꺼줘' -> '에어컨 꺼줘', '거실 불 켜, 아니 꺼' -> '거실 불 꺼': 고쳐 말하면 뒤쪽만 (전에는 켜고 나서 껐음).
+    뒤쪽이 동사뿐이면 앞쪽 기기 이름을 붙임."""
+    t = text.strip()
+    if "'" in t or '"' in t:
+        return text
+    m = re.match(r"^(.+?)\s*[,.?!]*\s+(아니|아니야|아냐|아니다|아\s*아니|아니\s*잠깐)\s*[,.]?\s+(.+)$", t)
+    if not m or not re.search(r"((켜|꺼|끄|열어|닫아|보내|틀어|맞춰|줘|해)\S*|\d\s*(도|%|퍼센트)\s*(로|으로))\s*$", m.group(1).rstrip(" ,.?!")):
+        return text
+    first, second = m.group(1).rstrip(" ,.?!"), m.group(3).strip()
+    if re.fullmatch(r"(좀\s*)?(켜|꺼|켜줘|꺼줘|켜\s*줘|꺼\s*줘|열어|닫아|열어줘|닫아줘|\d{1,2}\s*도로?\s*\S*|밝기\s*\d{1,3}\S*|\d{1,3}\s*(%|퍼센트)\s*(로|으로)?\s*\S*)", second):
+        from jarvis.mind.understand import rule_understand
+
+        prev = rule_understand(first)
+        dev = prev["args"].get("device") if prev["intent"] == "home" else None
+        if isinstance(dev, str) and dev:
+            return f"{dev} {second}"
+    return second
+
+
 def drop_leave(text: str) -> str:
     """'에어컨은 그대로 두고 불 꺼' -> '불 꺼', '거실 불 켜고 에어컨은 켜지 마' -> '거실 불 켜'.
     그대로 두라는·하지 말라는 쪽 조각은 버리고 할 일만 남김. 할 일이 하나도 안 남으면 원래 말 그대로 (그 말은 따로 '안 함'으로 처리됨)."""
@@ -46,7 +66,7 @@ def drop_leave(text: str) -> str:
         if _LEAVE.search(t) and not re.search(r"(,|고\s)", t):
             return t
     t2 = re.sub(r"(두|놔두|놔)고\s+", r"\1어, ", t)   # '그대로 두고 불 꺼' -> '그대로 두어, 불 꺼'
-    parts = [p.strip() for p in re.split(r"\s*,\s*|(?<=[가-힣])(?<![다라자냐])고\s+|(?<=줘)\s+|(?<=해)\s+(?=\S+\s*(?:은|는)\s)", t2) if p and p.strip()]
+    parts = [p.strip() for p in re.split(r"\s*,\s*|(?<=[가-힣])(?<![다라자냐])고\s+|(?<=줘)\s+|(?<=해)\s+(?=\S+\s*(?:은|는)\s)|(?<=[가-힣])[.!?]+\s+", t2) if p and p.strip()]
     if len(parts) < 2:
         return text
     keep = [p for p in parts if not _LEAVE.search(p)]
@@ -72,6 +92,9 @@ def split_rules(text: str) -> list[str]:
     text = _space(text)
 
     raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
+    if not re.search(r"['\"“”‘’]", text):   # '거실 불 꺼줘. 에어컨 켜줘': 문장 끝 '.·!·?'로도 나눔 (전에는 에어컨을 껐음)
+        raw = [y for x in raw for y in re.split(r"(?<=[가-힣])[.!?]+\s+(?=\S)", x) if y and y.strip()]
+    raw = [re.sub(r"^\s*(나서|그\s*다음에?|그다음에?|다음에|그리고|그러고\s*나서|이어서|그\s*뒤에|그\s*후에|바로|잠깐만?|그럼)\s+", "", x) for x in raw]   # '끄고 나서 선풍기 꺼줘'의 '나서'
     if not re.search(r"['\"“”‘’]", text):   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 (전에는 둘 다 껐음). 따옴표 안의 쉼표는 안 나눔
         raw = [y for x in raw for y in re.split(r"(?<![다라자냐])(?:고)?\s*,\s*(?=\S)", x) if y and y.strip()]   # '바꾸고, 점검해' 의 '고,'도
     if len(raw) < 2:
@@ -127,4 +150,6 @@ def looks_multi(text: str) -> bool:
     if re.search(r"\S\s*,\s*\S.*(켜|꺼|열어|닫아|줘|해)\S*$", text) and not re.search(r"['\"“”‘’]", text) \
             and len(re.findall(r"(켜|꺼|끄|열어|닫아|맞춰|올려|내려|틀어)", text)) >= 2:
         return True   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 두 개
+    if re.search(r"[가-힣][.!?]+\s+\S.*(줘|해|켜|꺼|열어|닫아)\S*\s*[.!]?$", text) and not re.search(r"['\"“”‘’]", text):
+        return True   # '거실 불 꺼줘. 에어컨 켜줘': 두 문장
     return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰|둬|놔)$|고\s+.{1,15}도\s*$)", text)) and len(text) >= 10

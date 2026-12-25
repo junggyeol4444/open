@@ -354,8 +354,9 @@ class Thinker:
             # 비밀은 기억·대화 기록에 남기지 않음 (비밀 보관함에만)
             return ("비밀번호 같은 비밀은 기억에 남기지 않아요 (이 말도 기록하지 않았어요). "
                     "연결.bat 의 비밀 보관함에 넣으시거나, 비밀번호 관리 프로그램을 써 주세요.")
-        from jarvis.mind.plan import drop_leave
+        from jarvis.mind.plan import drop_corrected, drop_leave
 
+        text = drop_corrected(text)   # '에어컨 켜줘? 아니 꺼줘': 고쳐 말한 쪽만
         text = drop_leave(text)   # '에어컨은 그대로 두고 불 꺼': 그대로 두라는 쪽은 버림 (전에는 에어컨을 껐음)
         steps = self.plan_steps(text)
         if len(steps) < 2:
