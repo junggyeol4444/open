@@ -457,12 +457,13 @@ class Thinker:
                         used = []   # 바꿔도 못 알아듣거나 뜻이 달라지면 원래 말 그대로
                     else:
                         text = new
+        self.fu_note = ""
         fu = self._follow_up(text)
         if fu:   # '안방도' -> '안방 불 켜줘' (앞 말에 이어서)
             text = fu
         out = self._handle_one(text)
         if fu and not out.startswith("("):
-            out += f"\n(앞 말에 이어서 '{fu}'로 알아들었어요)"
+            out += f"\n(앞 말에 이어서 '{fu}'로 알아들었어요)" + (f"\n{self.fu_note}" if self.fu_note else "")
         if used:
             out += "\n(별명: " + ", ".join(f"'{a}' = {b}" for a, b in used) + ")"
         return out
@@ -509,6 +510,11 @@ class Thinker:
 
             dev = str(args["device"])
             kinds = [w for ws in KIND_WORDS.values() for w in ws]
+            mc = re.fullmatch(r"(?:그게\s*아니라|그거\s*말고|그거\s*아니고|그거\s*아니라)?\s*(.{1,15}?)\s*(이야|야|요|말이야|말야|라고)?", t)
+            if re.match(r"^(아니|아냐|아니야)", text.strip()) and mc and dev in prev and any(w in mc.group(1).lower() for w in kinds) \
+                    and not re.search(r"(켜|꺼|끄|열|닫|잠|올려|내려|맞춰|\d)", mc.group(1)) and mc.group(1).strip() != dev:
+                self.fu_note = f"{dev}은(는) 그대로 뒀어요."   # 앞 기기는 그대로 둠 (추측해서 되돌리지 않음)
+                return prev.replace(dev, mc.group(1).strip(), 1)   # '거실 불 꺼줘' 뒤 '아니 그게 아니라 안방 불' -> '안방 불 꺼줘'
             m = re.fullmatch(r"(.{1,10}?)\s*(도|두)", t)
             if m and dev in prev and not re.search(r"\d", m.group(1)) and not re.search(r"(온|습|각|정|속|농|강|밝기)$", m.group(1).strip()):   # '안방도': 같은 것을 다른 기기에
                 other = m.group(1).strip()
@@ -2604,6 +2610,13 @@ class Thinker:
         if len(found) > 1 and not re.search(r"((^|\s)다(\s|$)|전부|모두|모든)", text):   # '다시'의 '다'는 아님
             return Outcome(False, "어느 기기인지 골라 주세요: " + ", ".join(d.name for d in found))
         action, value = a.get("action", "on"), a.get("value")
+        if action == "temperature" and isinstance(value, (int, float)) and not (7 <= float(value) <= 35):
+            # 홈어시스턴트 climate 기본 범위 DEFAULT_MIN_TEMP 7도·DEFAULT_MAX_TEMP 35도 (developers.home-assistant.io climate entity 문서)
+            return Outcome(False, f"{value:g}도는 에어컨·난방 온도로 맞출 수 있는 범위(7~35도) 밖이에요"
+                                  + (f". 그만큼 올리거나 내리려면 '{int(value)}도 올려줘'처럼 말씀해 주세요" if float(value) < 7 else "")
+                                  + " (바꾸지 않았어요).")   # '아니 3도'가 3도로 맞췄음
+        if action == "temp_step" and isinstance(value, (int, float)) and abs(float(value)) > 10:
+            return Outcome(False, f"{abs(value)}도는 한 번에 바꾸기엔 너무 커요. 원하는 온도를 '24도로 맞춰줘'처럼 말씀해 주세요 (바꾸지 않았어요).")
         done, ok = [], True
         cond = a.get("if_state")
         if cond:   # '에어컨 꺼져 있으면 켜줘': 상태가 말한 대로일 때만

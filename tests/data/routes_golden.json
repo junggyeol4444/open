@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 374
+   "minutes": 366
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6804,6 +6804,27 @@
    "name": "굿나잇",
    "body": "거실 불 꺼줘",
    "phrase": true
+  }
+ },
+ "아니 그게 아니라 안방 불": {
+  "intent": "chat",
+  "args": {}
+ },
+ "다시 꺼줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "아니 3도": {
+  "intent": "chat",
+  "args": {}
+ },
+ "에어컨 50도로 맞춰": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temperature",
+   "value": 50.0
   }
  },
  "자비스": {

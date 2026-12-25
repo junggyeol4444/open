@@ -330,6 +330,8 @@ def system_args(t: str) -> dict | None:
             return None   # '다 꺼줘', '모든 창 닫아': 무엇인지 모르는 말로 프로그램을 닫지 않음 (규칙에서 따로 답함)
         if re.fullmatch(r"(자비스|너|니|당신)", target):
             return None
+        if re.fullmatch(r"(다시|도로|또|좀|그거|그것|이거|저거|그것도|그거도|그냥\s*다시|다시\s*좀|좀\s*다시|방금\s*거|아까\s*거|원래대로)", target):
+            return None   # '다시 꺼줘': 앞 말에 이어서 (전에는 '다시'라는 프로그램을 닫으려 했음)
         if target:
             return {"op": "close_app", "target": target}
     return None
