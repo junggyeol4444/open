@@ -2004,7 +2004,8 @@ def rule_understand(text: str) -> dict:
         m = re.search(r"메모\s*[:：]\s*(.+)$|메모\s*(?:해|남겨|적어|추가)\S*\s*[:：]?\s*(.+)$|^(.+?)\s*(?:라고\s*)?메모\s*(?:해|남겨|적어)", t)
         dm = re.search(r"(\d+)\s*번\s*메모", t)
         if re.search(r"(지워|삭제|빼|없애)", t):   # 지우지 않고 '뺀 메모'로 표시
-            out.update(intent="memo", args={"op": "drop", "number": int(dm.group(1)) if dm else 0, "all": bool(re.search(r"(다|전부|모두)", t))})
+            out.update(intent="memo", args={"op": "drop", "number": int(dm.group(1)) if dm else (-1 if re.search(r"(방금|마지막|아까|최근)", t) else 0),
+                                             "all": bool(re.search(r"(다|전부|모두)", t))})
         elif re.search(r"(보여|목록|뭐\s*있|뭐였|뭐야|뭐\s*썼|뭐\s*적었)", t) and not m:
             out.update(intent="memo", args={"op": "list"})  # 방금 메모 뭐였지
         elif re.search(r"(찾아|검색)", t):
@@ -2012,6 +2013,7 @@ def rule_understand(text: str) -> dict:
             out.update(intent="memo", args={"op": "find", "query": re.sub(r"\s+", " ", q)})
         else:
             body = next((g for g in (m.groups() if m else ()) if g), "")
+            body = re.sub(r"^(줘|줄래|주세요|둬|놔)\s+", "", body.strip())   # '메모해 줘 내일 택배 와' (전에는 '줘 내일 택배 와')
             out.update(intent="memo", args={"op": "add", "text": body.strip(" .")})
         return out
     if re.search(r"플러그인", t) and re.search(r"(플러그인\s*(목록|리스트|뭐\s*있|버전)|(설치|깔려|들어)\S*\s*(있는|된)\s*플러그인)", t):
@@ -2328,7 +2330,7 @@ def rule_understand(text: str) -> dict:
         t_r = f"{mm.group(1)} {mm.group(4)} 알려줘"
     m = re.search(r"^(.+?)\s*(이?라고|하라고|으라고|라고)\s*(좀\s*)?(알려|말해|해)\s*(줘|주세요|줄래)\s*$", t_r) \
         or re.search(r"^(.+?)\s+(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r) or re.search(r"^(.+?에)\s*()(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r)
-    if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후))", t):
+    if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후)|^\s*(오늘|내일|모레|이번\s*주)?\s*(해야\s*)?할\s*일\s*(좀\s*)?(알려|말해))", t):   # '내일 할 일 알려줘'는 알림이 아니라 할 일 목록
         from jarvis.mind.when import parse_when
 
         w = parse_when(t_r)

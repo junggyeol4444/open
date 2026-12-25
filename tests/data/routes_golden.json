@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 595
+   "minutes": 592
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5979,6 +5979,43 @@
   "args": {
    "op": "close_app",
    "target": "3번"
+  }
+ },
+ "오늘 할 일 알려줘": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false
+  }
+ },
+ "내일 할 일 알려줘": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false
+  }
+ },
+ "1번 끝": {
+  "intent": "chat",
+  "args": {}
+ },
+ "우유 사기 완료": {
+  "intent": "chat",
+  "args": {}
+ },
+ "메모해 줘 내일 택배 와": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "내일 택배 와"
+  }
+ },
+ "방금 메모 지워": {
+  "intent": "memo",
+  "args": {
+   "op": "drop",
+   "number": -1,
+   "all": false
   }
  },
  "자비스": {

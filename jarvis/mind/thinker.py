@@ -288,10 +288,16 @@ class Thinker:
                 if len(hits) == 1:
                     return {**u, "intent": "act", "args": {"op": "click_named", "name": m.group(1).strip()}}
         if u["intent"] == "chat":   # '장보기 다 했어', '계란 샀어', '보고서 다 썼어': 남은 할 일 이름과 하나만 맞으면 끝낸 걸로
-            m = re.match(r"^(.{1,30}?)\s*(은|는|을|를|도)?\s*(다\s*)?(했|끝냈|끝났|완료했|마쳤|샀|썼|보냈|냈|읽었|정리했|치웠|만들었|갔다\s*왔|다녀왔)\S*$", text.strip())
+            mn = re.fullmatch(r"(\d{1,2})\s*번\s*(은|도)?\s*(끝|끝냈어|끝났어|했어|다\s*했어|완료|완료했어|체크|지워|지워줘|빼|빼줘)", text.strip().rstrip(".!? "))
+            if mn and time.time() - getattr(self, "last_todos_time", 0.0) < 600 \
+                    and getattr(self, "last_todos_time", 0.0) >= getattr(self, "last_timer_ids", ([], 0.0))[1]:   # 할 일 목록을 본 뒤 '1번 끝'
+                return {**u, "intent": "todo", "args": {"op": "drop" if re.search(r"(지워|빼)", mn.group(3)) else "done", "number": int(mn.group(1))}}
+            m = re.match(r"^(.{1,30}?)\s*(은|는|을|를|도)?\s*(다\s*)?(했|끝냈|끝났|완료했|마쳤|샀|썼|보냈|냈|읽었|정리했|치웠|만들었|갔다\s*왔|다녀왔|끝$|완료$|다\s*함$)\S*$", text.strip())
             if m and m.group(1).strip():
                 key = m.group(1).strip().replace(" ", "")
                 rows = [r for r in self.memory.todos() if key in str(r[1]).replace(" ", "")]
+                if len(rows) > 1 and len({str(r[1]).replace(" ", "") for r in rows}) == 1:
+                    rows = rows[:1]   # 같은 이름이 두 줄이면 먼저 넣은 것
                 if len(rows) == 1:
                     return {**u, "intent": "todo", "args": {"op": "done_id", "id": rows[0][0], "text": rows[0][1]}}
             m = re.match(r"^(.{1,30}?)\s*(은|는|을|를)?\s*((?:오늘|내일|모레|이번\s*주|다음\s*주)?\s*(?:[월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일))\s*까지\S*$", text.strip())
@@ -447,7 +453,7 @@ class Thinker:
         intent, args, prev, _ = ctx
         ids = getattr(self, "last_timer_ids", ([], 0.0))
         mt = re.fullmatch(r"(\d{1,2})\s*번\s*(은|도|것도|거)?\s*(꺼|꺼줘|꺼\s*줘|취소|취소해|취소해\s*줘|지워|지워줘|없애|없애줘)", text.strip().rstrip(".!? "))
-        if mt and ids[0] and time.time() - ids[1] < 600:
+        if mt and ids[0] and time.time() - ids[1] < 600 and ids[1] > getattr(self, "last_todos_time", 0.0):
             return f"{mt.group(1)}번 타이머 꺼"   # 타이머 목록을 본 뒤 '3번 꺼' (전에는 '3번'이라는 프로그램을 닫으려 했음)
         if intent == "home" and re.fullmatch(r"((방금|아까)\s*(거|것|그거)\s*)?(취소|되돌려|되돌려\s*줘|취소해\s*줘|취소해)", text.strip().rstrip(".!? ")):
             return "방금 거 되돌려"   # 집 기기 바로 뒤의 '방금 거 취소'는 Ctrl+Z 가 아니라 그 기기 되돌리기
@@ -3344,6 +3350,8 @@ class Thinker:
                 pick = list(range(len(lines)))
                 if pick and not self.gate.allow("memo_drop_all", f"메모 {len(pick)}개를 모두 뺄까요? (파일에는 '뺀 메모'로 남아요)"):
                     return Outcome(False, "알겠어요, 그대로 둘게요.")
+            elif n == -1 and lines:   # '방금 메모 지워': 마지막 메모 (전에는 '0번 메모가 없어요')
+                pick = [len(lines) - 1]
             elif 1 <= n <= len(shown):
                 pick = [len(lines) - len(shown) + n - 1]
             elif not lines:
@@ -5446,6 +5454,7 @@ class Thinker:
         from jarvis.mind.when import ko_day
 
         self.last_todos = rows
+        self.last_todos_time = time.time()
         if not rows:
             return f"{title}이 없어요."
         lines = [f"{title} {len(rows)}개"]
@@ -5479,6 +5488,9 @@ class Thinker:
             if due:   # '다음 주 수요일까지 보고서' -> 이름은 '보고서' (기한은 따로 보여 줌)
                 name = re.sub(r"^\s*((오늘|내일|모레|이번\s*주|다음\s*주|담주)?\s*([월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일))\s*(까지|전에)\s*", "", what).strip()
                 what = name or what
+            same = [r for r in self.memory.todos() if str(r[1]).replace(" ", "") == what.replace(" ", "")]
+            if same:   # '우유 사기'를 두 번 넣으면 두 줄이 되던 것
+                return Outcome(True, f"'{same[0][1]}'는 이미 할 일에 있어요.")
             self.memory.add_todo(what, due)
             return Outcome(True, f"할 일에 넣었어요: {what}" + (f" (기한 {dt_.fromtimestamp(due):%m-%d})" if due else ""))
         if op == "drop_all":   # 지우지 않고 '뺀 일'로 (되돌릴 수 있게)
