@@ -1772,7 +1772,7 @@ class Thinker:
                     break
         if not body:  # 언어 부품이 없으면 정결 님 말에서 본문만 떼어 낸다
             t = re_.sub(r"\d+\s*번\s*(메일|이메일)?\s*(에|에게|으로|로)?", " ", text)
-            if orig is not None:   # '거기에 ~', '김팀장한테 ~ 답장해줘': 받는 곳을 가리키는 앞말은 본문이 아님
+            if True:   # '거기에 ~', '김팀장한테 ~ 보내줘': 받는 곳을 가리키는 앞말은 본문이 아님 (전에는 새 메일 본문에 '김팀장한테'가 들어갔음)
                 t = re_.sub(r"^\s*((거기|그거|그\s*메일|이\s*메일|방금\s*메일|아까\s*메일|그\s*사람|그분)\s*(에|에게|한테|으로|로)?|\S{1,10}?\s*(님|씨)?\s*(한테|에게|께))\s*", " ", t)
             t = re_.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+\s*(으로|로|에게|한테)?", " ", t)
             t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(보내\S*|써\s*줘|작성\S*)", " ", t)
@@ -1795,10 +1795,12 @@ class Thinker:
             to = eu.parseaddr(orig.get("reply_to") or orig["from"])[1]
             subject = subject or ("Re: " + orig["subject"] if not orig["subject"].lower().startswith("re:") else orig["subject"])
         # 받는 사람 주소는 정결 님 말이나 기억(정결 님이 알려 준 것)에 있는 것만 쓴다
-        if not to:
-            for f in self.memory.facts(text, k=10):
+        if not to:   # 이름을 '~한테/에게/께'로 말했을 때 그 이름이 든 기억에서만 ('메일 초안 써줘'의 '메일' 같은 낱말로 고르지 않음)
+            nm = re_.match(r"^\s*(\S{1,10}?)\s*(님|씨)?\s*(한테|에게|께)\s", text)
+            name = nm.group(1) if nm and not re_.fullmatch(r"(거기|그거|그|이|방금|아까|그\s*사람|그분|나|저|내|제)", nm.group(1)) else ""
+            for f in (self.memory.facts(name, k=10) if name else []):
                 mm = re_.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", f)
-                if mm and any(w in f for w in re_.findall(r"[가-힣A-Za-z]{2,}", text)):
+                if mm and name in f:
                     to = mm.group(0)
                     break
         if not to:

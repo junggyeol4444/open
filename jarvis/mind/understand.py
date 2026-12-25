@@ -1344,6 +1344,9 @@ def _casual(t: str) -> str:
 
 def rule_understand(text: str) -> dict:
     t = _casual(text.strip())
+    if re.search(r"(보내|전송|켜|끄|꺼|열|닫|삭제|지우|주문|결제|송금|답장)\s*지\s*(마|말아|말고)\S*\s*[.!]?$|(안\s*보내도|안\s*켜도|안\s*꺼도|안\s*해도)\s*(돼|된다|괜찮아)\S*$", t) \
+            and not re.search(r"(알려|알림|기억|말\s*걸|존댓말|반말|부르)", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": "알겠어요, 하지 않을게요."}, "feedback": 0}   # '메일 보내지 마': 전에는 '마'라는 메일을 보내려 했음
     m = re.fullmatch(r"(\d{1,2})\s*번\s*(거|것|할\s*일)?\s*(은|는|도)?\s*(다\s*)?(했어|끝냈어|끝났어|완료|완료했어|마쳤어)", ordinals(t).rstrip(".!? "))
     if m:   # '첫 번째 거 했어' (ordinals 뒤 '1번 거 했어'): 할 일 번호
         return {"intent": "todo", "goal": t, "topic": "할 일", "args": {"op": "done", "number": int(m.group(1))}, "feedback": 0}
@@ -2042,6 +2045,16 @@ def rule_understand(text: str) -> dict:
         return out
     if re.fullmatch(r"(녹음|음성\s*녹음|소리\s*녹음)\s*(을|를)?\s*(시작|해|해줘|켜|그만|멈춰|꺼|들려\S*)\S*|방금\s*녹음\S*\s*들려\S*|마이크\s*테스트\S*", s):
         out.update(intent="notyet", args={"say": "소리 녹음과 마이크 테스트는 아직 못 해요. 화면 녹화는 '화면 녹화 시작', OBS 녹화는 'OBS 녹화 시작'이라고 해 주세요."})
+        return out
+    if re.fullmatch(r"(메일|이메일)\s*(을|를)?\s*(임시\s*저장|초안\s*저장)\S*", s):
+        out.update(intent="notyet", args={"say": "메일 임시 저장은 아직 못 해요. 보내기 전에 늘 전체 내용을 보여 드리고 물어봐요."})
+        return out
+    if re.fullmatch(r"(방금|아까)\s*보낸\s*(메일|이메일)\s*(을|를)?\s*(취소|되돌려|회수|지워)\S*", s):
+        out.update(intent="notyet", args={"say": "이미 보낸 메일은 되돌릴 수 없어요. 그래서 보내기 전에 늘 내용을 보여 드리고 물어봐요."})
+        return out
+    if re.search(r"(문자|카톡|카카오톡|메시지|디엠|DM)\s*(를|을|좀)?\s*(보내|전송)", s) and not re.search(r"(디스코드|메일|치지직|채팅)", s) \
+            or re.search(r"(한테|에게|께)\s*(전화|통화)\s*(해|걸어|해줘|걸어줘)", s):
+        out.update(intent="notyet", args={"say": "문자·카톡·전화는 아직 못 해요. 메일이나 디스코드로는 보낼 수 있어요 (보내기 전에 물어봐요)."})
         return out
     if re.fullmatch(r"(퇴근|퇴근\s*시간)\S*\s*(까지\s*)?(얼마나|몇\s*시간|몇\s*분)\s*남았(어|지|나)|몇\s*시에\s*퇴근(이야|하지|해)?|(내\s*)?퇴근\s*시간\s*(이\s*)?(언제야|몇\s*시야)", s):
         out.update(intent="worktime", args={})   # 기억한 퇴근 시간으로만 셈 (모르면 모른다고)
