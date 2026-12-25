@@ -392,7 +392,7 @@ def test_watch_records_and_makes_macro(cfg):
     assert found and found[0]["app"] == "메모장" and found[0]["count"] >= 3
     j = Jarvis(cfg, register_parts=False)
     rep = j.sleep_now()
-    assert rep.macros and "파일" in rep.macros[0]
+    assert rep.macros and "파일" in rep.macros[0], (rep, found)   # 가끔 한 번 실패한 적 있음: 다음에 실패하면 무엇이 비었는지 보이게
     assert any(m.name.startswith("macro_") for m in j.skills.all())
     j.close()
 

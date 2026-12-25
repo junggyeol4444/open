@@ -2694,6 +2694,20 @@ class Thinker:
                 return Outcome(False, f"{sid}번 예약이 없거나 이미 꺼져 있어요. '예약 뭐 있어'로 확인해 주세요.")
             self.memory.stop_schedule(sid)
             return Outcome(True, f"{sid}번 예약을 껐어요: {describe(rows[sid][3])} '{rows[sid][2]}'")
+        if a.get("op") == "once":   # '10분 뒤에 메일 확인해줘': 그 시각에 한 번 그 말을 다시 처리 (보기만 하는 일)
+            import time as time_
+            from datetime import datetime as dt_
+
+            from jarvis.mind.when import ko_day
+
+            due = float(a["at_ts"]) if "at_ts" in a else time_.time() + int(a.get("delay_min", 0)) * 60
+            if not (30 <= due - time_.time() <= 48 * 3600):
+                return Outcome(False, "그 시각은 이미 지났거나 너무 멀어요. 지금부터 48시간 안으로 말씀해 주세요 (지금 하지도 않았어요).")
+            cmd = re.sub(r"\s+", " ", str(a.get("text") or "")).strip()
+            sid = self.memory.add_schedule("task", cmd, f"once:{int(due)}", due)
+            d = dt_.fromtimestamp(due)
+            when = f"{ko_day(d)} {d:%H:%M}" if d.date() != dt_.now().date() else f"{d:%H:%M}"
+            return Outcome(True, f"{when}에 '{cmd}' 할게요. 예약 {sid}번, 취소는 /예약취소 {sid}.")
         sch = a if a.get("every") else parse(text)
         if not sch:
             return Outcome(False, "언제 반복할지 못 알아들었어요. 예: '매일 9시에 ~', '30분마다 ~ 알려줘', '매주 월요일 10시에 ~'")

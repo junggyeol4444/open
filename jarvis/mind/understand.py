@@ -1532,7 +1532,21 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     _mt = re.match(r"^\s*(?:(?:매일|오늘|내일)\s*)?(?:(?:\d{1,4}\s*시간\s*(?:\d{1,4}\s*분\s*)?|\d{1,4}\s*분\s*)(?:뒤|후|있다가|지나면|지나서)\s*에?"
                    r"|(?:오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*시\s*(?:\d{1,2}\s*분|반)?\s*(?:쯤|정각)?\s*에|\d{1,2}:\d{2}\s*에)\s+(.+)$", t)
     if _mt and not _inner:
-        _ru = rule_understand(_mt.group(1), _inner=True)   # 시각 뒤의 말이 창·키·프로그램 다루기면 지금 하지 않음
+        _ru = rule_understand(_mt.group(1), _inner=True)
+        _rd = _ru["intent"] in ("weather", "news", "fx", "stream_report", "chzzk_channel") \
+            or (_ru["intent"] == "mail" and _ru["args"].get("op") in ("recent", "from", "read_latest", "count")) \
+            or (_ru["intent"] == "todo" and _ru["args"].get("op") == "list") \
+            or (_ru["intent"] == "minecraft" and _ru["args"].get("op") in ("status", "players"))
+        if _rd and not re.search(r"(매일|매주|마다|평일|주말)", t) and not re.search(r"(라고|하라고|으라고)\s*(좀\s*)?(알려|말해|해\s*줘|해줘)", t):   # '10분 뒤에 메일 확인해줘': 그때 한 번 봄 (전에는 바로 봤음)
+            _rest = _mt.group(1).strip()
+            _dm = _DELAY.match(t.strip())
+            if _dm:
+                return {"intent": "schedule", "goal": t, "topic": topic_of(t), "feedback": 0,
+                        "args": {"op": "once", "delay_min": delay_minutes(_dm), "text": _rest, "kind": "task"}}
+            _at = at_time(t)
+            if _at is not None:
+                return {"intent": "schedule", "goal": t, "topic": topic_of(t), "feedback": 0,
+                        "args": {"op": "once", "at_ts": int(_at[0]), "text": _rest, "kind": "task"}}   # 시각 뒤의 말이 창·키·프로그램 다루기면 지금 하지 않음
         if (_ru["intent"] in ("minecraft", "live_setting") and _ru["args"].get("op") in ("command", "set", "title", "category")) \
                 or _ru["intent"] in ("discord_post", "obs") and _ru["args"].get("op") not in ("status", "scenes") \
                 or (_ru["intent"] == "chzzk_chat" and _ru["args"].get("op") in ("notice", "send", "set")):

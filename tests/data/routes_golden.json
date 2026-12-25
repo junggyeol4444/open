@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 448
+   "minutes": 438
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6556,6 +6556,42 @@
   "intent": "notyet",
   "args": {
    "say": "정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 메일 보내라고 알려줘'처럼 알림은 맡길 수 있어요."
+  }
+ },
+ "10분 뒤에 메일 확인해줘": {
+  "intent": "schedule",
+  "args": {
+   "op": "once",
+   "delay_min": 10,
+   "text": "메일 확인해줘",
+   "kind": "task"
+  }
+ },
+ "30분 뒤에 새 메일 있는지 봐줘": {
+  "intent": "schedule",
+  "args": {
+   "op": "once",
+   "delay_min": 30,
+   "text": "새 메일 있는지 봐줘",
+   "kind": "task"
+  }
+ },
+ "내일 아침 7시에 날씨 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "op": "once",
+   "at_ts": 1798268400,
+   "text": "날씨 알려줘",
+   "kind": "task"
+  }
+ },
+ "1시간 뒤에 마크 서버 접속자 몇 명인지": {
+  "intent": "schedule",
+  "args": {
+   "op": "once",
+   "delay_min": 60,
+   "text": "마크 서버 접속자 몇 명인지",
+   "kind": "task"
   }
  },
  "자비스": {
