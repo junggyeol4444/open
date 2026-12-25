@@ -1382,7 +1382,7 @@ def rule_understand(text: str) -> dict:
     if mneg and not re.search(r"(잊|까먹)", mneg.group(1)):   # '에어컨 켜지 말고 선풍기 켜' -> '선풍기 켜' (하지 말라는 쪽은 버림)
         t = mneg.group(2).strip()
     mneg = re.match(r"^(.{1,20}?)\s*(은|는)?\s*(?<!지\s)(?<!지)말고\s+(.+)$", t)
-    if mneg and re.search(r"(켜|꺼|끄|열어|닫아|틀어|보여|알려|맞춰)", mneg.group(3)):   # '에어컨 말고 선풍기 켜' -> '선풍기 켜' (전에는 에어컨을 켰음)
+    if mneg and re.search(r"(켜|꺼|끄|열어|닫아|틀어|보여|알려|맞춰|취소|지워|삭제|옮겨|미뤄|보내)", mneg.group(3)):   # '에어컨 말고 선풍기 켜' -> '선풍기 켜' (전에는 에어컨을 켰음)
         t = mneg.group(3).strip()
     t = re.sub(r"(?<=[가-힣])만\s+(?=(켜|꺼|끄|열어|닫아)\S*$)", " ", t)   # '선풍기만 켜'
     def _ny(say: str) -> dict:

@@ -688,6 +688,9 @@ class Thinker:
             fn = getattr(self, f"_do_{action}", None)
             if fn is None:
                 return Outcome(False, f"아직 '{action}'은(는) 할 줄 몰라요.")
+            g = str(u.get("goal") or "")
+            if "말고" in text and g and "말고" not in g and g in text:
+                text = g   # '치과 말고 팀 회의 취소해': 원래 말 대신 '팀 회의 취소해'로 (전에는 원래 말에서 두 일정을 다 골랐음)
             if action in ("notyet", "chat", "system") and (action != "system" or a.get("op") in ("wifi", "notyet", "wifi_name")):
                 fa = self._fact_answer(text, strict=True)   # '와이파이 이름 뭐였지': 기억해 둔 게 있으면 그걸로 (전에는 '와이파이 보기는 못 해요')
                 if fa:
@@ -2287,6 +2290,31 @@ class Thinker:
             title = self._event_title(text)
             r = hub.call(op="events", start=start, end=end)
             cands = [e for e in r["items"] if title and (title in e["title"] or e["title"] in title)] or (r["items"] if not title else [])
+            if not cands and title and re.search(r"(랑|이랑|하고|,)\s", title + " "):
+                cands = r["items"]   # '치과랑 팀 회의 취소해': 아래에서 이름마다 하나씩 고름
+            if len(cands) > 1 and w.start is not None:   # '내일 3시 일정 취소해': 그 시각에 시작하는 것만 (전에는 '여러 개가 맞아요')
+                at = [e for e in cands if _dt_iso(e["start"]).strftime("%H:%M") == w.start.strftime("%H:%M")]
+                cands = at or cands
+            parts = [p.strip() for p in re.split(r"(?:이랑|랑|하고)\s+|\s*,\s*", title) if p.strip()] if title else []   # '와·과'는 '치과'에도 있어서 안 씀
+            if len(parts) >= 2:   # '치과랑 팀 회의 취소해': 이름마다 딱 하나씩 맞으면 한 번에 묻고 지움 (하나라도 못 찾으면 하나도 안 지움)
+                picks = []
+                for p in parts:
+                    hit = [e for e in r["items"] if p in e["title"] or e["title"] in p]
+                    hit = [e for e in hit if e["title"] == p] or hit   # '팀 회의2'는 '팀 회의'보다 딱 맞는 것
+                    if not hit:
+                        return Outcome(False, f"'{p}' 일정을 못 찾아서 아무것도 지우지 않았어요.")   # 전에는 찾은 것만 지웠음
+                    if len(hit) > 1:
+                        return Outcome(False, f"'{p}'에 맞는 일정이 여러 개예요. 아무것도 지우지 않았어요. 더 자세히 말해 주세요.\n" + self._events_text(hit, start, end))
+                    picks.append(hit[0])
+                if picks and len({e["id"] for e in picks}) == len(picks):
+                    shown = "\n".join(f"- {e['start'][5:16].replace('T', ' ')} {e['title']} ({e['account']})" for e in picks)
+                    if not self.gate.allow("calendar_delete", f"일정 {len(picks)}개를 지울까요?\n{shown}"):
+                        return Outcome(False, "알겠어요, 지우지 않았어요.")
+                    gone = []
+                    for e in picks:
+                        hub.call(op="delete", account=e["account"], event_id=e["id"])
+                        gone.append(e["title"])
+                    return Outcome(True, f"일정 {len(gone)}개를 지웠어요: {', '.join(gone)}")
             if not cands:
                 return Outcome(False, f"{start:%m-%d}" + (f"~{end:%m-%d}" if (end - start).days > 1 else "") + f"에 '{title}' 일정을 못 찾았어요.")
             if len(cands) > 1:

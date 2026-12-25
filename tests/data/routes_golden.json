@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 605
+   "minutes": 601
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5893,6 +5893,34 @@
   "intent": "notyet",
   "args": {
    "say": "물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요."
+  }
+ },
+ "내일 3시 일정 취소해": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "내일 3시 일정 취소해"
+  }
+ },
+ "치과랑 팀 회의 취소해": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "치과랑 팀 회의 취소해"
+  }
+ },
+ "치과 말고 팀 회의 취소해": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "팀 회의 취소해"
+  }
+ },
+ "치과하고 헬스 지워줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "치과하고 헬스 지워줘"
   }
  },
  "자비스": {
