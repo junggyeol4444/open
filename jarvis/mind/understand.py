@@ -65,7 +65,7 @@ _SNIP_SAVE = re.compile(r"(상용구|자주\s*쓰는\s*(문구|말)|문구)\s*(�
 _SNIP_USE = re.compile(r"^(.+?)\s*(문구|상용구)?\s*(좀\s*)?(붙여\s*넣어|붙여넣어|입력해|쳐\s*줘|복사해\s*줘)")
 _CHARCOUNT = re.compile(r"(글자\s*수|글자수|몇\s*(글자|자))\S*\s*(좀\s*)?(세|알려|몇|뭐|돼|야|\?)")
 _WORLDTIME = re.compile(r"(지금\s*몇\s*시|시간\s*(알려|뭐|어때|몇)|몇\s*시(야|예요|에요|지|냐|인지)|시간으로|시차|^\S{1,8}\s*(지금\s*)?(시간|시각)\s*\??$)")
-_LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이틀|카테고리|태그)|^카테고리\s*(를|을)?\s*\S+\s*(으로|로)\s*(바꿔|변경)")
+_LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이틀|카테고리|태그)|^(방송\s*)?카테고리\s*(를|을)?\s*\S+(\s\S+){0,3}?\s*(으로|로)\s*(좀\s*)?(바꿔|변경)")
 _WOL = re.compile(r"(원격\s*(으로)?\s*(켜|부팅)|wol|웨이크\s*온\s*랜|(PC|피씨|컴퓨터|컴|서버)\s*(좀\s*)?(원격으로\s*)?켜\s*줘)", re.I)
 _CHAT_SEND = re.compile(r"(채팅\s*(창|방)?\s*(에|으로|에다)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|쳐|올려|써)\s*줘?)")
 _CHAT_NOTICE = re.compile(r"(채팅\s*(창\s*)?공지|공지\s*(채팅|로\s*고정))\S*\s*(?:올려|등록|걸어|고정|해)\S*\s*(?:줘)?\s*[:：]?\s*(.*)$")
@@ -1516,10 +1516,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     def _ny(say: str) -> dict:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": say}, "feedback": 0}
     if re.search(r"(이따|이따가|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따|자기\s*전에|잘\s*때|자러\s*갈\s*때|집에\s*(가면|오면|도착하면)|도착하면|들어가면|나가면|외출하면|일어나면)", t) \
-            and re.search(r"(켜|꺼|끄|열어|닫아|잠가|잠그|틀어|보내|맞춰|눌러|쳐줘|쳐\s*$)", t) and not re.search(r"(알려|알림|루틴|일정|할\s*일|메모|기억)", t):
+            and re.search(r"(켜|꺼|끄|열어|닫아|잠가|잠그|틀어|보내|맞춰|눌러|쳐줘|쳐\s*$|바꿔|변경|올려)", t) and not re.search(r"(알려|알림|루틴|일정|할\s*일|메모|기억)", t):
         if _HOTKEY.search(t) or ko_hotkey(re.sub(r"^.*?(이따가?|나중에|좀\s*있다가?|조금\s*있다가?|조금\s*이따)\s*", "", t)) or re.search(r"(엔터|키)\s*(를|을)?\s*(눌러|쳐)", t):
             return _ny("정한 때에 키를 누르는 건 아직 못 해요. 지금 누르지도 않았어요.")   # 전에는 '이따가 alt+f4 눌러'가 바로 눌렀음
-        if re.search(r"(메일|답장|문자|방송|녹화|공지|디스코드|치지직|마크|서버)", t):
+        if re.search(r"(메일|답장|문자|방송|녹화|공지|디스코드|치지직|마크|서버|제목|카테고리|장면|씬)", t):
             return _ny("정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 메일 보내라고 알려줘'처럼 알림은 맡길 수 있어요.")
         if re.search(r"(컴퓨터|pc|PC|피씨)", t):
             return _ny("언제 끌지 '30분 뒤에 컴퓨터 꺼줘'나 '밤 11시에 컴퓨터 꺼줘'처럼 말씀해 주세요. 지금 끄지는 않았어요.")
@@ -1533,7 +1533,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                    r"|(?:오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*시\s*(?:\d{1,2}\s*분|반)?\s*(?:쯤|정각)?\s*에|\d{1,2}:\d{2}\s*에)\s+(.+)$", t)
     if _mt and not _inner:
         _ru = rule_understand(_mt.group(1), _inner=True)   # 시각 뒤의 말이 창·키·프로그램 다루기면 지금 하지 않음
-        if _ru["intent"] in ("minecraft", "live_setting") and _ru["args"].get("op") in ("command", "set", "title", "category"):
+        if (_ru["intent"] in ("minecraft", "live_setting") and _ru["args"].get("op") in ("command", "set", "title", "category")) \
+                or _ru["intent"] in ("discord_post", "obs") and _ru["args"].get("op") not in ("status", "scenes") \
+                or (_ru["intent"] == "chzzk_chat" and _ru["args"].get("op") in ("notice", "send", "set")):
             return _ny("정한 때에 마크 서버 명령·방송 설정을 하는 건 아직 못 해요. 지금 하지도 않았어요.")   # 전에는 '10분 뒤에 마크 서버에 공지 보내 점검'이 바로 보냈음
         if _ru["intent"] in ("act", "window_snap", "window_focus") or (_ru["intent"] == "system" and _ru["args"].get("op") == "close_app"):
             _tp = _mt.group(0)[:len(_mt.group(0)) - len(_mt.group(1))].strip()
@@ -1997,7 +1999,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                 a = {"op": "set", "chatAvailableGroup": "ALL"}
         out.update(intent="chzzk_chat", args=a)
         return out
-    if _LIVESET.search(t) and not re.search(r"(일정|공지|요약|채팅)", t):
+    if _LIVESET.search(t) and not re.search(r"(일정|공지|요약)", t) and (not re.search(r"채팅", t) or re.search(r"카테고리", t)):   # 카테고리 저스트 채팅
         m = re.search(r"(제목|타이틀|카테고리|태그)\S*\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|변경|설정|해\s*줘|정해)", t)
         what = re.search(r"(제목|타이틀|카테고리|태그)", t).group(1)
         key = {"제목": "title", "타이틀": "title", "카테고리": "category", "태그": "tags"}[what]
