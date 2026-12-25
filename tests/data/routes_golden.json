@@ -5673,7 +5673,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 609
+   "minutes": 605
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5830,6 +5830,69 @@
   "args": {
    "query": "",
    "fixed": false
+  }
+ },
+ "팀 회의 30분 늦춰줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "팀 회의 30분 늦춰줘",
+   "src": "팀 회의",
+   "dst": "",
+   "delta_min": 30
+  }
+ },
+ "팀 회의 1시간 30분 뒤로 미뤄줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "팀 회의 1시간 30분 뒤로 미뤄줘",
+   "src": "팀 회의",
+   "dst": "",
+   "delta_min": 90
+  }
+ },
+ "팀 회의 4:30으로 옮겨줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "팀 회의 4시 30분으로 옮겨줘",
+   "src": "팀 회의",
+   "dst": "4시 30분"
+  }
+ },
+ "팀 회의 다음 날로 옮겨줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "팀 회의 하루 미뤄줘",
+   "src": "팀 회의",
+   "dst": "",
+   "delta_min": 1440
+  }
+ },
+ "팀 회의 4시에 하자": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "팀 회의 4시로 옮겨줘",
+   "src": "팀 회의",
+   "dst": "4시"
+  }
+ },
+ "치과 4시로 옮겨줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "치과 4시로 옮겨줘",
+   "src": "치과",
+   "dst": "4시"
+  }
+ },
+ "점심 약속 4시로 옮겨도 돼?": {
+  "intent": "notyet",
+  "args": {
+   "say": "물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요."
   }
  },
  "자비스": {
