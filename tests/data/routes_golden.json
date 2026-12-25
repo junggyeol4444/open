@@ -3915,7 +3915,7 @@
  "노래 꺼": {
   "intent": "system",
   "args": {
-   "op": "media_play_pause"
+   "op": "media_stop"
   }
  },
  "소리 너무 커": {
@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 402
+   "minutes": 392
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6717,6 +6717,44 @@
   "args": {
    "op": "from",
    "name": "배송"
+  }
+ },
+ "노래 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "media_stop"
+  }
+ },
+ "컴퓨터 사양 알려줘": {
+  "intent": "system",
+  "args": {
+   "op": "specs"
+  }
+ },
+ "녹화 중이야?": {
+  "intent": "obs",
+  "args": {
+   "op": "status"
+  }
+ },
+ "와이파이 연결 돼?": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "비트코인 얼마야": {
+  "intent": "search_web",
+  "args": {
+   "query": "비트코인 시세",
+   "site": "네이버"
+  }
+ },
+ "문 잠겼어?": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "현관문"
   }
  },
  "자비스": {

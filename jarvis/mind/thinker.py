@@ -2914,6 +2914,11 @@ class Thinker:
         if not a.get("op"):
             a = system_args(text) or {"op": "status"}
         op = a["op"]
+        if op == "specs":   # '컴퓨터 사양 알려줘' (전에는 대화로 갔음)
+            try:
+                return Outcome(True, sysm.specs_text())
+            except Exception as e:
+                return Outcome(False, f"PC 사양을 못 읽었어요: {e}")
         if op == "status":
             try:
                 return Outcome(True, sysm.status_text())
@@ -3100,12 +3105,12 @@ class Thinker:
                     return Outcome(False, "알겠어요.")
                 sysm.press_vk(sysm.VK["mute"])
                 return Outcome(True, "소리 끄기를 눌렀어요 (다시 말하면 켜져요).")
-            if op in ("media_play_pause", "media_next", "media_prev"):
+            if op in ("media_play_pause", "media_next", "media_prev", "media_stop"):
                 if not self.gate.allow("system_media", op):
                     return Outcome(False, "알겠어요.")
                 sysm.press_vk(sysm.VK[op])
                 return Outcome(True, {"media_play_pause": "재생/일시 정지를 눌렀어요.", "media_next": "다음 곡으로 넘겼어요.",
-                                      "media_prev": "이전 곡으로 돌렸어요."}[op])
+                                      "media_prev": "이전 곡으로 돌렸어요.", "media_stop": "정지 키를 눌렀어요."}[op])
             if op == "lock":
                 if not self.gate.allow("system_lock", "화면 잠그기"):
                     return Outcome(False, "알겠어요, 잠그지 않을게요.")

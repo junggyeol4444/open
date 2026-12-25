@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 VK = {"volume_up": 0xAF, "volume_down": 0xAE, "mute": 0xAD,
-      "media_play_pause": 0xB3, "media_next": 0xB0, "media_prev": 0xB1}
+      "media_play_pause": 0xB3, "media_next": 0xB0, "media_prev": 0xB1, "media_stop": 0xB2}   # 마이크로소프트 Virtual-Key Codes 표의 VK_MEDIA_STOP
 KEYEVENTF_KEYUP = 0x0002
 
 
@@ -56,6 +56,47 @@ def gpu_status(run=subprocess.run) -> list[dict]:
             except ValueError:
                 pass
     return out
+
+
+def cpu_name() -> str:
+    """CPU 이름. 윈도우는 레지스트리 HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0 의 ProcessorNameString 을 읽기만 함."""
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                return str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip()
+        except OSError:
+            pass
+    import platform
+
+    if sys.platform.startswith("linux"):
+        try:
+            for line in open("/proc/cpuinfo", encoding="utf-8", errors="ignore"):
+                if line.lower().startswith("model name"):
+                    return line.split(":", 1)[1].strip()
+        except OSError:
+            pass
+    return platform.processor() or platform.machine()
+
+
+def specs_text(gpu=gpu_status) -> str:
+    """'컴퓨터 사양 알려줘': CPU·코어·메모리·저장 공간·그래픽카드·운영체제 (지금 사용량이 아니라 갖춘 것)."""
+    import platform
+
+    import psutil
+
+    lines = [f"CPU {cpu_name()} ({psutil.cpu_count(logical=False) or '?'}코어 {psutil.cpu_count() or '?'}스레드)",
+             f"메모리 {psutil.virtual_memory().total / 2**30:.0f}GB"]
+    root = "C:\\" if sys.platform == "win32" else "/"
+    try:
+        lines.append(f"저장 공간({root}) {psutil.disk_usage(root).total / 2**30:.0f}GB")
+    except Exception:
+        pass
+    for g in gpu():
+        lines.append(f"그래픽카드 {g['name']} ({g['mem_total']}MB)")
+    lines.append(f"운영체제 {platform.system()} {platform.release()}")
+    return "\n".join(lines)
 
 
 def status_text(gpu=gpu_status) -> str:

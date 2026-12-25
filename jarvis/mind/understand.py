@@ -260,8 +260,10 @@ def system_args(t: str) -> dict | None:
         return {"op": "sleep"}
     if re.search(r"(모니터|화면)\s*(만\s*)?(좀\s*)?(꺼|끄|off)", t, re.I) and not re.search(r"(녹화|잠금|잠가|표시|번역)", t):
         return {"op": "monitor_off"}
-    if re.search(r"(인터넷|와이파이|wifi|네트워크|핑|랙\s*걸|렉\s*걸)\S*\s*(괜찮|상태|느려|느린|끊|어때|확인|재|좋)", t, re.I):
+    if re.search(r"(인터넷|와이파이|wifi|네트워크|핑|랙\s*걸|렉\s*걸)\S*\s*(괜찮|상태|느려|느린|끊|어때|확인|재|좋|연결\s*(돼|되|됐|안|이\s*돼|잘))", t, re.I):
         return {"op": "net"}
+    if re.search(r"(컴퓨터|컴|pc|피씨|내\s*pc|노트북)?\s*(사양|스펙|성능\s*정보)\s*(이|가|을|를|좀)?\s*(알려|보여|뭐|어때|확인|어떻게)", t, re.I):
+        return {"op": "specs"}
     if _SYS_STATUS.search(t):
         return {"op": "status"}
     if _VOL.search(t):
@@ -273,8 +275,9 @@ def system_args(t: str) -> dict | None:
             return {"op": "volume_up", "amount": n}
         if re.search(r"(줄여|내려|작게|낮춰)", t):
             return {"op": "volume_down", "amount": n}
-    if re.fullmatch(r"(노래|음악)\s*(좀\s*)?(꺼|꺼줘|멈춰|멈춰줘|정지|그만)\S*", t.strip().rstrip(".! ")):
-        return {"op": "media_play_pause"}   # '노래 꺼': 재생/멈춤 키 (전에는 '노래' 프로그램을 닫으려 했음)
+    m = re.fullmatch(r"(노래|음악)\s*(좀\s*)?(꺼|꺼줘|멈춰|멈춰줘|정지|그만)\S*", t.strip().rstrip(".! "))
+    if m:   # '노래 꺼'·'정지'·'그만'은 정지 키 (재생/멈춤 키는 멈춰 있으면 오히려 틀어서), '멈춰'는 원래대로 재생/멈춤
+        return {"op": "media_play_pause" if m.group(3).startswith("멈춰") else "media_stop"}
     m = re.fullmatch(r"(소리|볼륨)\s*(가|이)?\s*(너무\s*)?(커|크다|시끄러워|작아|작다|안\s*들려)", t.strip().rstrip(".! "))
     if m:
         return {"op": "volume_down" if re.search(r"(커|크다|시끄러워)", m.group(4)) else "volume_up", "amount": 10}
@@ -441,6 +444,8 @@ def obs_args(t: str) -> dict | None:
         if re.search(r"(상태|중이|하고\s*있)", t):
             return {"op": "status"}
     if "녹화" in t:
+        if re.search(r"(중이|하고\s*있|되고\s*있|상태)", t):
+            return {"op": "status"}   # '녹화 중이야?' (전에는 대화로 갔음)
         if re.search(r"(시작|켜|해줘|해)", t) and not re.search(r"(꺼|끄|종료|끝|멈춰|중지|그만)", t):
             return {"op": "start_record"}
         if re.search(r"(꺼|끄|종료|끝|멈춰|중지|그만)", t):
@@ -2672,6 +2677,13 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     m = re.fullmatch(r"(.{1,12}?)\s*(관련\s*)?(뉴스|소식)\s*(좀)?", t.strip().rstrip("? "))
     if m and not _MAIL.search(t) and not re.search(r"(새\s*소식|무슨|좋은|나쁜|기쁜)", m.group(1)):   # '경제 뉴스', 'IT 뉴스'
         out.update(intent="news", args=news_args(t))
+        return out
+    mc = re.fullmatch(r"(비트코인|이더리움|리플|도지\s*코인|솔라나)\s*(은|이|지금)?\s*(얼마|얼마야|얼마예요|몇\s*원|어때)", t.strip().rstrip("? "))
+    if mc:   # '비트코인 얼마야' (전에는 대화로 갔음): 시세 검색 화면만 엶 (사고팔기는 하지 않음)
+        out.update(intent="search_web", args={"query": f"{mc.group(1)} 시세", "site": "네이버"})
+        return out
+    if re.fullmatch(r"(현관\s*)?문\s*(이|은)?\s*(잘\s*)?(잠겼|잠겨\s*있|잠가져\s*있|열려\s*있|닫혀\s*있)\S*", t.strip().rstrip("? ")):
+        out.update(intent="home", args={"op": "state", "device": "현관문"})   # '문 잠겼어?': 현관문 상태만 봄 (전에는 대화로 갔음)
         return out
     m = re.fullmatch(r"(.{1,15}?)\s*(의\s*)?(가격|주가|시세)\s*(은|이)?\s*(얼마|얼마야|어때|알려\s*줘|알려줘|좀)?", t.strip().rstrip("? "))
     if m and not re.search(r"(환율|달러|엔화|유로)", t):   # '비트코인 가격', '삼성전자 주가': 날마다 바뀌는 값이라 검색 결과 화면을 엶 (지어내지 않음)

@@ -32,7 +32,7 @@ def test_state_words_do_not_move_devices(cfg):
 def test_snooze_music_volume_routes():
     for t in ("10분만 더 잘게", "스누즈", "알람 끄고 10분 뒤에 다시"):
         assert rule_understand(t)["intent"] == "snooze", t
-    assert rule_understand("노래 꺼")["args"]["op"] == "media_play_pause"   # 전에는 '노래' 프로그램을 닫으려 했음
+    assert rule_understand("노래 꺼")["args"]["op"] == "media_stop"   # 전에는 '노래' 프로그램을 닫으려 했음. 93묶음부터 정지 키 (재생/멈춤 키는 멈춰 있으면 틀어서)
     assert rule_understand("소리 너무 커")["args"] == {"op": "volume_down", "amount": 10}
     assert rule_understand("소리 너무 작아")["args"]["op"] == "volume_up"
     assert rule_understand("조용한 음악")["args"]["op"] == "play_search"
