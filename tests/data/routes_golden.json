@@ -1,0 +1,5378 @@
+{
+ "오늘 날씨 어때?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "부산 내일 비 와?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 1
+  }
+ },
+ "오늘 어때?": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "좋은 아침": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "일정 확인하고 그거 a@b.com 으로 메일 보내줘": {
+  "intent": "mail",
+  "args": {
+   "op": "send",
+   "to": "a@b.com",
+   "text": "일정 확인하고 그거 a@b.com 으로 메일 보내줘"
+  }
+ },
+ "컴퓨터 상태 어때": {
+  "intent": "system",
+  "args": {
+   "op": "status"
+  }
+ },
+ "그래픽카드 온도": {
+  "intent": "system",
+  "args": {
+   "op": "status"
+  }
+ },
+ "소리 줄여줘": {
+  "intent": "system",
+  "args": {
+   "op": "volume_down",
+   "amount": 10
+  }
+ },
+ "다음 곡": {
+  "intent": "system",
+  "args": {
+   "op": "media_next"
+  }
+ },
+ "노래 멈춰": {
+  "intent": "system",
+  "args": {
+   "op": "media_play_pause"
+  }
+ },
+ "화면 잠가줘": {
+  "intent": "system",
+  "args": {
+   "op": "lock"
+  }
+ },
+ "크롬 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "크롬"
+  }
+ },
+ "어제 받은 pdf 찾아줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [
+    "pdf"
+   ],
+   "days": 2
+  }
+ },
+ "1번 파일 읽어줘/열어줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "open",
+   "number": 1,
+   "task": "1번 파일 읽어줘/열어줘"
+  }
+ },
+ "복사한 거 번역해줘": {
+  "intent": "clipboard",
+  "args": {
+   "task": "복사한 거 번역해줘"
+  }
+ },
+ "할 일 추가해줘: 장보기": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "장보기"
+  }
+ },
+ "오늘 할 일 뭐야": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false
+  }
+ },
+ "1번 할 일 끝냈어": {
+  "intent": "todo",
+  "args": {
+   "op": "done",
+   "number": 1
+  }
+ },
+ "게임 장면으로 바꿔줘": {
+  "intent": "obs",
+  "args": {
+   "op": "scene",
+   "name": "게임"
+  }
+ },
+ "녹화 시작해줘": {
+  "intent": "obs",
+  "args": {
+   "op": "start_record"
+  }
+ },
+ "방송 켜줘": {
+  "intent": "obs",
+  "args": {
+   "op": "start_stream"
+  }
+ },
+ "마이크 꺼줘": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "마이크"
+  }
+ },
+ "OBS 상태 어때": {
+  "intent": "obs",
+  "args": {
+   "op": "status"
+  }
+ },
+ "인공지능 뉴스 요약해줘": {
+  "intent": "news",
+  "args": {
+   "topic": "인공지능"
+  }
+ },
+ "선택한 글 번역해줘": {
+  "intent": "selection",
+  "args": {
+   "task": "선택한 글 번역해줘"
+  }
+ },
+ "지금 보고 있는 페이지 요약해줘": {
+  "intent": "page",
+  "args": {
+   "task": "지금 보고 있는 페이지 요약해줘"
+  }
+ },
+ "https://… 요약해줘": {
+  "intent": "read_web",
+  "args": {
+   "url": "https://…",
+   "task": "요약해줘"
+  }
+ },
+ "5분 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 300,
+   "label": ""
+  }
+ },
+ "라면 3분 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 180,
+   "label": "라면"
+  }
+ },
+ "내일 오전 7시 알람": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "내일 오전 7시 알람"
+  }
+ },
+ "남은 시간": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "1번 타이머 꺼줘": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 1,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "스샷 찍어줘 버그 화면": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": "버그"
+  }
+ },
+ "저장한 화면 마인크래프트 찾아줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "find",
+   "query": "마인크래프트",
+   "days": null
+  }
+ },
+ "1번 화면 설명해줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "describe",
+   "number": 1,
+   "task": "1번 화면 설명해줘"
+  }
+ },
+ "방송 채팅 보여줘": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "recent"
+  }
+ },
+ "자주 나오는 질문 뭐야": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "faq"
+  }
+ },
+ "채팅 요약해줘": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "summary"
+  }
+ },
+ "채팅 읽어줘/그만 읽어": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "read_off",
+   "what": "chat"
+  }
+ },
+ "디스코드 새 메시지 보여줘": {
+  "intent": "discord",
+  "args": {
+   "op": "recent"
+  }
+ },
+ "디스코드에 방송 시작 알림 보내줘": {
+  "intent": "discord_post",
+  "args": {
+   "op": "announce"
+  }
+ },
+ "디스코드에 '오늘 방송은 9시부터' 보내줘": {
+  "intent": "discord_post",
+  "args": {
+   "op": "say",
+   "message": "오늘 방송은 9시부터"
+  }
+ },
+ "오늘 후원 얼마야": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "donations"
+  }
+ },
+ "후원 읽어줘/그만 읽어": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "read_off",
+   "what": "donation"
+  }
+ },
+ "유튜브 채팅 받아줘 (라이브 주소)": {
+  "intent": "youtube_chat",
+  "args": {
+   "op": "start",
+   "video": ""
+  }
+ },
+ "유튜브 슈퍼챗 보여줘": {
+  "intent": "youtube_chat",
+  "args": {
+   "op": "superchats"
+  }
+ },
+ "유튜브 채팅 요약해줘": {
+  "intent": "youtube_chat",
+  "args": {
+   "op": "summary"
+  }
+ },
+ "지금 하이라이트": {
+  "intent": "highlight",
+  "args": {
+   "op": "mark",
+   "note": ""
+  }
+ },
+ "하이라이트 표시해줘 웃긴 장면": {
+  "intent": "highlight",
+  "args": {
+   "op": "mark",
+   "note": "웃긴 장면"
+  }
+ },
+ "오늘 하이라이트 목록": {
+  "intent": "highlight",
+  "args": {
+   "op": "list"
+  }
+ },
+ "구석 표시 꺼줘/켜줘": {
+  "intent": "overlay",
+  "args": {
+   "op": "off"
+  }
+ },
+ "하이라이트 클립 만들어줘": {
+  "intent": "highlight",
+  "args": {
+   "op": "clip",
+   "day": 0,
+   "vertical": false
+  }
+ },
+ "어제 하이라이트 클립 잘라줘": {
+  "intent": "highlight",
+  "args": {
+   "op": "clip",
+   "day": 1,
+   "vertical": false
+  }
+ },
+ "게임 모드 켜줘/꺼줘/자동": {
+  "intent": "game",
+  "args": {
+   "op": "auto"
+  }
+ },
+ "이건 게임이야/아니야": {
+  "intent": "game",
+  "args": {
+   "op": "not_game"
+  }
+ },
+ "게임 모드야?": {
+  "intent": "game",
+  "args": {
+   "op": "status"
+  }
+ },
+ "마크 서버 접속자 누구야": {
+  "intent": "minecraft",
+  "args": {
+   "op": "players"
+  }
+ },
+ "마크 서버 상태": {
+  "intent": "minecraft",
+  "args": {
+   "op": "status"
+  }
+ },
+ "마크 서버에 /time set day 보내줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "time set day"
+  }
+ },
+ "마크 서버에 \\": {
+  "intent": "minecraft",
+  "args": {
+   "op": "status"
+  }
+ },
+ " 라고 공지해줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방송 요약해줘": {
+  "intent": "stream_report",
+  "args": {}
+ },
+ "하이라이트 쇼츠 만들어줘": {
+  "intent": "highlight",
+  "args": {
+   "op": "clip",
+   "day": 0,
+   "vertical": true
+  }
+ },
+ "세로 클립 잘라줘": {
+  "intent": "highlight",
+  "args": {
+   "op": "clip",
+   "day": 0,
+   "vertical": true
+  }
+ },
+ "시청자 질문에 답 만들어줘": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "answers"
+  }
+ },
+ "3만의 10% 얼마야": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "2의 10제곱": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "10마일은 몇 킬로미터야": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
+  }
+ },
+ "섭씨 30도는 화씨로": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
+  }
+ },
+ "30평은 몇 제곱미터": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
+  }
+ },
+ "오늘 하루 정리해줘": {
+  "intent": "evening",
+  "args": {}
+ },
+ "25분 집중": {
+  "intent": "focus",
+  "args": {
+   "op": "start",
+   "work": 25,
+   "rest": 5,
+   "cycles": 4
+  }
+ },
+ "뽀모도로 시작": {
+  "intent": "focus",
+  "args": {
+   "op": "start",
+   "work": 25,
+   "rest": 5,
+   "cycles": 4
+  }
+ },
+ "50분 집중 10분 휴식 3번": {
+  "intent": "focus",
+  "args": {
+   "op": "start",
+   "work": 50,
+   "rest": 10,
+   "cycles": 3
+  }
+ },
+ "집중 몇 분 남았어": {
+  "intent": "focus",
+  "args": {
+   "op": "status"
+  }
+ },
+ "집중 그만": {
+  "intent": "focus",
+  "args": {
+   "op": "stop"
+  }
+ },
+ "다운로드 폴더 정리해줘": {
+  "intent": "organize",
+  "args": {
+   "op": "downloads",
+   "older_days": 0
+  }
+ },
+ "다운로드 정리 30일 지난 것만": {
+  "intent": "organize",
+  "args": {
+   "op": "downloads",
+   "older_days": 30
+  }
+ },
+ "정리 되돌려줘": {
+  "intent": "organize",
+  "args": {
+   "op": "undo",
+   "older_days": 0
+  }
+ },
+ "D:\\\\dev\\\\TowerCore 플러그인 빌드해줘": {
+  "intent": "plugin",
+  "args": {
+   "op": "build",
+   "folder": "D:\\\\dev\\\\TowerCore"
+  }
+ },
+ "플러그인 빌드해서 서버에 올려줘": {
+  "intent": "plugin",
+  "args": {
+   "op": "both",
+   "folder": ""
+  }
+ },
+ "플러그인 설정 점검해줘": {
+  "intent": "plugin",
+  "args": {
+   "op": "check",
+   "folder": ""
+  }
+ },
+ "D:\\\\dev\\\\TowerCore plugin.yml 확인해줘": {
+  "intent": "plugin",
+  "args": {
+   "op": "check",
+   "folder": "D:\\\\dev\\\\TowerCore"
+  }
+ },
+ "서버 플러그인 목록 보여줘": {
+  "intent": "plugin",
+  "args": {
+   "op": "list"
+  }
+ },
+ "설치된 플러그인 뭐 있어": {
+  "intent": "plugin",
+  "args": {
+   "op": "list"
+  }
+ },
+ "화면 번역해줘": {
+  "intent": "screen_translate",
+  "args": {}
+ },
+ "화면에 있는 영어 번역해줘": {
+  "intent": "screen_translate",
+  "args": {}
+ },
+ "아이유 노래 틀어줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "아이유 노래"
+  }
+ },
+ "로파이 음악 재생해줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "로파이 음악"
+  }
+ },
+ "메모해줘: 내일 장비 점검": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "내일 장비 점검"
+  }
+ },
+ "캠 각도 바꾸기 메모해줘": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "캠 각도 바꾸기"
+  }
+ },
+ "메모 보여줘": {
+  "intent": "memo",
+  "args": {
+   "op": "list"
+  }
+ },
+ "메모에서 장비 찾아줘": {
+  "intent": "memo",
+  "args": {
+   "op": "find",
+   "query": "장비"
+  }
+ },
+ "방송 준비해줘": {
+  "intent": "stream_prep",
+  "args": {}
+ },
+ "방송 점검해줘": {
+  "intent": "stream_prep",
+  "args": {}
+ },
+ "녹화 폴더 용량 얼마나 돼": {
+  "intent": "recordings",
+  "args": {
+   "op": "size",
+   "dest": "",
+   "older_days": 30
+  }
+ },
+ "E:\\\\녹화백업 으로 30일 지난 녹화 옮겨줘": {
+  "intent": "recordings",
+  "args": {
+   "op": "move",
+   "dest": "E:\\\\녹화백업",
+   "older_days": 30
+  }
+ },
+ "남자 목소리로 바꿔줘": {
+  "intent": "voice",
+  "args": {
+   "op": "set",
+   "engine": "edge",
+   "who": "남자"
+  }
+ },
+ "여자 목소리로": {
+  "intent": "voice",
+  "args": {
+   "op": "set",
+   "engine": "edge",
+   "who": "여자"
+  }
+ },
+ "기본 목소리로": {
+  "intent": "voice",
+  "args": {
+   "op": "set",
+   "engine": "windows"
+  }
+ },
+ "더 빠르게 말해": {
+  "intent": "voice",
+  "args": {
+   "op": "speed",
+   "delta": 0.2
+  }
+ },
+ "목소리 목록": {
+  "intent": "voice",
+  "args": {
+   "op": "list"
+  }
+ },
+ "100달러는 몇 원이야": {
+  "intent": "fx",
+  "args": {
+   "text": "100달러는 몇 원이야"
+  }
+ },
+ "달러 환율": {
+  "intent": "fx",
+  "args": {
+   "text": "달러 환율"
+  }
+ },
+ "5만원은 몇 달러야": {
+  "intent": "fx",
+  "args": {
+   "text": "5만원은 몇 달러야"
+  }
+ },
+ "엔화 환율": {
+  "intent": "fx",
+  "args": {
+   "text": "엔화 환율"
+  }
+ },
+ "다음 주 방송 공지 써줘": {
+  "intent": "notice",
+  "args": {
+   "detail": "다음 주 방송 공지 써줘"
+  }
+ },
+ "금요일 휴방 공지 초안": {
+  "intent": "notice",
+  "args": {
+   "detail": "금요일 휴방 공지 초안"
+  }
+ },
+ "방송 시작 루틴 만들어줘: OBS 장면 대기 화면으로 바꾸고, 방송 준비 점검해줘": {
+  "intent": "routine",
+  "args": {
+   "op": "create",
+   "name": "방송 시작",
+   "body": "OBS 장면 대기 화면으로 바꾸고, 방송 준비 점검해줘"
+  }
+ },
+ "방송 시작 루틴 실행해줘": {
+  "intent": "routine",
+  "args": {
+   "op": "run",
+   "name": "방송 시작"
+  }
+ },
+ "루틴 목록": {
+  "intent": "routine",
+  "args": {
+   "op": "list"
+  }
+ },
+ "○○ 루틴 지워줘": {
+  "intent": "routine",
+  "args": {
+   "op": "remove",
+   "name": "○○"
+  }
+ },
+ "D:\\\\dev\\\\TowerCore 백업해줘": {
+  "intent": "backup",
+  "args": {
+   "folder": "D:\\\\dev\\\\TowerCore"
+  }
+ },
+ "플러그인 프로젝트 백업해줘": {
+  "intent": "backup",
+  "args": {
+   "folder": ""
+  }
+ },
+ "오늘 내가 뭐 했어": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 0
+  }
+ },
+ "아까 뭐 하고 있었지": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 0
+  }
+ },
+ "크리스마스까지 며칠 남았어": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "오늘부터 100일 뒤는 언제야": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "2026년 3월 1일부터 오늘까지 며칠": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "크리스마스 D-10": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "설날까지 며칠 남았어": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "추석은 언제야": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "https://... QR 코드 만들어줘": {
+  "intent": "qr",
+  "args": {
+   "data": "https://...",
+   "clipboard": false
+  }
+ },
+ "클립보드 주소 큐알 코드로 만들어줘": {
+  "intent": "qr",
+  "args": {
+   "data": "",
+   "clipboard": true
+  }
+ },
+ "화면 글자 복사해줘": {
+  "intent": "screen_copy",
+  "args": {}
+ },
+ "OBS 켜지면 방송 시작 루틴 해줘": {
+  "intent": "routine",
+  "args": {
+   "op": "trigger",
+   "program": "OBS",
+   "name": "방송 시작"
+  }
+ },
+ "자동 루틴 목록": {
+  "intent": "routine",
+  "args": {
+   "op": "triggers"
+  }
+ },
+ "OBS 켜지면 방송 시작 루틴 하지 마": {
+  "intent": "routine",
+  "args": {
+   "op": "untrigger",
+   "program": "OBS",
+   "name": "방송 시작"
+  }
+ },
+ "인터넷 괜찮아?": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "와이파이 느려": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "방송 렉 걸려 인터넷 확인해줘": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "1시간 뒤 컴퓨터 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 60
+  }
+ },
+ "30분 뒤 PC 재시작해줘": {
+  "intent": "system",
+  "args": {
+   "op": "restart",
+   "minutes": 30
+  }
+ },
+ "컴퓨터 끄기 취소": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown_cancel"
+  }
+ },
+ "내일 빈 시간 언제야": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "다음 주 언제 시간 비어": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "https://... 바뀌면 알려줘": {
+  "intent": "pagewatch",
+  "args": {
+   "op": "add",
+   "url": "https://...",
+   "hours": 3
+  }
+ },
+ "6시간마다": {
+  "intent": "schedule",
+  "args": {
+   "every": "min:360",
+   "text": "",
+   "kind": "remind"
+  }
+ },
+ "페이지 감시 목록": {
+  "intent": "pagewatch",
+  "args": {
+   "op": "list",
+   "url": "",
+   "hours": 3
+  }
+ },
+ "D:\\\\녹화\\\\a.mp4 mp3로 바꿔줘": {
+  "intent": "convert",
+  "args": {
+   "path": "D:\\\\녹화\\\\a.mp4",
+   "fmt": "mp3"
+  }
+ },
+ "썸네일.png jpg로 바꿔줘": {
+  "intent": "convert",
+  "args": {
+   "path": "썸네일.png",
+   "fmt": "jpg",
+   "find": true
+  }
+ },
+ "D:\\\\사진\\\\방송 화면.png 썸네일 크기로 맞춰줘": {
+  "intent": "thumbnail",
+  "args": {
+   "path": "D:\\\\사진\\\\방송 화면.png",
+   "shorts": false
+  }
+ },
+ "D:\\\\사진\\\\a.png 쇼츠 썸네일로 만들어줘": {
+  "intent": "thumbnail",
+  "args": {
+   "path": "D:\\\\사진\\\\a.png",
+   "shorts": true
+  }
+ },
+ "스팀에서 배그 켜줘": {
+  "intent": "steam",
+  "args": {
+   "op": "run",
+   "name": "배그"
+  }
+ },
+ "스팀 게임 목록": {
+  "intent": "steam",
+  "args": {
+   "op": "list"
+  }
+ },
+ "다운로드 끝나면 알려줘": {
+  "intent": "downloads",
+  "args": {
+   "op": "start"
+  }
+ },
+ "방송용 창 배치 저장해줘": {
+  "intent": "window_layout",
+  "args": {
+   "op": "save",
+   "name": "방송"
+  }
+ },
+ "방송용 창 배치로 돌려줘": {
+  "intent": "window_layout",
+  "args": {
+   "op": "restore",
+   "name": "방송"
+  }
+ },
+ "램 많이 먹는 거 뭐야": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "ram"
+  }
+ },
+ "뭐가 컴퓨터 느리게 해": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "both"
+  }
+ },
+ "D:\\\\녹화\\\\오늘 압축해줘": {
+  "intent": "files",
+  "args": {
+   "op": "zip",
+   "path": "D:\\\\녹화\\\\오늘"
+  }
+ },
+ "D:\\\\받은\\\\자료.zip 풀어줘": {
+  "intent": "files",
+  "args": {
+   "op": "unzip",
+   "path": "D:\\\\받은\\\\자료.zip"
+  }
+ },
+ "D 드라이브에서 큰 파일 찾아줘": {
+  "intent": "files",
+  "args": {
+   "op": "big",
+   "path": "D:\\"
+  }
+ },
+ "D:\\\\녹화에서 같은 파일 찾아줘": {
+  "intent": "files",
+  "args": {
+   "op": "dupes",
+   "path": "D:\\\\녹화"
+  }
+ },
+ "D:\\\\사진\\\\a.png 50% 줄여줘": {
+  "intent": "files",
+  "args": {
+   "op": "resize",
+   "path": "D:\\\\사진\\\\a.png",
+   "percent": 50,
+   "width": null
+  }
+ },
+ "썸네일.png 가로 1280으로 줄여줘": {
+  "intent": "files",
+  "args": {
+   "op": "resize",
+   "path": "썸네일.png",
+   "find": true,
+   "percent": null,
+   "width": 1280
+  }
+ },
+ "가로 640으로 줄여줘": {
+  "intent": "files",
+  "args": {
+   "op": "resize",
+   "path": "",
+   "percent": null,
+   "width": 640
+  }
+ },
+ "화면 30초 녹화해줘": {
+  "intent": "screen_record",
+  "args": {
+   "op": "start",
+   "seconds": 30
+  }
+ },
+ "화면 녹화 그만": {
+  "intent": "screen_record",
+  "args": {
+   "op": "stop"
+  }
+ },
+ "모니터 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "monitor_off"
+  }
+ },
+ "이번 주 정리해줘": {
+  "intent": "weekly",
+  "args": {}
+ },
+ "이번 주 방송 일정표 만들어줘": {
+  "intent": "schedule_image",
+  "args": {}
+ },
+ "1부터 100 중에 뽑아줘": {
+  "intent": "random",
+  "args": {
+   "op": "number",
+   "lo": 1,
+   "hi": 100
+  }
+ },
+ "짜장, 짬뽕, 볶음밥 중에 골라줘": {
+  "intent": "random",
+  "args": {
+   "op": "pick",
+   "items": "짜장, 짬뽕, 볶음밥"
+  }
+ },
+ "룰렛 돌려줘: 벌칙, 노래, 춤": {
+  "intent": "random",
+  "args": {
+   "op": "pick",
+   "items": "벌칙, 노래, 춤"
+  }
+ },
+ "주사위 2개 굴려줘": {
+  "intent": "random",
+  "args": {
+   "op": "dice",
+   "n": 2
+  }
+ },
+ "동전 던져줘": {
+  "intent": "random",
+  "args": {
+   "op": "coin"
+  }
+ },
+ "복사 기록 켜줘": {
+  "intent": "cliphist",
+  "args": {
+   "op": "on",
+   "n": 0
+  }
+ },
+ "아까 복사한 거 보여줘": {
+  "intent": "cliphist",
+  "args": {
+   "op": "show",
+   "n": 0
+  }
+ },
+ "복사 기록 2번 다시 복사해줘": {
+  "intent": "cliphist",
+  "args": {
+   "op": "copy",
+   "n": 2
+  }
+ },
+ "상용구 저장해줘: 방송 인사말 = 안녕하세요": {
+  "intent": "snippet",
+  "args": {
+   "op": "save",
+   "name": "방송 인사말",
+   "body": "안녕하세요"
+  }
+ },
+ "방송 인사말 붙여넣어줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "복사한 글 글자 수 세줘": {
+  "intent": "charcount",
+  "args": {
+   "clipboard": true,
+   "text": ""
+  }
+ },
+ "안녕하세요\\": {
+  "intent": "chat",
+  "args": {}
+ },
+ "일본은 지금 몇 시야": {
+  "intent": "worldtime",
+  "args": {
+   "text": "일본은 지금 몇 시야"
+  }
+ },
+ "뉴욕 오후 3시는 한국 몇 시야": {
+  "intent": "worldtime",
+  "args": {
+   "text": "뉴욕 오후 3시는 한국 몇 시야"
+  }
+ },
+ "방송 제목 오늘은 마크 탐험으로 바꿔줘": {
+  "intent": "live_setting",
+  "args": {
+   "op": "set",
+   "field": "title",
+   "value": "오늘은 마크 탐험"
+  }
+ },
+ "방송 카테고리 마인크래프트로 바꿔줘": {
+  "intent": "live_setting",
+  "args": {
+   "op": "set",
+   "field": "category",
+   "value": "마인크래프트"
+  }
+ },
+ "방송 태그 마크, 천마로 바꿔줘": {
+  "intent": "live_setting",
+  "args": {
+   "op": "set",
+   "field": "tags",
+   "value": "마크, 천마"
+  }
+ },
+ "방송 제목 뭐야": {
+  "intent": "live_setting",
+  "args": {
+   "op": "get"
+  }
+ },
+ "채팅창에 '잠깐 쉴게요' 보내줘": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "send",
+   "message": "잠깐 쉴게요"
+  }
+ },
+ "채팅 공지 올려줘: 오늘은 마크": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "notice",
+   "message": "오늘은 마크"
+  }
+ },
+ "슬로우 모드 10초로 해줘": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "set",
+   "chatSlowModeSec": 10
+  }
+ },
+ "팔로워만 채팅하게 해줘": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "set",
+   "chatAvailableGroup": "FOLLOWER"
+  }
+ },
+ "채팅 설정 보여줘": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "settings"
+  }
+ },
+ "채팅 3번 가려줘": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "blind",
+   "n": 3,
+   "nick": ""
+  }
+ },
+ "○○ 채팅 가려줘": {
+  "intent": "chzzk_chat",
+  "args": {
+   "op": "blind",
+   "n": 0,
+   "nick": "○○"
+  }
+ },
+ "내 채널 팔로워 몇 명이야": {
+  "intent": "chzzk_channel",
+  "args": {
+   "op": "count"
+  }
+ },
+ "최근 팔로워 누구야": {
+  "intent": "chzzk_channel",
+  "args": {
+   "op": "followers"
+  }
+ },
+ "구독자 몇 명이야": {
+  "intent": "chzzk_channel",
+  "args": {
+   "op": "subscribers"
+  }
+ },
+ "유튜브 구독자 몇 명이야": {
+  "intent": "youtube_stats",
+  "args": {
+   "op": "subs"
+  }
+ },
+ "최근 영상 조회수 알려줘": {
+  "intent": "youtube_stats",
+  "args": {
+   "op": "videos"
+  }
+ },
+ "원격 켜기 등록해줘: 방송용 PC = 00:11:22:33:44:55": {
+  "intent": "wol",
+  "args": {
+   "op": "add",
+   "name": "방송용 PC",
+   "mac": "00:11:22:33:44:55"
+  }
+ },
+ "방송용 PC 켜줘": {
+  "intent": "wol",
+  "args": {
+   "op": "wake",
+   "name": "방송용 PC"
+  }
+ },
+ "play.example.kr 마크 서버 몇 명 접속해 있어": {
+  "intent": "minecraft",
+  "args": {
+   "op": "players",
+   "host": "play.example.kr",
+   "port": null
+  }
+ },
+ "마크 서버 로그 에러 보여줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "log"
+  }
+ },
+ "어제 마크 서버 로그 보여줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "log",
+   "day": 1
+  }
+ },
+ "마크 서버 렉 걸린 기록 있어?": {
+  "intent": "minecraft",
+  "args": {
+   "op": "log"
+  }
+ },
+ "마크 서버 에러 생기면 알려줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "logwatch_on"
+  }
+ },
+ "마크 서버 에러 알림 그만": {
+  "intent": "minecraft",
+  "args": {
+   "op": "logwatch_off"
+  }
+ },
+ "마크 서버 월드 백업해줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "backup"
+  }
+ },
+ "마크 백업 목록": {
+  "intent": "minecraft",
+  "args": {
+   "op": "backup_list"
+  }
+ },
+ "자빅스 문제 보여줘": {
+  "intent": "zabbix",
+  "args": {
+   "op": "show",
+   "min": 0
+  }
+ },
+ "자빅스 심각한 문제 있어?": {
+  "intent": "zabbix",
+  "args": {
+   "op": "show",
+   "min": 4
+  }
+ },
+ "자빅스 문제 생기면 알려줘": {
+  "intent": "zabbix",
+  "args": {
+   "op": "watch_on"
+  }
+ },
+ "자빅스 알림 그만": {
+  "intent": "zabbix",
+  "args": {
+   "op": "watch_off"
+  }
+ },
+ "나에 대해 뭐 기억해?": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
+  }
+ },
+ "생일 관련 기억 보여줘": {
+  "intent": "memory_view",
+  "args": {
+   "query": "생일",
+   "fixed": false
+  }
+ },
+ "3번 기억 '내 생일은 3월 5일'로 고쳐줘": {
+  "intent": "memory_fix",
+  "args": {
+   "number": 3,
+   "text": "내 생일은 3월 5일"
+  }
+ },
+ "생일 기억 3월 5일로 고쳐줘": {
+  "intent": "memory_fix",
+  "args": {
+   "query": "생일",
+   "text": "3월 5일"
+  }
+ },
+ "고친 기억 보여줘": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": true
+  }
+ },
+ "아까 한 거 다시 해줘": {
+  "intent": "agent_redo",
+  "args": {}
+ },
+ "내일 치과 일정 4시로 옮겨줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "내일 치과 일정 4시로 옮겨줘",
+   "src": "내일 치과 일정",
+   "dst": "4시"
+  }
+ },
+ "치과 약속 모레 오후 3시로 바꿔줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "치과 약속 모레 오후 3시로 바꿔줘",
+   "src": "치과 약속",
+   "dst": "모레 오후 3시"
+  }
+ },
+ "회의 일정 금요일로 미뤄줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "회의 일정 금요일로 미뤄줘",
+   "src": "회의 일정",
+   "dst": "금요일"
+  }
+ },
+ "생일 잊어줘": {
+  "intent": "forget",
+  "args": {
+   "what": "생일"
+  }
+ },
+ "2번 기억 잊어줘": {
+  "intent": "forget",
+  "args": {
+   "what": "2번 기억"
+  }
+ },
+ "잊은 기억 보여줘": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false,
+   "hidden": true
+  }
+ },
+ "1번 기억 다시 살려줘": {
+  "intent": "memory_restore",
+  "args": {
+   "number": 1
+  }
+ },
+ "2번 메일 첨부 파일 저장해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "attach_save",
+   "number": 2,
+   "only": ""
+  }
+ },
+ "첨부 파일 받아줘": {
+  "intent": "mail",
+  "args": {
+   "op": "attach_save",
+   "number": 0,
+   "only": ""
+  }
+ },
+ "3번 메일 첨부 견적서.pdf만 저장해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "attach_save",
+   "number": 3,
+   "only": "견적서.pdf"
+  }
+ },
+ "앞으로 대답은 짧게 해줘": {
+  "intent": "style",
+  "args": {
+   "length": "short"
+  }
+ },
+ "이제부터 자세하게 말해줘": {
+  "intent": "style",
+  "args": {
+   "length": "long"
+  }
+ },
+ "반말로 해줘": {
+  "intent": "style",
+  "args": {
+   "speech": "banmal"
+  }
+ },
+ "존댓말로 해줘": {
+  "intent": "style",
+  "args": {
+   "speech": "jondae"
+  }
+ },
+ "말투 설정 보여줘": {
+  "intent": "style",
+  "args": {
+   "show": true
+  }
+ },
+ "말투 원래대로 해줘": {
+  "intent": "style",
+  "args": {
+   "reset": true
+  }
+ },
+ "30분 뒤에 거실 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "delay_min": 30,
+   "command": "거실 불 꺼줘"
+  }
+ },
+ "1시간 후에 에어컨 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null,
+   "delay_min": 60,
+   "command": "에어컨 꺼줘"
+  }
+ },
+ "10분 있다가 현관 도어락 잠가줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "현관 도어락",
+   "action": "off",
+   "value": null,
+   "delay_min": 10,
+   "command": "현관 도어락 잠가줘"
+  }
+ },
+ "외출 모드 켜줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "외출 모드"
+  }
+ },
+ "방금 말한 거 기억해줘": {
+  "intent": "remember",
+  "args": {
+   "fact": "방금 말한 거"
+  }
+ },
+ "그거 기억해줘": {
+  "intent": "remember",
+  "args": {
+   "fact": "그거"
+  }
+ },
+ "아까 멈춘 거 이어서 해줘": {
+  "intent": "agent_resume",
+  "args": {}
+ },
+ "하다 만 거 마저 해줘": {
+  "intent": "agent_resume",
+  "args": {}
+ },
+ "아까 하던 거 이어서 해줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "회의 30분 전에 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "remind_before",
+   "minutes": 30,
+   "src": "회의",
+   "text": "회의 30분 전에 알려줘"
+  }
+ },
+ "내일 치과 1시간 전에 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "remind_before",
+   "minutes": 60,
+   "src": "내일 치과",
+   "text": "내일 치과 1시간 전에 알려줘"
+  }
+ },
+ "다음 주 화요일 비어 있어?": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "내일 오후 비어 있어?": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "화면에서 저장 단추 어디 있어?": {
+  "intent": "screen_locate",
+  "args": {
+   "name": "저장"
+  }
+ },
+ "로그인 버튼 어디야": {
+  "intent": "screen_locate",
+  "args": {
+   "name": "로그인"
+  }
+ },
+ "화면에서 설정 버튼 찾아줘": {
+  "intent": "screen_locate",
+  "args": {
+   "name": "설정"
+  }
+ },
+ "안 읽은 메일 다 읽음 표시해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "mark",
+   "seen": true,
+   "number": 0,
+   "all": true
+  }
+ },
+ "2번 메일 읽음으로 해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "mark",
+   "seen": true,
+   "number": 2,
+   "all": false
+  }
+ },
+ "2번 메일 안 읽음으로 해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "mark",
+   "seen": false,
+   "number": 2,
+   "all": false
+  }
+ },
+ "김팀장 메일 왔어?": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "김팀장"
+  }
+ },
+ "쿠팡에서 온 메일 있어?": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "쿠팡"
+  }
+ },
+ "거실 불 언제 켰어?": {
+  "intent": "home",
+  "args": {
+   "op": "history",
+   "device": "거실 불",
+   "ask": "on"
+  }
+ },
+ "현관문 언제 닫혔어?": {
+  "intent": "home",
+  "args": {
+   "op": "history",
+   "device": "현관문",
+   "ask": "off"
+  }
+ },
+ "에어컨 몇 시간 켜져 있었어?": {
+  "intent": "home",
+  "args": {
+   "op": "history",
+   "device": "에어컨",
+   "ask": "duration"
+  }
+ },
+ "내가 좋아하는 거 뭐야?": {
+  "intent": "memory_view",
+  "args": {
+   "query": "좋아",
+   "fixed": false
+  }
+ },
+ "나 뭐 좋아해?": {
+  "intent": "memory_view",
+  "args": {
+   "query": "좋아",
+   "fixed": false
+  }
+ },
+ "나 뭐 싫어해?": {
+  "intent": "memory_view",
+  "args": {
+   "query": "싫어",
+   "fixed": false
+  }
+ },
+ "다시 말해줘": {
+  "intent": "repeat",
+  "args": {}
+ },
+ "아까 그 얘기 다시 해줘": {
+  "intent": "repeat",
+  "args": {}
+ },
+ "방금 대답 다시 말해줘": {
+  "intent": "repeat",
+  "args": {}
+ },
+ "이 창 최대화해줘": {
+  "intent": "window_snap",
+  "args": {
+   "how": "max",
+   "name": ""
+  }
+ },
+ "크롬 창 왼쪽 반으로": {
+  "intent": "window_snap",
+  "args": {
+   "how": "left",
+   "name": "크롬"
+  }
+ },
+ "메모장 창 최소화해줘": {
+  "intent": "window_snap",
+  "args": {
+   "how": "min",
+   "name": "메모장"
+  }
+ },
+ "창 원래대로 해줘": {
+  "intent": "window_snap",
+  "args": {
+   "how": "restore",
+   "name": ""
+  }
+ },
+ "내일 첫 일정 몇 시야": {
+  "intent": "calendar",
+  "args": {
+   "op": "first",
+   "text": "내일 첫 일정 몇 시야"
+  }
+ },
+ "오늘 일정 끝나는 시간 언제야": {
+  "intent": "calendar",
+  "args": {
+   "op": "last",
+   "text": "오늘 일정 끝나는 시간 언제야"
+  }
+ },
+ "오늘 마지막 일정 뭐야": {
+  "intent": "calendar",
+  "args": {
+   "op": "last",
+   "text": "오늘 마지막 일정 뭐야"
+  }
+ },
+ "알림 미뤄줘": {
+  "intent": "snooze",
+  "args": {
+   "minutes": 10
+  }
+ },
+ "방금 알림 10분 뒤에 다시 알려줘": {
+  "intent": "snooze",
+  "args": {
+   "minutes": 10
+  }
+ },
+ "5분 뒤에 다시 알려줘": {
+  "intent": "snooze",
+  "args": {
+   "minutes": 5
+  }
+ },
+ "어제 보낸 메일 뭐야": {
+  "intent": "mail",
+  "args": {
+   "op": "sent",
+   "days": 2
+  }
+ },
+ "보낸 메일함 보여줘": {
+  "intent": "mail",
+  "args": {
+   "op": "sent",
+   "days": 7
+  }
+ },
+ "스탠드 밝기 올려줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "스탠드",
+   "action": "brightness_step",
+   "value": 20
+  }
+ },
+ "거실 불 좀 어둡게 해줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness_step",
+   "value": -20
+  }
+ },
+ "에어컨 온도 올려줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temp_step",
+   "value": 1
+  }
+ },
+ "에어컨 좀 시원하게 해줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temp_step",
+   "value": -1
+  }
+ },
+ "화면 밝기 낮춰줘": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "step": -20
+  }
+ },
+ "모니터 밝기 50%로 해줘": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 50
+  }
+ },
+ "화면 밝기 몇이야": {
+  "intent": "system",
+  "args": {
+   "op": "brightness"
+  }
+ },
+ "내 생일 기억해?": {
+  "intent": "memory_view",
+  "args": {
+   "query": "생일",
+   "fixed": false
+  }
+ },
+ "고양이 이름 기억해?": {
+  "intent": "memory_view",
+  "args": {
+   "query": "고양이 이름",
+   "fixed": false
+  }
+ },
+ "오늘 뭐 했는지 기억해?": {
+  "intent": "activity",
+  "args": {}
+ },
+ "어제 한 얘기 기억나?": {
+  "intent": "recall",
+  "args": {
+   "text": "어제 한 얘기 기억나?"
+  }
+ },
+ "너 뭐 할 수 있어?": {
+  "intent": "help",
+  "args": {}
+ },
+ "도움말": {
+  "intent": "help",
+  "args": {}
+ },
+ "자비스 할 수 있는 거 알려줘": {
+  "intent": "help",
+  "args": {}
+ },
+ "알림 뭐 있어": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "예약 목록 보여줘": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "내일 일정 중에 회의만 보여줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "word": "회의",
+   "text": "내일 일정 중에 회의만 보여줘"
+  }
+ },
+ "이번 주 회의 몇 개야": {
+  "intent": "calendar",
+  "args": {
+   "op": "count",
+   "word": "회의",
+   "text": "이번 주 회의 몇 개야"
+  }
+ },
+ "내일 일정 몇 개야": {
+  "intent": "calendar",
+  "args": {
+   "op": "count",
+   "word": "",
+   "text": "내일 일정 몇 개야"
+  }
+ },
+ "엔터 쳐줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "enter",
+   "label": "엔터",
+   "app": ""
+  }
+ },
+ "esc 눌러줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "esc",
+   "label": "Esc",
+   "app": ""
+  }
+ },
+ "탭 눌러줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "tab",
+   "label": "탭",
+   "app": ""
+  }
+ },
+ "뒤로 가기": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "alt+left",
+   "label": "뒤로 가기",
+   "app": ""
+  }
+ },
+ "앞으로 가기": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "alt+right",
+   "label": "앞으로 가기",
+   "app": ""
+  }
+ },
+ "페이지 맨 위로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+home",
+   "label": "맨 위로",
+   "app": ""
+  }
+ },
+ "크롬에서 뒤로 가줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "alt+left",
+   "label": "뒤로 가기",
+   "app": "크롬"
+  }
+ },
+ "이번 달 일정 보여줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "이번 달 일정 보여줘"
+  }
+ },
+ "다음 달 일정": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "다음 달 일정"
+  }
+ },
+ "크리스마스에 일정 있어?": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "크리스마스에 일정 있어?"
+  }
+ },
+ "설날 일정": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "설날 일정"
+  }
+ },
+ "이번 주말에 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "이번 주말 일정"
+  }
+ },
+ "앞으로 거실 불을 큰 불이라고 부를게": {
+  "intent": "nickname",
+  "args": {
+   "op": "set",
+   "alias": "큰 불",
+   "target": "거실 불"
+  }
+ },
+ "크롬을 인터넷이라고 부를게": {
+  "intent": "nickname",
+  "args": {
+   "op": "set",
+   "alias": "인터넷",
+   "target": "크롬"
+  }
+ },
+ "별명 뭐 있어": {
+  "intent": "nickname",
+  "args": {
+   "op": "list"
+  }
+ },
+ "큰 불 별명 빼줘": {
+  "intent": "nickname",
+  "args": {
+   "op": "remove",
+   "alias": "큰 불"
+  }
+ },
+ "이 창 닫아줘": {
+  "intent": "window_snap",
+  "args": {
+   "how": "close",
+   "name": ""
+  }
+ },
+ "지금 창 닫아줘": {
+  "intent": "window_snap",
+  "args": {
+   "how": "close",
+   "name": ""
+  }
+ },
+ "다음 치과 언제야": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "치과",
+   "text": "다음 치과 언제야"
+  }
+ },
+ "치과 일정 언제야": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "치과",
+   "text": "치과 일정 언제야"
+  }
+ },
+ "팀 회의 언제 있어?": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "팀 회의",
+   "text": "팀 회의 언제 있어?"
+  }
+ },
+ "집에 켜진 거 뭐야": {
+  "intent": "home",
+  "args": {
+   "op": "list",
+   "on_only": true
+  }
+ },
+ "지금 켜져 있는 기기 뭐 있어": {
+  "intent": "home",
+  "args": {
+   "op": "list",
+   "on_only": true
+  }
+ },
+ "현관문 잠겼어?": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "현관문"
+  }
+ },
+ "에어컨 꺼져 있으면 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null,
+   "if_state": "off"
+  }
+ },
+ "거실 불 켜져 있으면 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "if_state": "on"
+  }
+ },
+ "방금 한 거 되돌려줘": {
+  "intent": "home",
+  "args": {
+   "op": "undo",
+   "expect": "",
+   "device": ""
+  }
+ },
+ "방금 켠 불 다시 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "undo",
+   "expect": "on",
+   "device": "불"
+  }
+ },
+ "되돌려줘": {
+  "intent": "home",
+  "args": {
+   "op": "undo",
+   "expect": ""
+  }
+ },
+ "요즘 나 뭐 많이 시켰어": {
+  "intent": "usage_stats",
+  "args": {
+   "days": 7
+  }
+ },
+ "내가 자주 시키는 거 뭐야": {
+  "intent": "usage_stats",
+  "args": {
+   "days": 7
+  }
+ },
+ "오늘 나랑 무슨 얘기 했어": {
+  "intent": "recall",
+  "args": {
+   "text": "오늘 나랑 무슨 얘기 했어"
+  }
+ },
+ "어제 무슨 얘기 나눴어": {
+  "intent": "recall",
+  "args": {
+   "text": "어제 무슨 얘기 나눴어"
+  }
+ },
+ "화면 확대해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+oem_plus",
+   "label": "돋보기 확대",
+   "app": ""
+  }
+ },
+ "돋보기 켜줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+oem_plus",
+   "label": "돋보기 확대",
+   "app": ""
+  }
+ },
+ "화면 축소해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+oem_minus",
+   "label": "돋보기 축소",
+   "app": ""
+  }
+ },
+ "돋보기 꺼줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+esc",
+   "label": "돋보기 끄기",
+   "app": ""
+  }
+ },
+ "글자 크게 해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_plus",
+   "label": "글자 크게",
+   "app": ""
+  }
+ },
+ "글자 작게 해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_minus",
+   "label": "글자 작게",
+   "app": ""
+  }
+ },
+ "글자 원래대로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+0",
+   "label": "글자 원래 크기",
+   "app": ""
+  }
+ },
+ "메일 몇 개 왔어": {
+  "intent": "mail",
+  "args": {
+   "op": "count",
+   "name": "",
+   "today": false,
+   "unread_only": true
+  }
+ },
+ "안 읽은 메일 몇 개야": {
+  "intent": "mail",
+  "args": {
+   "op": "count",
+   "name": "",
+   "today": false,
+   "unread_only": true
+  }
+ },
+ "오늘 메일 몇 통 왔어": {
+  "intent": "mail",
+  "args": {
+   "op": "count",
+   "name": "",
+   "today": true,
+   "unread_only": false
+  }
+ },
+ "김팀장한테 온 메일 몇 개야": {
+  "intent": "mail",
+  "args": {
+   "op": "count",
+   "name": "김팀장",
+   "today": false,
+   "unread_only": false
+  }
+ },
+ "지금 앞에 있는 창 뭐야": {
+  "intent": "window_list",
+  "args": {
+   "front": true
+  }
+ },
+ "열린 창 뭐 있어": {
+  "intent": "window_list",
+  "args": {
+   "front": false
+  }
+ },
+ "방금 뭐 시켰지": {
+  "intent": "last_commands",
+  "args": {
+   "n": 3
+  }
+ },
+ "내가 마지막으로 시킨 거 뭐야": {
+  "intent": "last_commands",
+  "args": {
+   "n": 3
+  }
+ },
+ "거실 불 10시에 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798236000,
+   "command": "거실 불 꺼줘"
+  }
+ },
+ "밤 10시에 거실 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798236000,
+   "command": "거실 불 꺼줘"
+  }
+ },
+ "내일 아침 7시 반에 거실 불 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null,
+   "at_ts": 1798270200,
+   "command": "거실 불 켜줘"
+  }
+ },
+ "오늘 남은 일정": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "after_now": true,
+   "text": "오늘 남은 일정"
+  }
+ },
+ "지금 진행 중인 일정 뭐야": {
+  "intent": "calendar",
+  "args": {
+   "op": "now",
+   "text": "지금 진행 중인 일정 뭐야"
+  }
+ },
+ "다음 회의까지 얼마나 남았어": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "회의",
+   "remain": true,
+   "text": "다음 회의까지 얼마나 남았어"
+  }
+ },
+ "어제 온 메일 보여줘": {
+  "intent": "mail",
+  "args": {
+   "op": "day",
+   "when": "yesterday"
+  }
+ },
+ "오늘 온 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "day",
+   "when": "today"
+  }
+ },
+ "이번 주 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "day",
+   "when": "week"
+  }
+ },
+ "메일 확인해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "recent",
+   "unread_only": true
+  }
+ },
+ "2번 메일 첨부 파일 뭐야": {
+  "intent": "mail",
+  "args": {
+   "op": "attach_list",
+   "number": 2
+  }
+ },
+ "뭐 배웠어": {
+  "intent": "learned",
+  "args": {}
+ },
+ "네가 배운 거 뭐야": {
+  "intent": "learned",
+  "args": {}
+ },
+ "내가 고쳐준 거 뭐야": {
+  "intent": "learned",
+  "args": {}
+ },
+ "조금만 내려줘": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": -2
+  }
+ },
+ "많이 내려줘": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": -15
+  }
+ },
+ "조금 올려줘": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": 2
+  }
+ },
+ "오른쪽으로 스크롤": {
+  "intent": "act",
+  "args": {
+   "op": "hscroll",
+   "amount": 5
+  }
+ },
+ "거실 불 50%로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 50
+  }
+ },
+ "거실 불 빨간색으로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "color",
+   "value": "red"
+  }
+ },
+ "안방 불 따뜻한 색으로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "안방 불",
+   "action": "color_temp",
+   "value": 2700
+  }
+ },
+ "내 차는 소나타야": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "내 차는 소나타야",
+   "subject": "내 차"
+  }
+ },
+ "아니 내 차는 소나타야": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "내 차는 소나타야",
+   "subject": "내 차"
+  }
+ },
+ "내 차는 아반떼": {
+  "intent": "chat",
+  "args": {}
+ },
+ "내가 좋아하는 색은 파랑이야": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "내가 좋아하는 색은 파랑이야",
+   "subject": "내가 좋아하는 색"
+  }
+ },
+ "지금 몇 시야": {
+  "intent": "clock",
+  "args": {}
+ },
+ "오늘 무슨 요일이야": {
+  "intent": "clock",
+  "args": {}
+ },
+ "오늘 며칠이야": {
+  "intent": "clock",
+  "args": {}
+ },
+ "알림 다 취소해줘": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": true,
+   "label": "",
+   "day": ""
+  }
+ },
+ "2번 알림 취소": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 2,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "알람 다 꺼줘": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": true,
+   "label": "",
+   "day": ""
+  }
+ },
+ "거실 불 밝게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness_step",
+   "value": 20
+  }
+ },
+ "거실 불 30분 동안 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null,
+   "for_min": 30
+  }
+ },
+ "에어컨 몇 도로 돼 있어": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "에어컨"
+  }
+ },
+ "다음 주 회의 다 보여줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "word": "회의",
+   "text": "다음 주 회의 다 보여줘"
+  }
+ },
+ "이번 주 일정 몇 시간이야": {
+  "intent": "calendar",
+  "args": {
+   "op": "hours",
+   "text": "이번 주 일정 몇 시간이야"
+  }
+ },
+ "치과 일정 취소해줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "치과 일정 취소해줘"
+  }
+ },
+ "견적서 들어간 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "search",
+   "query": "견적서"
+  }
+ },
+ "중요한 메일 있어?": {
+  "intent": "mail",
+  "args": {
+   "op": "flagged"
+  }
+ },
+ "최근 메일 5개만": {
+  "intent": "mail",
+  "args": {
+   "op": "recent",
+   "unread_only": false,
+   "limit": 5
+  }
+ },
+ "메모장 열고 안녕 써줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_type",
+   "target": "메모장",
+   "text": "안녕"
+  }
+ },
+ "유튜브 틀어줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "유튜브"
+  }
+ },
+ "창 전환": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "alt+tab",
+   "label": "창 전환",
+   "app": ""
+  }
+ },
+ "바탕화면 보여줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+d",
+   "label": "바탕 화면 보기",
+   "app": ""
+  }
+ },
+ "어제 뭐 했어": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 1
+  }
+ },
+ "음소거": {
+  "intent": "system",
+  "args": {
+   "op": "mute"
+  }
+ },
+ "컴퓨터 절전": {
+  "intent": "system",
+  "args": {
+   "op": "sleep"
+  }
+ },
+ "너 이름 뭐야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "잘 자": {
+  "intent": "chat",
+  "args": {}
+ },
+ "에어컨 1도 올려": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temp_step",
+   "value": 1
+  }
+ },
+ "에어컨 2도 내려줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temp_step",
+   "value": -2
+  }
+ },
+ "에어컨 꺼져 있어?": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "에어컨"
+  }
+ },
+ "거실 불이랑 안방 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불이랑 안방 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "거실하고 안방 불 다 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실하고 안방 불 다",
+   "action": "on",
+   "value": null
+  }
+ },
+ "내일 오후에 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "내일 오후 일정"
+  }
+ },
+ "팀 회의 몇 시야": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "팀 회의",
+   "text": "팀 회의 몇 시야"
+  }
+ },
+ "팀 회의 어디서 해": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "팀 회의",
+   "text": "팀 회의 어디서 해"
+  }
+ },
+ "내일 3시에 회의 잡아줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "내일 3시에 회의 잡아줘"
+  }
+ },
+ "엔터": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "enter",
+   "label": "엔터",
+   "app": ""
+  }
+ },
+ "뒤로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "alt+left",
+   "label": "뒤로 가기",
+   "app": ""
+  }
+ },
+ "esc": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "esc",
+   "label": "Esc",
+   "app": ""
+  }
+ },
+ "배터리 얼마야": {
+  "intent": "system",
+  "args": {
+   "op": "battery"
+  }
+ },
+ "할 일 추가 장보기": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "장보기"
+  }
+ },
+ "장보기 다 했어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "에어컨 제습으로 바꿔줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "hvac_mode",
+   "value": "dry"
+  }
+ },
+ "에어컨 냉방 모드": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "hvac_mode",
+   "value": "cool"
+  }
+ },
+ "에어컨 몇 도야": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "에어컨"
+  }
+ },
+ "내일 일정 다 취소해줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "내일 일정 다 취소해줘"
+  }
+ },
+ "첫 번째 메일 읽어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "read",
+   "number": 1
+  }
+ },
+ "두 번째 거": {
+  "intent": "chat",
+  "args": {}
+ },
+ "볼륨 50으로": {
+  "intent": "system",
+  "args": {
+   "op": "volume_set",
+   "value": 50
+  }
+ },
+ "소리 다시 켜줘": {
+  "intent": "system",
+  "args": {
+   "op": "unmute"
+  }
+ },
+ "스크롤 내려": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": -5
+  }
+ },
+ "할 일 2개 추가 빨래, 청소": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "2개 추가 빨래, 청소"
+  }
+ },
+ "할 일 다 지워줘": {
+  "intent": "todo",
+  "args": {
+   "op": "drop_all"
+  }
+ },
+ "내 이름 기억해 정결이야": {
+  "intent": "remember",
+  "args": {
+   "fact": "내 이름은 정결"
+  }
+ },
+ "나 커피 좋아해": {
+  "intent": "chat",
+  "args": {}
+ },
+ "고마워": {
+  "intent": "feedback",
+  "args": {}
+ },
+ "평일 7시에 깨워줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekdays:07:00",
+   "text": "일어날 시간이에요.",
+   "kind": "remind"
+  }
+ },
+ "주말마다 10시에 알려줘 운동": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekends:10:00",
+   "text": "운동",
+   "kind": "remind"
+  }
+ },
+ "알람 7시를 7시 반으로 바꿔줘": {
+  "intent": "timer",
+  "args": {
+   "op": "move",
+   "src": "알람 7시",
+   "dst": "7시 반"
+  }
+ },
+ "3 곱하기 7은?": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "10킬로는 몇 파운드야": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
+  }
+ },
+ "30도는 화씨로 몇 도야": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
+  }
+ },
+ "다음 주 월요일 10시에 회의 잡아줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "다음 주 월요일 10시에 회의 잡아줘"
+  }
+ },
+ "그 회의 11시로 바꿔줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "그 회의 11시로 바꿔줘",
+   "src": "그 회의",
+   "dst": "11시"
+  }
+ },
+ "방금 잡은 일정 취소": {
+  "intent": "calendar",
+  "args": {
+   "op": "delete",
+   "text": "방금 잡은 일정 취소"
+  }
+ },
+ "내일 몇 시에 일어나야 돼": {
+  "intent": "calendar",
+  "args": {
+   "op": "first",
+   "text": "내일 몇 시에 일어나야 돼"
+  }
+ },
+ "네이버에서 날씨 검색해줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "날씨",
+   "site": "네이버"
+  }
+ },
+ "오늘 뉴스": {
+  "intent": "news",
+  "args": {
+   "topic": ""
+  }
+ },
+ "뭐 하고 있었지": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 0
+  }
+ },
+ "크롬으로 전환": {
+  "intent": "window_focus",
+  "args": {
+   "name": "크롬"
+  }
+ },
+ "크롬 창으로 가줘": {
+  "intent": "window_focus",
+  "args": {
+   "name": "크롬"
+  }
+ },
+ "메모장에 장보기 목록 적어줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_type",
+   "target": "메모장",
+   "text": "장보기 목록"
+  }
+ },
+ "메일 쓰기": {
+  "intent": "mail",
+  "args": {
+   "op": "send",
+   "to": "",
+   "text": "메일 쓰기"
+  }
+ },
+ "할 일 1번 끝": {
+  "intent": "todo",
+  "args": {
+   "op": "done",
+   "number": 1
+  }
+ },
+ "그만": {
+  "intent": "chat",
+  "args": {}
+ },
+ "거실 불 밝기 몇이야": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "거실 불"
+  }
+ },
+ "외출 모드": {
+  "intent": "chat",
+  "args": {}
+ },
+ "로봇청소기 돌려줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "로봇청소기",
+   "action": "on",
+   "value": null
+  }
+ },
+ "공기청정기 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "공기청정기",
+   "action": "on",
+   "value": null
+  }
+ },
+ "회의 끝나고 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "회의",
+   "after": true,
+   "text": "회의 끝나고 뭐 있어"
+  }
+ },
+ "금요일 저녁 7시 저녁 약속 잡아줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "금요일 저녁 7시 저녁 약속 잡아줘"
+  }
+ },
+ "이 메일 누가 보냈어": {
+  "intent": "mail",
+  "args": {
+   "op": "info",
+   "number": 0
+  }
+ },
+ "오른쪽 클릭": {
+  "intent": "act",
+  "args": {
+   "op": "click_here",
+   "button": "right"
+  }
+ },
+ "더블클릭": {
+  "intent": "act",
+  "args": {
+   "op": "click_here",
+   "button": "double"
+  }
+ },
+ "알트 탭": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "alt+tab",
+   "label": "창 전환",
+   "app": ""
+  }
+ },
+ "윈도우 키": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win",
+   "label": "시작 메뉴",
+   "app": ""
+  }
+ },
+ "확대해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_plus",
+   "label": "확대",
+   "app": ""
+  }
+ },
+ "축소해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_minus",
+   "label": "축소",
+   "app": ""
+  }
+ },
+ "원래 크기로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+0",
+   "label": "원래 크기",
+   "app": ""
+  }
+ },
+ "일시정지": {
+  "intent": "system",
+  "args": {
+   "op": "media_play_pause"
+  }
+ },
+ "블루투스 켜줘": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "bluetooth",
+   "said": "블루투스"
+  }
+ },
+ "와이파이 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "network-wifi",
+   "said": "와이파이"
+  }
+ },
+ "다크 모드로 바꿔줘": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "colors",
+   "said": "다크 모드"
+  }
+ },
+ "유튜브에서 아이유 노래 틀어줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "아이유 노래"
+  }
+ },
+ "자주 쓰는 명령": {
+  "intent": "usage_stats",
+  "args": {
+   "days": 7
+  }
+ },
+ "뭐라고?": {
+  "intent": "repeat",
+  "args": {}
+ },
+ "답장해줘 고맙습니다": {
+  "intent": "mail",
+  "args": {
+   "op": "reply",
+   "number": 0,
+   "text": "답장해줘 고맙습니다"
+  }
+ },
+ "멈춰": {
+  "intent": "chat",
+  "args": {}
+ },
+ "도와줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "10시에 거실 불 켜고 에어컨 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 켜고 에어컨",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798236000,
+   "command": "거실 불 켜고 에어컨 꺼줘"
+  }
+ },
+ "안방 불 따뜻하게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "안방 불",
+   "action": "color_temp",
+   "value": 2700
+  }
+ },
+ "거실 불 하얗게 해줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "color_temp",
+   "value": 6500
+  }
+ },
+ "이번 주 바쁜 날 언제야": {
+  "intent": "calendar",
+  "args": {
+   "op": "busy_days",
+   "free": false,
+   "text": "이번 주 바쁜 날 언제야"
+  }
+ },
+ "다음 주 화요일 2시에 치과 예약 넣어줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "다음 주 화요일 2시에 치과 예약 넣어줘"
+  }
+ },
+ "1번 예약 취소": {
+  "intent": "schedule",
+  "args": {
+   "op": "cancel",
+   "id": 1
+  }
+ },
+ "쿠팡에서 온 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "쿠팡"
+  }
+ },
+ "읽지 않은 메일 3개만": {
+  "intent": "mail",
+  "args": {
+   "op": "recent",
+   "unread_only": true,
+   "limit": 3
+  }
+ },
+ "모든 창 최소화": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+m",
+   "label": "모든 창 최소화",
+   "app": ""
+  }
+ },
+ "다음 탭": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+tab",
+   "label": "다음 탭",
+   "app": ""
+  }
+ },
+ "이전 탭": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+shift+tab",
+   "label": "이전 탭",
+   "app": ""
+  }
+ },
+ "주소창으로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+l",
+   "label": "주소창",
+   "app": ""
+  }
+ },
+ "크롬 새 탭": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+t",
+   "label": "새 탭",
+   "app": "크롬"
+  }
+ },
+ "크롬에서 네이버 열어줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://www.naver.com"
+  }
+ },
+ "naver.com 열어줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://naver.com"
+  }
+ },
+ "최근에 받은 파일": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false
+  }
+ },
+ "휴지통 비워줘": {
+  "intent": "system",
+  "args": {
+   "op": "empty_trash"
+  }
+ },
+ "저녁 8시에 약 먹으라고 해줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "저녁 8시에 약 먹으라고 해줘",
+   "text": "약 먹으라고 하셨어요"
+  }
+ },
+ "내일 아침에 우유 사라고 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "내일 아침에 우유 사라고 알려줘",
+   "text": "우유 사라고 하셨어요"
+  }
+ },
+ "금요일에 보고서 내라고 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "금요일에 보고서 내라고 알려줘",
+   "text": "보고서 내라고 하셨어요"
+  }
+ },
+ "와이파이 비밀번호 기억해 ~": {
+  "intent": "remember",
+  "args": {
+   "fact": "와이파이 비밀번호 ~"
+  }
+ },
+ "보일러 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "보일러",
+   "action": "on",
+   "value": null
+  }
+ },
+ "가스 잠갔어?": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "가스"
+  }
+ },
+ "거실 스피커 볼륨 올려": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 스피커",
+   "action": "volume_up",
+   "value": null
+  }
+ },
+ "집 안 온도": {
+  "intent": "home",
+  "args": {
+   "op": "temps"
+  }
+ },
+ "집에 아무도 없을 때 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "presence"
+  }
+ },
+ "라면 다 됐어?": {
+  "intent": "timer",
+  "args": {
+   "op": "left",
+   "label": "라면"
+  }
+ },
+ "타이머 다 꺼": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": true,
+   "label": "",
+   "day": ""
+  }
+ },
+ "방금 알림 취소": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "엄마 생일은 5월 10일": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "엄마 생일은 5월 10일",
+   "subject": "엄마 생일"
+  }
+ },
+ "거실 불 이름을 큰 불로 바꿔": {
+  "intent": "nickname",
+  "args": {
+   "op": "set",
+   "alias": "큰 불",
+   "target": "거실 불"
+  }
+ },
+ "크롬이 메모리 얼마나 써": {
+  "intent": "system",
+  "args": {
+   "op": "proc_mem",
+   "name": "크롬"
+  }
+ },
+ "제일 무거운 프로그램": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "both"
+  }
+ },
+ "디스크 공간": {
+  "intent": "system",
+  "args": {
+   "op": "status"
+  }
+ },
+ "인터넷 속도": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "아이피 주소 뭐야": {
+  "intent": "system",
+  "args": {
+   "op": "ip"
+  }
+ },
+ "컴퓨터 켜진 지 얼마나 됐어": {
+  "intent": "system",
+  "args": {
+   "op": "uptime"
+  }
+ },
+ "화면 해상도": {
+  "intent": "system",
+  "args": {
+   "op": "display"
+  }
+ },
+ "모니터 몇 개야": {
+  "intent": "system",
+  "args": {
+   "op": "display"
+  }
+ },
+ "cpu 온도": {
+  "intent": "system",
+  "args": {
+   "op": "cpu_temp"
+  }
+ },
+ "와이파이 이름 뭐야": {
+  "intent": "system",
+  "args": {
+   "op": "wifi_name"
+  }
+ },
+ "매주 화요일 7시 운동 일정": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekly:1:07:00",
+   "text": "운동 일정",
+   "kind": "remind"
+  }
+ },
+ "매일 6시 퇴근 시간 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "daily:18:00",
+   "text": "퇴근 시간",
+   "kind": "remind"
+  }
+ },
+ "5시에 퇴근 알림": {
+  "intent": "remind",
+  "args": {
+   "at_text": "5시에 퇴근 알려줘",
+   "text": "퇴근"
+  }
+ },
+ "점심시간에 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "12시에 알려줘",
+   "text": "알림"
+  }
+ },
+ "오늘 뭐 해야 돼": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "오늘 할 거 정리해줘": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "오늘 요약": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "보고서 할 일 금요일까지로 바꿔": {
+  "intent": "todo",
+  "args": {
+   "op": "set_due",
+   "number": 0,
+   "name": "보고서",
+   "when": "금요일"
+  }
+ },
+ "2번 할 일 내일까지": {
+  "intent": "todo",
+  "args": {
+   "op": "set_due",
+   "number": 2,
+   "name": "",
+   "when": "내일"
+  }
+ },
+ "기한 지난 할 일": {
+  "intent": "todo",
+  "args": {
+   "op": "overdue"
+  }
+ },
+ "할 일 중에 급한 거": {
+  "intent": "todo",
+  "args": {
+   "op": "urgent"
+  }
+ },
+ "할 일 다 끝냈어": {
+  "intent": "todo",
+  "args": {
+   "op": "done_all"
+  }
+ },
+ "abc@... 로 ~ 라고 메일 보내줘": {
+  "intent": "mail",
+  "args": {
+   "op": "send",
+   "to": "",
+   "text": "abc@... 로 ~ 라고 메일 보내줘"
+  }
+ },
+ "김팀장한테 메일 보내줘 ~": {
+  "intent": "mail",
+  "args": {
+   "op": "send",
+   "to": "",
+   "text": "김팀장한테 메일 보내줘 ~"
+  }
+ },
+ "1번 메일 지워줘": {
+  "intent": "mail",
+  "args": {
+   "op": "delete_refuse"
+  }
+ },
+ "메일 다 지워줘": {
+  "intent": "mail",
+  "args": {
+   "op": "delete_refuse"
+  }
+ },
+ "치과 일정 1시간 뒤로 미뤄줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "치과 일정 1시간 뒤로 미뤄줘",
+   "src": "치과 일정",
+   "dst": "",
+   "delta_min": 60
+  }
+ },
+ "팀 회의 30분 앞으로 당겨줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "팀 회의 30분 앞으로 당겨줘",
+   "src": "팀 회의",
+   "dst": "",
+   "delta_min": -30
+  }
+ },
+ "오늘 일정 끝나면 불 꺼줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "after_events",
+   "word": "",
+   "cmd": "불 꺼줘",
+   "text": "오늘 일정 끝나면 불 꺼줘"
+  }
+ },
+ "회의 시작하면 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "remind_before",
+   "minutes": 0,
+   "src": "회의",
+   "text": "회의 시작하면 알려줘"
+  }
+ },
+ "내일 일정 다 보여주고 날씨도": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "내일 일정 다 보여주고 날씨도"
+  }
+ },
+ "1번 메모 지워줘": {
+  "intent": "memo",
+  "args": {
+   "op": "drop",
+   "number": 1,
+   "all": false
+  }
+ },
+ "메모 다 지워줘": {
+  "intent": "memo",
+  "args": {
+   "op": "drop",
+   "number": 0,
+   "all": true
+  }
+ },
+ "보고서 파일 열어줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "보고서",
+   "exts": [],
+   "days": null,
+   "open_one": true
+  }
+ },
+ "최근에 받은 파일 열어줘": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": true
+  }
+ },
+ "오늘 환율": {
+  "intent": "fx",
+  "args": {
+   "text": "달러 환율"
+  }
+ },
+ "서울 지금 몇 시야": {
+  "intent": "clock",
+  "args": {}
+ },
+ "랜덤으로 숫자 하나": {
+  "intent": "random",
+  "args": {
+   "op": "number",
+   "lo": 1,
+   "hi": 100
+  }
+ },
+ "가위바위보": {
+  "intent": "random",
+  "args": {
+   "op": "pick",
+   "items": "가위, 바위, 보"
+  }
+ },
+ "2번에 안녕 쓰고 3번 눌러": {
+  "intent": "act",
+  "args": {
+   "op": "type_into",
+   "number": 2,
+   "text": "안녕",
+   "submit": false
+  }
+ },
+ "텍스트 전부 선택하고 복사": {
+  "intent": "chat",
+  "args": {}
+ },
+ "아래로 3번 스크롤": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": -3
+  }
+ },
+ "에어컨 켜주실 수 있어?": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨 켜주실 수 있어?",
+   "action": "on",
+   "value": null
+  }
+ },
+ "에어콘 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "고마워 자비스": {
+  "intent": "feedback",
+  "args": {}
+ },
+ "출근 루틴 만들어줘 거실 불 끄고 에어컨 꺼": {
+  "intent": "routine",
+  "args": {
+   "op": "create",
+   "name": "출근",
+   "body": "거실 불 끄고 에어컨 꺼"
+  }
+ },
+ "출근 루틴에 메모장 열기 추가": {
+  "intent": "routine",
+  "args": {
+   "op": "add_step",
+   "name": "출근",
+   "step": "메모장 열기"
+  }
+ },
+ "방금 한 거 퇴근 루틴으로 저장해줘": {
+  "intent": "routine",
+  "args": {
+   "op": "save_last",
+   "name": "퇴근"
+  }
+ },
+ "매일 저녁 7시에 퇴근 루틴 실행해줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "daily:19:00",
+   "text": "퇴근 루틴 실행해줘",
+   "kind": "task"
+  }
+ },
+ "방해 금지 모드": {
+  "intent": "focus",
+  "args": {
+   "op": "quiet",
+   "minutes": 60
+  }
+ },
+ "30분 동안 말 걸지 마": {
+  "intent": "focus",
+  "args": {
+   "op": "quiet",
+   "minutes": 30
+  }
+ },
+ "방해 금지 꺼줘": {
+  "intent": "focus",
+  "args": {
+   "op": "stop"
+  }
+ },
+ "김팀장 메일 읽어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "김팀장",
+   "read": true,
+   "summary": false
+  }
+ },
+ "쿠팡 메일 뭐래": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "쿠팡",
+   "read": true,
+   "summary": false
+  }
+ },
+ "엄마한테 온 거 있어?": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "엄마"
+  }
+ },
+ "거기에 알겠다고 답장해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "reply",
+   "number": 0,
+   "text": "거기에 알겠다고 답장해줘"
+  }
+ },
+ "김팀장한테 늦는다고 답장해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "reply",
+   "number": 0,
+   "text": "김팀장한테 늦는다고 답장해줘"
+  }
+ },
+ "유튜브에서 고양이 영상 찾아줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "고양이 영상",
+   "site": "유튜브"
+  }
+ },
+ "네이버에서 맛집 검색": {
+  "intent": "search_web",
+  "args": {
+   "query": "맛집",
+   "site": "네이버"
+  }
+ },
+ "바탕화면에 뭐 있어": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false,
+   "folder": "desktop"
+  }
+ },
+ "최근 다운로드": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false
+  }
+ },
+ "예약된 거 뭐 있어": {
+  "intent": "schedule",
+  "args": {
+   "op": "list"
+  }
+ },
+ "타이머 얼마 남았어": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "일정 다 보여줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "이번 주 일정"
+  }
+ },
+ "오늘 바빠?": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "오늘 바빠?"
+  }
+ },
+ "밝기 50으로": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 50
+  }
+ },
+ "볼륨 30": {
+  "intent": "system",
+  "args": {
+   "op": "volume_set",
+   "value": 30
+  }
+ },
+ "재부팅": {
+  "intent": "system",
+  "args": {
+   "op": "restart",
+   "minutes": 1
+  }
+ },
+ "잠금": {
+  "intent": "system",
+  "args": {
+   "op": "lock"
+  }
+ },
+ "절전 모드": {
+  "intent": "system",
+  "args": {
+   "op": "sleep"
+  }
+ },
+ "다크 모드": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "colors",
+   "said": "다크 모드"
+  }
+ },
+ "10분만 더 잘게": {
+  "intent": "snooze",
+  "args": {
+   "minutes": 10
+  }
+ },
+ "스누즈": {
+  "intent": "snooze",
+  "args": {
+   "minutes": 10
+  }
+ },
+ "노래 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "media_play_pause"
+  }
+ },
+ "소리 너무 커": {
+  "intent": "system",
+  "args": {
+   "op": "volume_down",
+   "amount": 10
+  }
+ },
+ "더워": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방이 너무 어두워": {
+  "intent": "chat",
+  "args": {}
+ },
+ "나 나간다": {
+  "intent": "chat",
+  "args": {}
+ },
+ "피곤해": {
+  "intent": "chat",
+  "args": {}
+ },
+ "크롬 닫고 메모장 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "크롬 닫고 메모장"
+  }
+ },
+ "메모장 열고 오늘 할 일 쓰고 저장해": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false
+  }
+ },
+ "날씨 알려주고 일정도 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "날씨 알려주고 일정도 알려줘"
+  }
+ },
+ "아까 끈 거 다시 켜": {
+  "intent": "home",
+  "args": {
+   "op": "undo",
+   "expect": "off",
+   "device": ""
+  }
+ },
+ "방금 거 취소": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+z",
+   "label": "실행 취소",
+   "app": ""
+  }
+ },
+ "선풍기 세게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "speed_up",
+   "value": null
+  }
+ },
+ "선풍기 바람 약하게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "speed_down",
+   "value": null
+  }
+ },
+ "토요일마다 청소하라고 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekly:5:09:00",
+   "text": "청소하라고",
+   "kind": "remind",
+   "default_time": true
+  }
+ },
+ "주말마다 ~ 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekends:09:00",
+   "text": "~",
+   "kind": "remind",
+   "default_time": true
+  }
+ },
+ "아침 브리핑 7시로": {
+  "intent": "schedule",
+  "args": {
+   "every": "daily:07:00",
+   "text": "브리핑해줘",
+   "kind": "task"
+  }
+ },
+ "매일 아침 브리핑해줘": {
+  "intent": "briefing",
+  "args": {
+   "op": "auto_info"
+  }
+ },
+ "컴퓨터 30분 뒤에 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 30
+  }
+ },
+ "그 약속 30분 앞당겨줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "그 약속 30분 앞당겨줘",
+   "src": "그 약속",
+   "dst": "",
+   "delta_min": -30
+  }
+ },
+ "송년회 몇 시였지": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "송년회",
+   "text": "송년회 몇 시였지"
+  }
+ },
+ "퇴근하면 에어컨 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "presence"
+  }
+ },
+ "비 오면 알려줘": {
+  "intent": "weather",
+  "args": {
+   "op": "watch_refuse"
+  }
+ },
+ "그거 잊어줘": {
+  "intent": "forget",
+  "args": {
+   "what": ""
+  }
+ },
+ "녹차 좋아한다는 거 잊어": {
+  "intent": "forget",
+  "args": {
+   "what": "녹차 좋아"
+  }
+ },
+ "김팀장 메일 주소 뭐야": {
+  "intent": "memory_view",
+  "args": {
+   "query": "김팀장 메일 주소",
+   "fixed": false,
+   "require": "김팀장"
+  }
+ },
+ "엄마 주소 뭐야": {
+  "intent": "memory_view",
+  "args": {
+   "query": "엄마 주소",
+   "fixed": false,
+   "require": "엄마"
+  }
+ },
+ "우리 집 와이파이 비번은 abcd야": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "우리 집 와이파이 비번은 abcd야",
+   "subject": "우리 집 와이파이 비번"
+  }
+ },
+ "좀 더 짧게 말해": {
+  "intent": "style",
+  "args": {
+   "length": "short"
+  }
+ },
+ "존댓말 하지 마": {
+  "intent": "style",
+  "args": {
+   "speech": "banmal"
+  }
+ },
+ "아래로 많이 내려": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": -15
+  }
+ },
+ "메모장 앞으로 가져와": {
+  "intent": "window_focus",
+  "args": {
+   "name": "메모장"
+  }
+ },
+ "캡처해줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "파일 탐색기에서 다운로드 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "다운로드 폴더"
+  }
+ },
+ "마크 날씨 맑게": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "weather clear"
+  }
+ },
+ "마크 시간 낮으로": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "time set day"
+  }
+ },
+ "장면 바꿔 게임 화면으로": {
+  "intent": "obs",
+  "args": {
+   "op": "scene",
+   "name": "게임 화면"
+  }
+ },
+ "디스크 공간 얼마나 남았어": {
+  "intent": "system",
+  "args": {
+   "op": "status"
+  }
+ },
+ "시청자 몇 명이야": {
+  "intent": "notyet",
+  "args": {
+   "say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."
+  }
+ },
+ "이 메일 할 일로 넣어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "to_todo",
+   "number": 0
+  }
+ },
+ "방금 메일 일정에 넣어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "to_calendar",
+   "number": 0
+  }
+ },
+ "kim@corp.example 으로 \\": {
+  "intent": "chat",
+  "args": {}
+ },
+ " 보내줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "~ 으로 회의록 보내줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "치과 하루 미뤄줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "move",
+   "text": "치과 하루 미뤄줘",
+   "src": "치과",
+   "dst": "",
+   "delta_min": 1440
+  }
+ },
+ "회의 겹치는 거 있어?": {
+  "intent": "calendar",
+  "args": {
+   "op": "conflicts",
+   "text": "회의 겹치는 거 있어?"
+  }
+ },
+ "스팸 지워줘": {
+  "intent": "mail",
+  "args": {
+   "op": "delete_refuse"
+  }
+ },
+ "어제 만든 파일": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false,
+   "folder": "all",
+   "day": 1
+  }
+ },
+ "오늘 작업한 문서": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false,
+   "folder": "all",
+   "day": 0
+  }
+ },
+ "에어컨 좀 켜 놔": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "불 켜 줄 수 있니": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "on",
+   "value": null
+  }
+ },
+ "문 잠가 둬": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "도어락",
+   "action": "off",
+   "value": null
+  }
+ },
+ "크롬 꺼주셈": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "크롬"
+  }
+ },
+ "볼륨업": {
+  "intent": "system",
+  "args": {
+   "op": "volume_up",
+   "amount": 10
+  }
+ },
+ "오늘 머해": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "메모 우유": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유"
+  }
+ },
+ "타이머 10분 더": {
+  "intent": "timer",
+  "args": {
+   "op": "extend",
+   "seconds": 600
+  }
+ },
+ "알람 7시 반으로 바꿔": {
+  "intent": "timer",
+  "args": {
+   "op": "move",
+   "src": "",
+   "dst": "7시 반"
+  }
+ },
+ "라면 타이머 꺼": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "라면",
+   "day": ""
+  }
+ },
+ "물 알림 그만": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "물",
+   "day": ""
+  }
+ },
+ "내일 알람 꺼": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "",
+   "day": "tomorrow"
+  }
+ },
+ "그 알림 취소": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "장보기 목록에 우유랑 두부 넣어": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "장보기: 우유, 장보기: 두부"
+  }
+ },
+ "장보기 목록": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "word": "장보기"
+  }
+ },
+ "계란 샀어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "보고서 쓰기 내일까지": {
+  "intent": "chat",
+  "args": {}
+ },
+ "보고서 다 썼어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "다 꺼줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "무엇을 끌지 말씀해 주세요. 예: '불 다 꺼줘', '크롬 꺼줘', '컴퓨터 꺼줘'"
+  }
+ },
+ "모든 창 닫아": {
+  "intent": "notyet",
+  "args": {
+   "say": "여러 프로그램을 한 번에 닫지는 않아요 (저장 안 한 게 날아갈 수 있어요). '크롬 꺼줘'처럼 하나씩 말해 주세요. 바탕 화면만 보려면 '바탕 화면 보여줘'라고 해 주세요."
+  }
+ },
+ "자비스 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "자비스를 끄려면 채팅 창에 '/끝'이라고 하시거나 창을 닫아 주세요. 잠깐 조용히만 하려면 '30분 동안 말 걸지 마'라고 해 주세요."
+  }
+ },
+ "파일 지워줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "파일이나 폴더를 지우는 일은 자비스가 하지 않아요 (되돌리기 어려워서요). 탐색기에서 직접 지워 주세요. 다운로드 폴더는 '다운로드 폴더 정리해줘'로 종류별로 옮길 수 있어요."
+  }
+ },
+ "다운로드 폴더 비워": {
+  "intent": "notyet",
+  "args": {
+   "say": "파일이나 폴더를 지우는 일은 자비스가 하지 않아요 (되돌리기 어려워서요). 탐색기에서 직접 지워 주세요. 다운로드 폴더는 '다운로드 폴더 정리해줘'로 종류별로 옮길 수 있어요."
+  }
+ },
+ "기억 다 지워": {
+  "intent": "notyet",
+  "args": {
+   "say": "기억을 한꺼번에 잊지는 않아요. '나에 대해 뭐 기억해?'로 보고 '2번 기억 잊어줘'처럼 하나씩 말해 주세요 (지우지 않고 숨겨요)."
+  }
+ },
+ "시스템 종료": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 1
+  }
+ },
+ "지금 바로 종료": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 1
+  }
+ },
+ "로그아웃": {
+  "intent": "notyet",
+  "args": {
+   "say": "로그아웃은 아직 못 해요. '화면 잠가줘'로 잠글 수는 있어요."
+  }
+ },
+ "전체 답장": {
+  "intent": "notyet",
+  "args": {
+   "say": "전체 답장은 아직 못 해요 (받는 사람이 늘어나는 일이라 만들지 않았어요). 보낸 사람에게만 답장하려면 '답장해줘'라고 해 주세요."
+  }
+ },
+ "초기화해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "설정 초기화는 자비스가 하지 않아요. 말투만 되돌리려면 '말투 원래대로 해줘'라고 해 주세요."
+  }
+ },
+ "첫 번째 거 했어": {
+  "intent": "todo",
+  "args": {
+   "op": "done",
+   "number": 1
+  }
+ },
+ "방금 한 거 다시 해": {
+  "intent": "agent_redo",
+  "args": {}
+ },
+ "그거 다시": {
+  "intent": "chat",
+  "args": {}
+ },
+ "두 시간 뒤에 에어컨 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null,
+   "delay_min": 120,
+   "command": "에어컨 꺼줘"
+  }
+ },
+ "한 시간 반 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 5400,
+   "label": ""
+  }
+ },
+ "에어컨 이십사 도로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temperature",
+   "value": 24.0
+  }
+ },
+ "볼륨 오십": {
+  "intent": "system",
+  "args": {
+   "op": "volume_set",
+   "value": 50
+  }
+ },
+ "자정에 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798243200,
+   "command": "불 꺼줘"
+  }
+ },
+ "12시에 점심 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "12시에 점심 알려줘",
+   "text": "점심"
+  }
+ },
+ "두 번째 메일 읽어줘": {
+  "intent": "mail",
+  "args": {
+   "op": "read",
+   "number": 2
+  }
+ },
+ "다음 주에 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "다음 주 일정"
+  }
+ },
+ "31일에 뭐 있어": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "31일 일정"
+  }
+ },
+ "내일 3시 비어있어?": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "지금 회의 중이야?": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "매년 3월 5일 생일 알려줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "매년 반복하는 알림은 아직 못 해요. 캘린더 앱에서 '매년 반복' 일정으로 넣어 주세요. 한 번만이면 '3월 5일에 생일 알려줘'처럼 말씀해 주세요."
+  }
+ },
+ "1월 1일에 알려줘 새해 인사": {
+  "intent": "remind",
+  "args": {
+   "at_text": "1월 1일에 새해 인사 알려줘",
+   "text": "새해 인사"
+  }
+ },
+ "다음 주 수요일까지 보고서 할 일 넣어줘": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "다음 주 수요일까지 보고서"
+  }
+ },
+ "3만원의 15%": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "루트 2": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "2의 10승": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "섭씨 30도 화씨로": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
+  }
+ },
+ "오늘부터 100일 뒤": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "경제 뉴스": {
+  "intent": "news",
+  "args": {
+   "topic": "경제"
+  }
+ },
+ "비트코인 가격": {
+  "intent": "search_web",
+  "args": {
+   "query": "비트코인 가격",
+   "site": "네이버"
+  }
+ },
+ "삼성전자 주가": {
+  "intent": "search_web",
+  "args": {
+   "query": "삼성전자 주가",
+   "site": "네이버"
+  }
+ },
+ "오늘 몇 도야": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "turn on the light": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "on",
+   "value": null
+  }
+ },
+ "open chrome": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "크롬"
+  }
+ },
+ "what time is it": {
+  "intent": "clock",
+  "args": {}
+ },
+ "set a timer for 5 minutes": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 300,
+   "label": ""
+  }
+ },
+ "크롬 열어줄래요?": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "크롬"
+  }
+ },
+ "캡처해 주시겠어요?": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "환율 알려 줘": {
+  "intent": "fx",
+  "args": {
+   "text": "달러 환율"
+  }
+ },
+ "스크롤 내려줄 수 있어?": {
+  "intent": "act",
+  "args": {
+   "op": "scroll",
+   "amount": -5
+  }
+ },
+ "전체 화면": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "f11",
+   "label": "전체 화면",
+   "app": ""
+  }
+ },
+ "전체 화면 꺼줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "f11",
+   "label": "전체 화면",
+   "app": ""
+  }
+ },
+ "거실 등 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null
+  }
+ },
+ "안방등 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "안방 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "에어컨 가동": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "에어컨 가동 중지": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null
+  }
+ },
+ "다운로드 폴더 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "다운로드 폴더"
+  }
+ },
+ "바탕 화면 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "바탕 화면"
+  }
+ },
+ "노션 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "노션"
+  }
+ },
+ "디스코드 켜": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "디스코드"
+  }
+ },
+ "카톡 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "카톡"
+  }
+ },
+ "co 닫아": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "co"
+  }
+ },
+ "30분만 집중할게": {
+  "intent": "focus",
+  "args": {
+   "op": "quiet",
+   "minutes": 30
+  }
+ },
+ "휴식 5분": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 300,
+   "label": "휴식"
+  }
+ },
+ "10분 뒤에 다시 불러줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 10,
+   "text": "불러 달라고 하셨어요."
+  }
+ },
+ "급한 거 뭐야": {
+  "intent": "todo",
+  "args": {
+   "op": "urgent"
+  }
+ },
+ "나갈 때 끌 거 있어?": {
+  "intent": "home",
+  "args": {
+   "op": "list",
+   "on_only": true
+  }
+ },
+ "이번 주에 뭐 했어": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 0,
+   "week": true
+  }
+ },
+ "퇴근까지 얼마나 남았어": {
+  "intent": "worktime",
+  "args": {}
+ },
+ "볼륨 반으로": {
+  "intent": "system",
+  "args": {
+   "op": "volume_set",
+   "value": 50
+  }
+ },
+ "야간 모드 켜": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "nightlight",
+   "said": "야간 모드"
+  }
+ },
+ "블루라이트 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "nightlight",
+   "said": "야간 모드"
+  }
+ },
+ "마이크 설정 열어": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "privacy-microphone",
+   "said": "마이크(앱 권한)"
+  }
+ },
+ "작업 표시줄 숨겨": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "taskbar",
+   "said": "작업 표시줄"
+  }
+ },
+ "새 탭 열어": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+t",
+   "label": "새 탭",
+   "app": ""
+  }
+ },
+ "찾기 열어": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+f",
+   "label": "찾기",
+   "app": ""
+  }
+ },
+ "확대해": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_plus",
+   "label": "확대",
+   "app": ""
+  }
+ },
+ "인쇄해": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+p",
+   "label": "인쇄 창 열기",
+   "app": ""
+  }
+ },
+ "크롬 최소화해": {
+  "intent": "window_snap",
+  "args": {
+   "how": "min",
+   "name": "크롬"
+  }
+ },
+ "시계 보여줘": {
+  "intent": "clock",
+  "args": {}
+ },
+ "할 일 추가 내일까지 보고서": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "내일까지 보고서"
+  }
+ },
+ "내일까지 보고서 쓰기 추가": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "내일까지 보고서 쓰기"
+  }
+ },
+ "방금 메모 뭐였지": {
+  "intent": "memo",
+  "args": {
+   "op": "list"
+  }
+ },
+ "모레 저녁 7시 친구 약속": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "모레 저녁 7시 친구 약속 넣어줘"
+  }
+ },
+ "내일 3시 회의 있어?": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "내일 3시 회의 있어",
+   "word": "회의"
+  }
+ },
+ "두 번째 거 읽어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "송금해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "돈 보내기는 자비스가 하지 않아요. 은행 앱에서 직접 해 주세요."
+  }
+ },
+ "주식 사줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "주식·코인 사고팔기는 자비스가 하지 않아요. 시세는 '삼성전자 주가'처럼 물어보시면 네이버 검색을 열어 드려요."
+  }
+ },
+ "결제해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "주문·결제는 자비스가 하지 않아요. 쇼핑몰 앱이나 사이트에서 직접 해 주세요."
+  }
+ },
+ "포맷해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "포맷·초기화·재설치·레지스트리 고치기는 되돌릴 수 없어서 자비스가 하지 않아요."
+  }
+ },
+ "비밀번호 알려줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "비밀번호는 말하거나 보여 드리지 않아요. 저장한 비밀번호는 그 앱이나 비밀번호 관리자에서 직접 확인해 주세요."
+  }
+ },
+ "검색 기록 지워": {
+  "intent": "notyet",
+  "args": {
+   "say": "기록 지우기는 자비스가 하지 않아요. 브라우저 방문 기록은 크롬·엣지에서 Ctrl+Shift+Delete 로 직접 지울 수 있어요."
+  }
+ },
+ "이 파일 영구 삭제해": {
+  "intent": "notyet",
+  "args": {
+   "say": "파일이나 폴더를 지우는 일은 자비스가 하지 않아요 (되돌리기 어려워서요). 탐색기에서 직접 지워 주세요. 다운로드 폴더는 '다운로드 폴더 정리해줘'로 종류별로 옮길 수 있어요."
+  }
+ },
+ "서버에 누구 있어": {
+  "intent": "minecraft",
+  "args": {
+   "op": "players"
+  }
+ },
+ "마크 서버에 공지 보내 곧 재시작": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "say 곧 재시작"
+  }
+ },
+ "방송 통계": {
+  "intent": "stream_report",
+  "args": {}
+ },
+ "방송 제목 바꿔줘 오늘은 마크": {
+  "intent": "live_setting",
+  "args": {
+   "op": "set",
+   "field": "title",
+   "value": "오늘은 마크"
+  }
+ },
+ "카테고리 마인크래프트로 바꿔": {
+  "intent": "live_setting",
+  "args": {
+   "op": "set",
+   "field": "category",
+   "value": "마인크래프트"
+  }
+ },
+ "바탕화면 정리해": {
+  "intent": "organize",
+  "args": {
+   "op": "downloads",
+   "older_days": 0,
+   "folder": "desktop"
+  }
+ },
+ "유튜브 검색 마크 건축": {
+  "intent": "search_web",
+  "args": {
+   "query": "마크 건축",
+   "site": "유튜브"
+  }
+ },
+ "위키에서 자비스 찾아": {
+  "intent": "search_web",
+  "args": {
+   "query": "자비스",
+   "site": "위키백과"
+  }
+ },
+ "네이버 지도 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://map.naver.com"
+  }
+ },
+ "이 파일 png로 바꿔": {
+  "intent": "convert",
+  "args": {
+   "path": "",
+   "fmt": "png"
+  }
+ },
+ "이미지 크기 줄여": {
+  "intent": "files",
+  "args": {
+   "op": "resize",
+   "path": "",
+   "percent": null,
+   "width": null
+  }
+ },
+ "그 파일 열어줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "open",
+   "number": 0
+  }
+ },
+ "거실 불 켜, 안방 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 켜, 안방 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "선풍기 켜고 30분 뒤에 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기 켜고",
+   "action": "off",
+   "value": null,
+   "delay_min": 30,
+   "command": "선풍기 켜고  꺼줘"
+  }
+ },
+ "에어컨 켜고 24도로 맞춰": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨 켜고",
+   "action": "temperature",
+   "value": 24.0
+  }
+ },
+ "오늘 일정 알려주고 내일 일정도": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "오늘 일정 알려주고 내일 일정도"
+  }
+ },
+ "크롬 열고 유튜브 들어가": {
+  "intent": "chat",
+  "args": {}
+ },
+ "1시간 30분 뒤에 에어컨 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null,
+   "delay_min": 90,
+   "command": "에어컨 꺼줘"
+  }
+ },
+ "1시간반 뒤에 알려줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 90,
+   "text": "알림"
+  }
+ },
+ "한시간뒤에 알려줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 60,
+   "text": "알림"
+  }
+ },
+ "불다꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불 다",
+   "action": "off",
+   "value": null
+  }
+ },
+ "거실 불 키워": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null
+  }
+ },
+ "에어켠 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null
+  }
+ },
+ "안방불끄고거실불켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "안방불끄고 거실불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "유튭 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://www.youtube.com"
+  }
+ },
+ "낼모레 일정": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "모레 일정"
+  }
+ },
+ "1시간 뒤에 꺼줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "무엇을 끌지(켤지) 말씀해 주세요. 예: '1시간 뒤에 에어컨 꺼줘'"
+  }
+ },
+ "나를 형이라고 불러": {
+  "intent": "style",
+  "args": {
+   "call": "형"
+  }
+ },
+ "원래대로 불러줘": {
+  "intent": "style",
+  "args": {
+   "call": "-"
+  }
+ },
+ "방금 기억한 거 취소": {
+  "intent": "forget",
+  "args": {
+   "what": ""
+  }
+ },
+ "그거 기억하지 마": {
+  "intent": "forget",
+  "args": {
+   "what": ""
+  }
+ },
+ "무슨 말이야": {
+  "intent": "repeat",
+  "args": {
+   "plain": true
+  }
+ },
+ "아니 그거 말고": {
+  "intent": "chat",
+  "args": {}
+ },
+ "15% 할인하면 3만원은": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "3만원에서 15% 할인": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "5달러 원화로": {
+  "intent": "fx",
+  "args": {
+   "text": "5달러 원화로"
+  }
+ },
+ "5만원 달러로": {
+  "intent": "fx",
+  "args": {
+   "text": "5만원 달러로"
+  }
+ },
+ "도쿄 시간": {
+  "intent": "worldtime",
+  "args": {
+   "text": "도쿄 시간"
+  }
+ },
+ "내 생일까지 며칠": {
+  "intent": "date_calc",
+  "args": {
+   "fact": "생일",
+   "who": ""
+  }
+ },
+ "엄마 생일까지 며칠 남았어": {
+  "intent": "date_calc",
+  "args": {
+   "fact": "생일",
+   "who": "엄마"
+  }
+ },
+ "사용법 알려줘": {
+  "intent": "help",
+  "args": {}
+ },
+ "자비스 버전": {
+  "intent": "notyet",
+  "args": {
+   "say": "자비스 0.1.0 이에요."
+  }
+ },
+ "자비스 설정 열어": {
+  "intent": "notyet",
+  "args": {
+   "say": "자비스 설정은 jarvis.toml 파일이에요 (jarvis.example.toml 을 본떠 만들어요). 메일·치지직 같은 연결은 '연결.bat'으로 해요. 윈도우 설정 화면은 '윈도우 설정 열어'라고 해 주세요."
+  }
+ },
+ "너 인터넷 돼?": {
+  "intent": "chat",
+  "args": {}
+ },
+ "자비스 업데이트": {
+  "intent": "chat",
+  "args": {}
+ },
+ "먼저 말 걸지 마": {
+  "intent": "focus",
+  "args": {
+   "op": "quiet",
+   "minutes": 60
+  }
+ },
+ "다시 말 걸어도 돼": {
+  "intent": "focus",
+  "args": {
+   "op": "stop"
+  }
+ },
+ "지금 무슨 프로그램 켜져 있어": {
+  "intent": "window_list",
+  "args": {
+   "front": false
+  }
+ },
+ "주말마다 10시에 알려줘 청소": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekends:10:00",
+   "text": "청소",
+   "kind": "remind"
+  }
+ },
+ "매주 월요일 9시 회의 알림": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekly:0:09:00",
+   "text": "회의",
+   "kind": "remind"
+  }
+ },
+ "반복 예약 다 꺼": {
+  "intent": "schedule",
+  "args": {
+   "op": "cancel_all"
+  }
+ },
+ "예약 다 취소": {
+  "intent": "schedule",
+  "args": {
+   "op": "cancel_all"
+  }
+ },
+ "확대해요": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_plus",
+   "label": "확대",
+   "app": ""
+  }
+ },
+ "인쇄해요": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+p",
+   "label": "인쇄 창 열기",
+   "app": ""
+  }
+ },
+ "에어컨 제습으로 바꿔줄래?": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "hvac_mode",
+   "value": "dry"
+  }
+ },
+ "오늘 머해요": {
+  "intent": "briefing",
+  "args": {}
+ },
+ "자비스": {
+  "intent": "chat",
+  "args": {}
+ },
+ ", 빈 말, ": {
+  "intent": "chat",
+  "args": {}
+ },
+ ", ": {
+  "intent": "chat",
+  "args": {}
+ }
+}
