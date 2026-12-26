@@ -851,6 +851,12 @@ class Thinker:
             w2 = re.sub(r"(은|는|이|가|을|를|도|의|야|이야|였지|더라)$", "", w) if len(w) >= 3 else w
             if len(w2) >= 2 and not self._FACT_Q.fullmatch(w2):
                 stems.append(w2)
+        for w in words:   # '싫어하는 음식' -> '싫어' ('나 오이 싫어해'를 찾게)
+            m_ = re.match(r"^(.{2,}?)(하는|하던|했던|한|해|하는데)$", w)
+            if m_ and re.search(r"(싫어|좋아|무서워|못해|잘해|귀찮아|미워)$", m_.group(1)):
+                stems.append(m_.group(1))
+        if re.search(r"(연락처|폰\s*번호|핸드폰|휴대폰)", q):   # '엄마 연락처 뭐였지' -> 전화번호 기억
+            stems += ["번호", "전화"]
         for x, y in zip(words, words[1:]):   # '못 먹는' -> '못먹'
             j = re.sub(r"(는|은|던|을|를|어|아|지|거|게)$", "", x + y)
             if len(x) == 1 and len(j) >= 2:
@@ -869,6 +875,12 @@ class Thinker:
                 scored.append((s, f))
         if not scored:
             return None
+        if re.search(r"(^|\s)(내|제|나의|저의|내가|제가)\s", q + " "):   # '내 생일 언제야': 엄마 생일은 빼고 (전에는 둘 다 말했음)
+            other = re.compile(r"^(우리\s*)?(엄마|아빠|어머니|아버지|형|누나|오빠|언니|동생|여친|여자\s*친구|남친|남자\s*친구|아내|남편|와이프|친구|팀장|할머니|할아버지|이모|삼촌|고모|딸|아들|\S+\s*씨|\S+\s*님)\S*\s")
+            mine = [(s, f) for s, f in scored if not other.match(re.sub(r"^\[[^\]]{1,20}\]\s*", "", f))]
+            if not mine:
+                return None   # '내 이름 뭐야'에 팀장님 이름을 말하지 않게
+            scored = mine
         best = max(s for s, _ in scored)
         need = len([w for w in stems if not any(w in o and w != o for o in stems)])   # '못먹'이 있으면 '먹는'은 덜 중요
         if strict and best < max(1, min(need, len(stems))):
@@ -881,6 +893,9 @@ class Thinker:
             out = self._screen_answer(text)
             if out is not None:
                 return out
+        mf = re.match(r"^((?:우리\s*)?(?:내|제|나의|저의|엄마|아빠|형|누나|오빠|언니|동생|아내|남편|와이프)\s+\S+(?:\s*번호|\s*이름|\s*주소)?)\s*(?:은|는|을|를|이|가)?\s+(.+?)\s*(?:으로|로)\s*(?:바꿔|고쳐|수정해|바뀌었어|바뀌었|바꿨어|바뀜)\S*\s*\.?$", text.strip())
+        if mf and self.memory.fact_rows(mf.group(1), 10):
+            return self._do_memory_fix({"query": mf.group(1), "text": mf.group(2)}, u, text)
         lang = self._part(Kind.LANGUAGE)
         if lang is None:
             small = _small_talk(text)
@@ -902,7 +917,11 @@ class Thinker:
     def _do_remember(self, a, u, text) -> Outcome:
         import re as re_
 
-        fact = (a.get("fact") or u.get("goal") or text).strip()
+        fact = (a.get("fact") if a.get("fact") is not None and "fact" in a else (u.get("goal") or text)).strip()
+        if not fact and re_.fullmatch(r"\s*(그럼\s*|자\s*)?기억\s*(해|해\s*줘|해\s*둬|해\s*놔|해\s*줄래|해\s*주세요|해줘|해둬|해놔)\s*[.!]?\s*", text):
+            return Outcome(False, "무엇을 기억할지 말씀해 주세요 (예: '기억해 줘, 내 신발 사이즈는 270').")
+        if not fact:
+            fact = (u.get("goal") or text).strip()
         if re_.fullmatch(r"(방금|아까|조금\s*전에?|좀\s*전에?|앞에서|지금)?\s*(내가|제가)?\s*(말한|한\s*말|얘기한|이야기한|한)\s*(거|것|말|얘기|내용)?|그거|그\s*말|그\s*얘기", fact):
             prev = self.said_before
             if prev is None or time.time() - prev[1] > 600 or not prev[0] or re_.search(r"기억", prev[0]):
@@ -5180,6 +5199,10 @@ class Thinker:
             expr, v = c
             if v is None:
                 return Outcome(False, f"{expr} 는 계산할 수 없어요 (0으로 나누기 같은 경우).")
+            if re.search(r"\d\s*(명|사람)", text) and re.search(r"(나누|나눠|엔빵|n빵|더치)", text, re.I) and re.search(r"(원|만|천)", text):
+                import math as _m
+
+                return Outcome(True, f"한 사람당 {fmt(round(v, 2))}원이에요. 원 단위로 올리면 {_m.ceil(v):,}원, 100원 단위로 올리면 {_m.ceil(v / 100) * 100:,}원. ({' '.join(expr.split())})")
             return Outcome(True, f"{fmt(v)} 이에요. ({' '.join(expr.split())})")
         out = convert(text)
         if out:

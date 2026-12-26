@@ -1860,7 +1860,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             return out
     if re.fullmatch(r"(오늘|지금)\s*(부터|에서)\s*\d{1,5}\s*일\s*(뒤|후|째)\s*(는|은)?\s*(며칠|언제|무슨\s*요일)?\S*", t.strip().rstrip("? ")):
         t = t.rstrip("? ") + ("" if re.search(r"(며칠|언제|요일)", t) else " 며칠이야")   # '오늘부터 100일 뒤'
-    if re.search(r"(며칠|몇\s*일|언제|무슨\s*요일|디데이|d-?day|[dD]\s*-\s*\d)", t, re.I) and \
+    if re.search(r"(며칠|몇\s*일|언제|무슨\s*요일|디데이|d-?day|[dD]\s*-\s*\d|(분|시간|반)\s*(뒤|후|전)\S*\s*몇\s*시)", t, re.I) and \
             not re.search(r"(알려|알람|타이머|깨워|예약|일정|약속|빈\s*시간|방송)", t):
         from jarvis.mind.datecalc import answer as date_answer
 
@@ -1933,6 +1933,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if op:
             out.update(intent="window_layout", args={"op": op, "name": nm})
             return out
+    if re.fullmatch(r"(너\s*)?(지금\s*)?(나\s*에\s*대해서?\s*|나에\s*대해서?\s*)?(뭐|뭘|무엇|어떤\s*거|어떤\s*걸|뭐뭐)\s*(을|를)?\s*(좀\s*)?기억\s*(하고\s*있어|하고\s*있니|하고\s*있는데|해|하니|하나|하는데|하고\s*있어요)\s*\??", t.strip()) \
+            or re.fullmatch(r"(너\s*)?(나|저|정결)\s*(에\s*대해서?|에\s*관해서?)\s*(뭐|뭘|무엇|얼마나)\s*(알아|아니|알고\s*있어|아는데)\s*\??", t.strip()):
+        out.update(intent="memory_view", args={"query": "", "fixed": False})   # '뭐 기억하고 있어' (전에는 언어 모델이 없으면 답을 못 했음)
+        return out
     if re.search(r"기억\s*(해|하니|하나|하고\s*있어|나|났어|나니|하지)\s*\?|기억\s*(하니|하나|나니|나\??)$", t.strip()) \
             or (re.search(r"기억해", t) and re.search(r"(뭐|뭘|언제|어디|무슨|누구|어떤|했는지|인지)", t) and t.strip().endswith("?")):
         # '오늘 뭐 했는지 기억해?' 는 물음 → 저장하지 않고 찾아서 답함
@@ -1953,6 +1957,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if "기억해" in t:
         fact = re.sub(r"\s+", " ", re.sub(r"(이거\s*)?기억해\S*", "", t)).strip(" .,:")
         fact = re.sub(r"^(줘|줄래|주세요|둬|놔|봐|두고|놓고)\s+", "", fact)   # '기억해 줘 우리 집 ...' (전에는 '줘 우리 집 ...'으로 남김)
+        fact = re.sub(r"\s+(줘|둬|놔|둬요|놔요|줘요|두고|놓고|줄래|주세요|둬줘|놔줘|놓아\s*줘|두어\s*줘)$", "", fact)
+        if re.fullmatch(r"(줘|둬|놔|줘요|둬요|줄래|주세요|좀|꼭|잘)*", fact.replace(" ", "")):
+            fact = ""   # '기억해 줘'만 말하면 기억할 게 없음 (전에는 '기억해줘'를 기억했음)   # '... 기억해 둬' (전에는 '... 둬'까지 기억했음)
         fact = re.sub(r"^(내|제)\s*이름\s+(\S+?)(이야|야|예요|에요|입니다)$", r"\1 이름은 \2", fact)
         out.update(intent="remember", args={"fact": fact})
         return out

@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 676
+   "minutes": 631
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6950,6 +6950,51 @@
   "args": {
    "topic": "",
    "count": 3
+  }
+ },
+ "내 차 번호는 12가 3456이야 기억해 둬": {
+  "intent": "remember",
+  "args": {
+   "fact": "내 차 번호는 12가 3456이야"
+  }
+ },
+ "내 생일 언제야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "뭐 기억하고 있어": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
+  }
+ },
+ "내 생일 4월 2일로 바꿔줘": {
+  "intent": "chat",
+  "args": {}
+ },
+ "엄마 연락처 뭐였지": {
+  "intent": "chat",
+  "args": {}
+ },
+ "5만원 3명이서 나누면": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "D-30 언제야": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "3시간 20분 뒤 몇 시": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "1년은 몇 초야": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
   }
  },
  "자비스": {

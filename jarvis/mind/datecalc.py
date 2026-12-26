@@ -66,6 +66,20 @@ def answer(t: str, today: date | None = None, lunar=None) -> str | None:
         if any(re.search(rf"{k}(?![가-힣])|{k}(까지|은|는|이|날|에|부터)", t) for k in LUNAR) and \
                 re.search(r"(며칠|몇\s*일|언제|무슨\s*요일|[dD]\s*-)", t) and lunar_to_solar(2026, 1, 1) is None:
             return "설·추석 같은 음력 날짜를 바꾸는 부품(korean-lunar-calendar)이 없어요. install.ps1 을 다시 실행해 주세요."
+    m = re.search(r"(?:(\d{1,3})\s*시간\s*(반)?)?\s*(?:(\d{1,4})\s*분)?\s*(뒤|후|전)\s*(는|은|에|엔|이면)?\s*(몇\s*시|언제|몇\s*시야)", t)
+    if m and (m.group(1) or m.group(3)) and not re.search(r"(알려|알람|타이머|깨워|예약)", t):   # '3시간 20분 뒤 몇 시'
+        from datetime import datetime
+
+        mins = int(m.group(1) or 0) * 60 + (30 if m.group(2) else 0) + int(m.group(3) or 0)
+        if mins > 7 * 24 * 60:
+            return None
+        now = datetime.now().replace(second=0, microsecond=0)
+        at = now + timedelta(minutes=(-mins if m.group(4) == "전" else mins))
+        days = (at.date() - now.date()).days
+        when = {0: "", 1: "내일 ", -1: "어제 ", 2: "모레 "}.get(days, f"{at.month}월 {at.day}일 ")
+        h = at.hour
+        ampm = "오전" if h < 12 else "오후"
+        return f"지금({now.hour:02d}:{now.minute:02d})부터 {m.group(0).split(m.group(4))[0].strip()} {m.group(4)}{'은' if m.group(4) == '전' else '는'} {when}{ampm} {h % 12 or 12}시 {at.minute:02d}분이에요."
     m = re.search(r"(\d+)\s*(일|주|개월|달|년)\s*(뒤|후|전|앞)", t)
     if m and not re.search(r"(알려|알람|타이머|깨워)", t):
         n, unit, way = int(m.group(1)), m.group(2), m.group(3)
@@ -88,6 +102,8 @@ def answer(t: str, today: date | None = None, lunar=None) -> str | None:
         target = fd(t, today)
         if target:
             return f"{_d(target)} 의 D-{m.group(1)} 은 {_d(target - timedelta(days=int(m.group(1))))} 이에요."
+        if re.search(r"(언제|며칠|무슨\s*요일|날짜)", t) and int(m.group(1)) <= 3650:   # 'D-30 언제야': 오늘부터 30일 뒤를 D-day 로
+            return f"오늘이 D-{m.group(1)}이면 D-day 는 {_d(today + timedelta(days=int(m.group(1))))} 이에요."
     if re.search(r"(언제|무슨\s*요일)", t) and not re.search(r"(며칠|몇\s*일)", t):
         target = fd(t, today)
         if target is not None:

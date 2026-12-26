@@ -99,7 +99,8 @@ def split_rules(text: str) -> list[str]:
         _bare = r"\s*(이거|그거|그걸|이걸)?\s*(꼭\s*)?(기억|저장|메모|적어|외워|잊지)\s*(해|해\s*줘|해\s*둬|둬|해\s*놔|줘|마|말아\s*줘)?\s*(줘|요|주세요)?\s*[.!]?\s*"
         merged: list[str] = []
         for x in raw:   # '내 생일은 3월 5일이야. 기억해 줘': 앞 말을 기억하라는 한 가지 (전에는 둘로 나눠 '해줘'를 붙였음)
-            if merged and re.fullmatch(_bare, x) and re.search(r"(이야|야|예요|에요|이에요|입니다|이거든|거든|이다|다|임|래|대)\s*[.!]?\s*$", merged[-1]):
+            if merged and re.fullmatch(_bare, x) and (re.search(r"(이야|야|예요|에요|이에요|입니다|이거든|거든|이다|다|임|래|대)\s*[.!]?\s*$", merged[-1])
+                                                    or (re.search(r"\S\s*(은|는)\s+\S", merged[-1]) and re.search(r"(\d+\s*\S{0,2}|[A-Za-z0-9]+)\s*[.!]?\s*$", merged[-1]))):   # '엄마 생일은 7월 1일. 기억해 줘'
                 merged[-1] = merged[-1].rstrip(".!? ") + " " + x.strip()
             else:
                 merged.append(x)
