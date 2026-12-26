@@ -167,6 +167,22 @@ PLACE_STOP = {"오늘", "내일", "모레", "지금", "이번", "주말", "날�
 
 def weather_args(t: str) -> dict:
     day = 2 if "모레" in t else (1 if re.search(r"(내일|낼)", t) else 0)
+    extra = {}
+    if re.search(r"(이번\s*)?주말", t) and not re.search(r"(다음\s*주|담주)", t):   # '주말에 비 와?': 토·일 (오늘이 일요일이면 오늘만)
+        from datetime import datetime as _dt
+
+        wd = _dt.now().weekday()
+        sat = (5 - wd) % 7
+        extra = {"days": [0] if wd == 6 else [sat, sat + 1]}
+        day = extra["days"][0]
+    elif re.search(r"(이번\s*주|일주일|7일|한\s*주)\s*(날씨|동안|비|예보)", t):
+        extra = {"days": list(range(7))}
+    elif re.search(r"(다음\s*주|담주)\s*(날씨|비|예보|에\s*비)", t):   # 예보는 오늘부터 7일까지라 다음 주는 그 안의 날만
+        from datetime import datetime as _dt
+
+        mon = 7 - _dt.now().weekday()
+        extra = {"days": list(range(mon, 7)) or [6], "partial": True}
+        day = extra["days"][0]
     place = ""
     m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:의\s*)?(?:오늘|내일|모레|지금)?\s*(?:날씨|기온)", t)
     if m and m.group(1) not in PLACE_STOP:
@@ -176,7 +192,7 @@ def weather_args(t: str) -> dict:
             or re.search(r"(?:오늘|내일|낼|모레|지금)\s+([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|에는|은|는)?\s*(?:비|눈|미세\s*먼지|기온)", t)
         if m and m.group(1) not in PLACE_STOP:
             place = m.group(1)   # '내일 서울 비 와?' (전에는 지역을 못 봤음)
-    return {"place": place, "day": day}
+    return {"place": place, "day": day, **extra}
 
 
 def system_args(t: str) -> dict | None:
@@ -474,8 +490,13 @@ def obs_args(t: str) -> dict | None:
 
 
 def news_args(t: str) -> dict:
-    topic = re.sub(r"(오늘|요즘|최근|최신|주요|뉴스|소식|헤드라인|기사|알려\S*|보여\S*|정리\S*|요약\S*|좀|줘|뭐\s*있어\S*|무슨|새로운|있어\S*|있나\S*|관련|에\s*대한|의)", " ", t)
-    return {"topic": re.sub(r"\s+", " ", topic).strip(" .,?")}
+    n = re.search(r"(\d{1,2})\s*(개|건|가지|줄)", t)
+    t2 = t[:n.start()] + " " + t[n.end():] if n else t
+    topic = re.sub(r"(오늘|요즘|최근|최신|주요|뉴스|소식|헤드라인|기사|알려\S*|보여\S*|정리\S*|요약\S*|좀|줘|뭐\s*있어\S*|무슨|새로운|있어\S*|있나\S*|관련|에\s*대한|의|만)", " ", t2)
+    out = {"topic": re.sub(r"\s+", " ", topic).strip(" .,?")}
+    if n:
+        out["count"] = max(1, min(10, int(n.group(1))))   # '주요 뉴스 3개'
+    return out
 
 
 def chzzk_args(t: str) -> dict:
@@ -2726,7 +2747,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if m and not re.search(r"(환율|달러|엔화|유로)", t):   # '비트코인 가격', '삼성전자 주가': 날마다 바뀌는 값이라 검색 결과 화면을 엶 (지어내지 않음)
         out.update(intent="search_web", args={"query": f"{m.group(1).strip()} {m.group(3)}", "site": "네이버"})
         return out
-    if _NEWS.search(t) and not _MAIL.search(t) and re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t):
+    if _NEWS.search(t) and not _MAIL.search(t) and (re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t) or re.search(r"(뉴스|헤드라인)\s*\d{1,2}\s*(개|건|가지)\s*$", t.strip())):
         out.update(intent="news", args=news_args(t))
         return out
     if _WEATHER.search(t) and not _CAL.search(t) and not (re.search(r"(습도|온도)", t) and re.search(r"(에어컨|방|안방|거실|실내|집|가습기|제습기|침실|센서)", t)) and not re.fullmatch(r"(아\s*)?(너무\s*)?(추워|춥다|더워|덥다)[.!~]*", t.strip()) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):

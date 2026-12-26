@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 683
+   "minutes": 676
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6927,6 +6927,29 @@
   "args": {
    "place": "서울",
    "day": 1
+  }
+ },
+ "이번 주 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0,
+   "days": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  }
+ },
+ "오늘 주요 뉴스 3개": {
+  "intent": "news",
+  "args": {
+   "topic": "",
+   "count": 3
   }
  },
  "자비스": {

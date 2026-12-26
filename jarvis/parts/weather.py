@@ -120,7 +120,7 @@ class Weather(Part):
         if hit and now - hit[0] < 600:
             return hit[1]
         d = self.fetch(FORECAST, {
-            "latitude": pl["lat"], "longitude": pl["lon"], "timezone": "Asia/Seoul", "forecast_days": 3,
+            "latitude": pl["lat"], "longitude": pl["lon"], "timezone": "Asia/Seoul", "forecast_days": 7,   # 주말·이번 주 날씨까지 (Open-Meteo 기본값도 7일)
             "current": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
             "hourly": "temperature_2m,precipitation_probability,weather_code",
             # uv_index_max·sunrise·sunset: Open-Meteo 문서 Daily Parameter Definition (해 뜨고 지는 시각은 iso8601)
@@ -184,7 +184,11 @@ def summarize(d: dict, day: int = 0, now: datetime | None = None) -> dict:
     tmin = (daily.get("temperature_2m_min") or [None])[day]
     pmax = (daily.get("precipitation_probability_max") or [None])[day]
     rain_hours = [hr for hr, pp in _hourly_rain(d, days[day], now.hour if day == 0 else 0) if pp >= 50]
-    word = ["오늘", "내일", "모레"][day] if day < 3 else days[day]
+    if day < 3:
+        word = ["오늘", "내일", "모레"][day]
+    else:
+        _d = datetime.strptime(days[day], "%Y-%m-%d")
+        word = f"{_d.month}월 {_d.day}일({'월화수목금토일'[_d.weekday()]})"
     parts = [f"{place} {word}: {WMO.get(code, '알 수 없음')}"]
     if day == 0 and d.get("current"):
         cur = d["current"]
