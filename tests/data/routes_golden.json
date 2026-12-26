@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 622
+   "minutes": 609
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7040,6 +7040,46 @@
   "args": {
    "op": "status"
   }
+ },
+ "다시 해줘": {
+  "intent": "feedback",
+  "args": {}
+ },
+ "바탕화면에 새 폴더 만들어줘": {
+  "intent": "files",
+  "args": {
+   "op": "mkdir",
+   "where": "바탕화면",
+   "name": ""
+  }
+ },
+ "문서에 회의록이라는 폴더 만들어": {
+  "intent": "files",
+  "args": {
+   "op": "mkdir",
+   "where": "문서",
+   "name": "회의록"
+  }
+ },
+ "사진 폴더 크기 얼마야": {
+  "intent": "files",
+  "args": {
+   "op": "dirsize",
+   "where": "사진"
+  }
+ },
+ "어제 받은 파일 뭐야": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false,
+   "folder": "all",
+   "day": 1
+  }
+ },
+ "피곤하다": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",

@@ -30,6 +30,7 @@ for t, (s, e) in cases:
     cal = EditCal([ev("팀 회의", base, base + timedelta(hours=1))])
     asked = []
     j = Jarvis(c, register_parts=False, ask=lambda q: asked.append(q) or True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     j.registry.add(cal)
     out = str(j.handle(t)).replace("\n", " / ")
     it = cal.items[0]
@@ -48,6 +49,7 @@ for name in ["치과", "병원 진료", "점심 약속", "면접", "수업"]:
                     (f"{name} 4시로 옮기지 마", exp(15)), (f"{name} 4시로 옮길까?", exp(15)), (f"{name} 4시로 옮겨도 돼?", exp(15)), (f"{name} 미루지 마", exp(15))]:
         cal = EditCal([ev(name, base, base + timedelta(hours=1)), ev("다른 일", base + timedelta(hours=3), base + timedelta(hours=4))])
         j = Jarvis(c, register_parts=False, ask=lambda q: True)
+        j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
         j.registry.add(cal)
         out = str(j.handle(t)).replace("\n", " / ")
         it = [e for e in cal.items if e["title"] == name][0]

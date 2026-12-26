@@ -15,6 +15,7 @@ bad = []; n = 0
 for (w, sec), (what, key) in [(a, b) for a in whens for b in whats]:
     t = f"{w} {what}" if not what.startswith("알려줘") else f"{w} {what}"
     j = Jarvis(c, register_parts=False, ask=lambda q: True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     before = {r[0] for r in j.memory.pending_reminders()}
     t0 = time.time()
     out = str(j.handle(t)).replace("\n", " / ")

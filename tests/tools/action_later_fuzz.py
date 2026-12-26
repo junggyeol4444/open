@@ -19,6 +19,7 @@ for (v, s), tp in itertools.product(acts, tmpl):
     t = tp.format(v=v, s=s)
     asked = []
     j = Jarvis(c, register_parts=False, ask=lambda q: asked.append(q) or False)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     m = RMail(); j.registry.add(m); h = VHome(); j.registry.add(h)
     j.thinker.shutdown_run = lambda *a, **k: (_ for _ in ()).throw(AssertionError("shutdown"))
     try: out = str(j.handle(t))

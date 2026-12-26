@@ -21,6 +21,7 @@ bad = []; n = 0
 for vi, v in enumerate(verbs):
     c = Config(home=c0/f"h{vi}"); c.parts.ollama_url="http://127.0.0.1:9"; c.proactive.think_minutes=0; c.parts.overlay=False; c.connect.highlight_hotkey=""
     j = Jarvis(c, register_parts=False, ask=lambda q: True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     for f, qs, key in facts:
         out = str(j.handle(v.format(f=f)))
         if not out.startswith("기억할게요") or key not in out or "줘 " in out.split(":",1)[-1][:3] or out.rstrip().endswith((" 둬", " 놔", " 줘")):

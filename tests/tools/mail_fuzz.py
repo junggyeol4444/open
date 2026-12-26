@@ -41,6 +41,7 @@ bad = []
 for seq, to, key in seqs:
     asked = []
     j = Jarvis(c, register_parts=False, ask=lambda q: asked.append(q) or True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     m = RMail(); j.registry.add(m)
     outs = [str(j.handle(t)).replace("\n", " / ") for t in seq]
     sent = [s["to"] for s in m.sent]

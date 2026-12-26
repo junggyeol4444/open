@@ -19,6 +19,7 @@ n = 0
 for d, (v, s), tp in itertools.product(devs, verbs, tmpl):
     t = tp.format(d=d, v=v, s=s)
     j = Jarvis(c, register_parts=False, ask=lambda q: True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     h = VHome(); j.registry.add(h)
     try:
         out = str(j.handle(t))

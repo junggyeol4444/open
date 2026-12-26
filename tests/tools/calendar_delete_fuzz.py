@@ -26,6 +26,7 @@ bad = []
 for t, want in pos.items():
     k = cal(); asked = []
     j = Jarvis(c, register_parts=False, ask=lambda q: asked.append(q) or True); j.registry.add(k)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     out = str(j.handle(t)).replace("\n", " / ")
     gone = {"치과", "팀 회의", "점심 약속", "헬스"} - {e["title"] for e in k.items}
     if gone != want or not asked:
@@ -34,6 +35,7 @@ for t, want in pos.items():
 for t in neg:
     k = cal(); asked = []
     j = Jarvis(c, register_parts=False, ask=lambda q: asked.append(q) or True); j.registry.add(k)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     out = str(j.handle(t)).replace("\n", " / ")
     gone = {"치과", "팀 회의", "점심 약속", "헬스"} - {e["title"] for e in k.items}
     want = {"팀 회의"} if "말고 팀 회의" in t else set()

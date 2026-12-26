@@ -35,6 +35,7 @@ def main() -> int:
     c.parts.overlay = False
     c.connect.highlight_hotkey = ""
     j = Jarvis(c, register_parts=False, ask=lambda q: yes)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     j.registry.add(VHome())
     j.registry.add(RMail())
     j.thinker.open_url = lambda u: None

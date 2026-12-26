@@ -1907,7 +1907,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="learn", args={"topic": m.group(1).strip(" .,")}, topic=m.group(1).strip(" .,"))
         return out
     m = _FOLDER.search(t)
-    if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t) and not _CONVERT.search(t) and not _THUMB.search(t):
+    if m and re.search(r"(고쳐|수정|추가|만들어|바꿔|구현)", t) and not _CONVERT.search(t) and not _THUMB.search(t) \
+            and not re.search(r"(라는|이라는|새)\s*폴더\s*(하나\s*)?(를|을|좀)?\s*(만들어|생성)", t):   # 'D:\녹화에 클립이라는 폴더 만들어'는 폴더 만들기
         out.update(intent="code_project", args={"folder": m.group(1).strip().strip('"'), "goal": t})
         return out
     if re.search(r"(브라우저|사이트|웹에서|홈페이지)", t) and re.search(r"(해줘|해 줘|들어가|찾아|눌러|열어)", t) and not web_search_args(t):
@@ -2300,7 +2301,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _SCREEN_TR.search(t):
         out.update(intent="screen_translate", args={})
         return out
-    m = re.fullmatch(r"(오늘|어제|최근에?|방금)\s*(내가\s*)?(만든|저장한|고친|수정한|작업한|바꾼)\s*(파일|문서|거)\s*(뭐야|뭐\s*있어|보여\s*줘|보여줘|찾아\s*줘|찾아줘|목록)?", t.strip().rstrip("? "))
+    m = re.fullmatch(r"(오늘|어제|최근에?|방금)\s*(내가\s*)?(만든|저장한|고친|수정한|작업한|바꾼|받은|다운\s*받은|다운로드한|내려\s*받은)\s*(파일|문서|거)\s*(뭐야|뭐\s*있어|보여\s*줘|보여줘|찾아\s*줘|찾아줘|목록)?", t.strip().rstrip("? "))
+    if m and re.search(r"(받은|다운)", m.group(3)) and (m.group(1) not in ("오늘", "어제") or re.search(r"찾아", t)):
+        m = None   # '최근에 받은 파일'은 다운로드 폴더, '오늘 다운받은 파일 찾아줘'는 파일 찾기 그대로
     if m:   # '어제 만든 파일': 바탕 화면·문서·다운로드 폴더에서 그날 바뀐 파일 (보기만)
         out.update(intent="files", args={"op": "recent_downloads", "open": False, "folder": "all",
                                          "day": {"오늘": 0, "어제": 1}.get(m.group(1), -1)})
@@ -2453,9 +2456,19 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(이|그|방금|아까)\s*(찾은\s*)?(파일|문서)\s*(을|를|좀)?\s*(열어|열어줘|띄워|띄워줘)", s):
         out.update(intent="find_file", args={"op": "open", "number": 0})
         return out
+    mk = re.match(r"^(바탕\s*화면|문서|내\s*문서|다운로드|사진|음악|동영상|비디오|[A-Za-z]:\\[^\s\"']*?|[A-Za-z]\s*드라이브)\s*(폴더)?\s*(에|에다|에다가|안에)\s*"
+                  r"(?:[\"'“‘]?(.+?)[\"'”’]?\s*(?:이라는|라는|이란|란|이라고|라고)\s*(?:이름\s*(?:의|으로|로)?\s*)?|새\s*)?폴더\s*(?:하나\s*)?(?:를|을|좀)?\s*(?:만들어|생성해|생성)\S*\s*$", s)
+    if mk:   # '바탕화면에 새 폴더 만들어줘', '문서에 회의록이라는 폴더 만들어' (만들기만, 지우거나 옮기지 않음)
+        out.update(intent="files", args={"op": "mkdir", "where": re.sub(r"\s+", "", mk.group(1)), "name": (mk.group(4) or "").strip()})
+        return out
+    mz = re.match(r"^(바탕\s*화면|문서|내\s*문서|다운로드|사진|음악|동영상|비디오|[A-Za-z]:\\[^\s\"']*|[A-Za-z]\s*드라이브)\s*(폴더)?\s*(는|은|이|가)?\s*(크기|용량)\s*(가|이|는|은)?\s*(얼마|몇|어느\s*정도|확인|알려|보여)\S*", s) \
+        or re.match(r"^(바탕\s*화면|문서|내\s*문서|다운로드|사진|음악|동영상|비디오|[A-Za-z]:\\[^\s\"']*)\s*(폴더)?\s*(는|은|이|가)?\s*(얼마나\s*(차지|커|크|많이\s*차지))\S*", s)
+    if mz:   # '사진 폴더 크기 얼마야' (보기만)
+        out.update(intent="files", args={"op": "dirsize", "where": re.sub(r"\s+", "", mz.group(1))})
+        return out
     if re.search(r"(새\s*폴더|폴더)\s*(를|을|좀|하나)?\s*(만들어|생성)|(파일|폴더|문서)\S*\s*이름\s*(을|를)?\s*(바꿔|변경)|(파일|폴더)\s*(을|를|좀)?\s*(옮겨|이동|복사)", s) \
             and not re.search(r"(일정|알람|탭|창|방송|제목|카테고리|정리|노래|목록)", s):
-        out.update(intent="notyet", args={"say": "새 폴더 만들기·파일 이름 바꾸기·옮기기·복사는 아직 못 해요. 탐색기에서 직접 해 주세요. 다운로드·바탕 화면은 '다운로드 폴더 정리해줘'처럼 종류별로 옮길 수 있어요."})
+        out.update(intent="notyet", args={"say": "파일 이름 바꾸기·옮기기·복사는 아직 못 해요. 탐색기에서 직접 해 주세요. 새 폴더는 '바탕화면에 새 폴더 만들어줘', '문서에 회의록이라는 폴더 만들어줘'처럼 어디에 만들지 말씀해 주시면 만들어요."})
         return out
     dm = _DELAY.match(s)
     if dm and re.search(r"(꺼|닫아|종료|끝내|열어|켜|실행)\S*$", s):

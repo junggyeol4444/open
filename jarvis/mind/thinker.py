@@ -164,7 +164,7 @@ def _small_talk(text: str) -> str:
         (r"^(출근했어)$", "출근하셨네요. 오늘도 힘내세요."),
         (r"^(퇴근할게|퇴근한다|퇴근했어)$", "수고하셨어요, 정결 님."),
         (r"^(배고파|배고프다)$", "식사 챙기세요. '점심 뭐 먹지'는 언어 부품이 켜져 있어야 같이 고를 수 있어요."),
-        (r"^(피곤해|졸려|힘들어)$", "조금 쉬어 가세요. '30분 동안 말 걸지 마'라고 하시면 그동안 조용히 있을게요."),
+        (r"^(아\s*)?(너무\s*|진짜\s*|오늘\s*)?(피곤해|피곤하다|졸려|졸리다|힘들어|힘들다|지친다|지쳤어)(\s*ㅠ+|\s*ㅜ+)?$", "조금 쉬어 가세요. '30분 동안 말 걸지 마'라고 하시면 그동안 조용히 있을게요."),
         (r"^(내일\s*)?(일찍|새벽에)\s*일어나야\s*(돼|해|하는데)$", "몇 시에 깨워 드릴까요? '6시에 깨워줘'처럼 말씀해 주세요."),
         (r"^(회의|약속)\S*\s*(늦을\s*것\s*같아|늦겠다|늦어)$", "알릴 분이 있으면 '김팀장한테 늦는다고 메일 보내줘'처럼 말씀해 주세요 (주소가 있어야 해요)."),
     ]
@@ -643,7 +643,8 @@ class Thinker:
         if action != "repeat":
             self.last_reply = (out.text, private)
         self.last_action_name = action   # '방금 한 거 되돌려줘'가 바로 앞 일이 집 기기였는지 볼 때
-        if out.ok and action not in ("chat", "repeat", "feedback", "recall", "help", "routine") and not getattr(self, "_in_steps", False):
+        if (out.ok or action not in ("notyet", "secret", "refuse")) and (action not in ("chat", "repeat", "feedback", "recall", "help", "routine") or (action == "routine" and (u.get("args") or {}).get("op") == "run")) \
+                and not getattr(self, "_in_steps", False):   # 루틴 실행·안 된 일도 '다시 해'의 대상 (전에는 그 앞의 다른 명령을 다시 했음)
             self.last_steps = None
             self.last_ctx = (action, dict(u.get("args") or {}), text, time.time())   # '안방도', '모레는?' 같은 이어 말하기
         if action == "chat" and not private and is_self_statement(text) \
@@ -3787,6 +3788,65 @@ class Thinker:
         return Outcome(ok > 0, f"창 {ok}개를 '{name}' 배치로 옮겼어요." + (f" {len(moves) - ok}개는 못 옮겼어요 (관리자 권한 프로그램일 수 있어요)." if ok < len(moves) else "") + tail)
 
     # --- 파일 도구 ------------------------------------------------------------
+    def _known_dir(self, where: str):
+        """'바탕화면', '사진', 'D:\\녹화', 'D 드라이브' -> 폴더 경로 (없으면 None)."""
+        from pathlib import Path as P_
+
+        w = where.replace(" ", "")
+        m = re.fullmatch(r"([A-Za-z])드라이브", w)
+        if m:
+            return P_(f"{m.group(1).upper()}:\\")
+        if re.match(r"[A-Za-z]:\\", where):
+            return P_(where)
+        sub_ = {"바탕화면": "Desktop", "문서": "Documents", "내문서": "Documents", "다운로드": "Downloads", "사진": "Pictures", "음악": "Music",
+                "동영상": "Videos", "비디오": "Videos"}.get(w)
+        if sub_ is None:
+            return None
+        if sub_ == "Downloads" and getattr(self.app.cfg.connect, "downloads_dir", ""):
+            return P_(self.app.cfg.connect.downloads_dir)
+        base = P_(getattr(self, "home_dir", None) or P_.home())
+        return next((c for c in (base / sub_, base / "OneDrive" / sub_) if c.is_dir()), base / sub_)
+
+    def _mkdir_or_size(self, op: str, a: dict) -> Outcome:
+        """새 폴더 만들기 (만들기만: 있는 것은 건드리지 않음), 폴더 크기 보기."""
+        import os as os_
+
+        d = self._known_dir(str(a.get("where") or ""))
+        if d is None or not d.is_dir():
+            return Outcome(False, f"'{a.get('where')}' 폴더를 못 찾았어요.")
+        if op == "dirsize":
+            total, n, t0, cut = 0, 0, time.time(), False
+            for root, dirs, files in os_.walk(d, followlinks=False):
+                for f in files:
+                    try:
+                        total += os_.lstat(os_.path.join(root, f)).st_size
+                        n += 1
+                    except OSError:
+                        pass
+                if n > 300000 or time.time() - t0 > 20:
+                    cut = True
+                    break
+            gb = total / 1024 ** 3
+            size = f"{gb:.1f}GB" if gb >= 1 else f"{total / 1024 ** 2:.0f}MB"
+            return Outcome(True, f"{d} : {size} (파일 {n:,}개)" + (" (너무 많아서 중간까지만 셌어요)" if cut else ""))
+        name = str(a.get("name") or "").strip() or "새 폴더"
+        if re.search(r'[<>:"/\\|?*\x00-\x1f]', name) or name.rstrip(" .") != name or name in (".", "..") \
+                or re.fullmatch(r"(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?", name, re.I) or len(name) > 120:
+            return Outcome(False, f"'{name}'은(는) 윈도우 폴더 이름으로 쓸 수 없어요 (< > : \" / \\ | ? * 와 끝의 점·빈칸, CON 같은 이름은 안 돼요).")
+        target = d / name
+        if target.exists():
+            if a.get("name"):
+                return Outcome(False, f"'{name}' 폴더가 이미 있어요: {target} (아무것도 바꾸지 않았어요).")
+            k = 2
+            while (d / f"새 폴더 ({k})").exists() and k < 100:
+                k += 1
+            target = d / f"새 폴더 ({k})"   # 탐색기처럼 '새 폴더 (2)'
+        try:
+            target.mkdir()
+        except OSError as e:
+            return Outcome(False, f"폴더를 못 만들었어요: {e}")
+        return Outcome(True, f"폴더를 만들었어요: {target}")
+
     def _do_files(self, a, u, text) -> Outcome:
         from jarvis.mind import filetools as ft
 
@@ -3802,6 +3862,8 @@ class Thinker:
                 return Outcome(False, "어느 사진을 줄일지 말해 주세요. 예: '썸네일.png 가로 1280으로 줄여줘'")
         if op == "resize":
             self.last_file = path
+        if op in ("mkdir", "dirsize"):
+            return self._mkdir_or_size(op, a)
         if op == "recent_downloads":   # 다운로드 폴더의 새 파일 10개 (이름·크기·받은 때). 보기만
             from datetime import datetime as dt_
             from pathlib import Path as P_

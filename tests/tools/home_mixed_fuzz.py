@@ -17,6 +17,7 @@ for (a, b), (tp, act) in itertools.product(itertools.permutations(real, 2), pos)
     eun = "은" if (ord(b[-1]) - 0xAC00) % 28 else "는"
     t = tp.format(a=a, b=b, eun=eun)
     j = Jarvis(c, register_parts=False, ask=lambda q: True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     h = VHome(); j.registry.add(h)
     out = str(j.handle(t)); n += 1
     if h.calls != [(real[a], act, None)]:

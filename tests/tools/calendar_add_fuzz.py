@@ -31,6 +31,7 @@ bad = []
 for t, title, s, e in cases:
     k = EditCal([])
     j = Jarvis(c, register_parts=False, ask=lambda q: True); j.registry.add(k)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     out = str(j.handle(t)).replace("\n", " / ")
     if len(k.items) != 1:
         bad.append((t, "items", len(k.items), out[:70])); j.close(); continue

@@ -49,6 +49,7 @@ for t, must, must_not in cases:
     c = Config(home=pathlib.Path(tempfile.mkdtemp()) / "home")
     c.parts.ollama_url, c.proactive.think_minutes, c.parts.overlay, c.connect.highlight_hotkey = "http://127.0.0.1:9", 0, False, ""
     j = Jarvis(c, register_parts=False, ask=lambda q: True)
+    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     j.registry.add(Cal(None))
     out = j.handle(t)
     if any(m not in out for m in must) or any(m in out for m in must_not):
