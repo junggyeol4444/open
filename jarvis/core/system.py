@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import time
 import subprocess
@@ -56,6 +57,32 @@ def gpu_status(run=subprocess.run) -> list[dict]:
             except ValueError:
                 pass
     return out
+
+
+_HOST = re.compile(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}|\d{1,3}(?:\.\d{1,3}){3}")
+
+
+def ping(host: str, count: int = 2, run=subprocess.run) -> str:
+    """'google.com 핑': 윈도우 ping.exe(-n) / 그 밖은 ping(-c). 주소는 도메인·IPv4 꼴만 받고 셸을 안 거침 (명령 끼워 넣기 막음).
+    ICMP 를 막아 둔 곳도 있어서 '응답 없음'이 꼭 꺼졌다는 뜻은 아니라고 같이 말함."""
+    if not _HOST.fullmatch(host or "") or host.startswith("-"):
+        return "주소를 못 알아들었어요. 'google.com 핑'이나 '8.8.8.8 핑'처럼 말씀해 주세요."
+    if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host) and any(int(x) > 255 for x in host.split(".")):
+        return "그런 IP 주소는 없어요 (각 자리는 0~255)."
+    args = ["ping", "-n" if sys.platform == "win32" else "-c", str(count), host]
+    try:
+        p = run(args, capture_output=True, text=True, errors="replace", timeout=15)
+    except FileNotFoundError:
+        return "이 PC에 ping 명령이 없어요."
+    except subprocess.TimeoutExpired:
+        return f"{host}: 15초 안에 답이 없어요."
+    out = (p.stdout or "") + (p.stderr or "")
+    times = [float(x) for x in re.findall(r"(?:time|시간)\s*[=<]\s*(\d+(?:\.\d+)?)\s*ms", out, re.I)]
+    if p.returncode == 0 and times:
+        return f"{host}: 응답 있어요 ({len(times)}/{count}번, 평균 {sum(times) / len(times):.0f}ms)."
+    if p.returncode == 0:   # 윈도우 ping 은 '대상 호스트에 연결할 수 없습니다' 답에도 0 을 돌려줄 수 있음
+        return f"{host}: 응답 시간을 못 읽었어요. 중간 공유기가 '닿을 수 없음'이라고 답한 것일 수 있어요."
+    return f"{host}: 응답이 없어요. 꺼져 있거나 주소가 틀렸거나, 그쪽에서 ping(ICMP)을 막아 둔 것일 수 있어요."
 
 
 def cpu_name() -> str:

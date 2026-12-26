@@ -150,7 +150,7 @@ def find_path(t: str, file: bool = False):
 _ORGANIZE = re.compile(r"(다운로드|내려받은|받은\s*파일)\S*\s*(폴더\S*)?\s*(정리|치워|분류)|정리\s*되돌려|정리한\s*거\s*되돌")
 _EVENING = re.compile(r"(하루\s*(정리|마무리|요약|결산)|오늘\s*하루\s*어땠)")
 _FOCUS = re.compile(r"(뽀모도로|집중\s*(모드|시간|타이머|시작|그만|끝|몇|남)|\d+\s*분\s*(동안\s*)?집중)")
-_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트|통계)|(오늘\s*)?방송\s*(어땠|몇\s*시간|얼마나)|방송\s*(을|은)?\s*(몇\s*시간|얼마나\s*오래)\s*(했|켰))")
+_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트|통계)|(오늘\s*)?방송\s*(어땠|몇\s*시간|몇\s*분|얼마나)|방송\s*(을|은)?\s*(몇\s*시간|몇\s*분|얼마나\s*오래)\s*(했|켰)|방송\s*(켠\s*지|시작한\s*지)\s*(얼마|몇))")
 _MC = re.compile(r"((마크|마인크래프트)\s*서버|rcon)", re.I)
 _GAME = re.compile(r"(게임\s*모드|이건\s*게임|이거\s*게임|게임\s*(중|하는\s*중)\s*(아니|이야|이에요))")
 _OVERLAY = re.compile(r"(구석\s*(자비스\s*)?표시|화면\s*위\s*(자비스\s*)?표시|자비스\s*표시|오버레이)")
@@ -257,7 +257,13 @@ def system_args(t: str) -> dict | None:
         return {"op": "proc_mem", "name": m.group(1).strip()}
     if re.search(r"(제일|가장)\s*(무거운|많이\s*먹는|느린)\s*(프로그램|앱)", t):
         return {"op": "top", "by": "both"}
-    if re.fullmatch(r"(디스크|저장\s*공간|하드|용량|c\s*드라이브)\s*(공간|용량)?\s*(이|가|은|는)?\s*(얼마나?\s*)?(남았어|어때|확인|몇)?\S*\s*\??", t.strip(), re.I):
+    mp = re.search(r"((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})\s*(에|으로|로|까지)?\s*(핑|ping|연결\s*(돼|되|잘\s*돼|되나|되니)|접속\s*(돼|되)|살아\s*있|응답)", t, re.I) \
+        or re.search(r"(핑|ping)\s*(을|좀)?\s*(쳐|해|보내)\S*\s*((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})", t, re.I)
+    if mp and not re.search(r"(메일|@|http)", t):   # 'google.com 핑', '8.8.8.8 연결 돼?'
+        h = mp.group(1) if re.match(r"[A-Za-z0-9]", mp.group(1) or "") else mp.group(4)
+        return {"op": "ping", "host": h}
+    if re.fullmatch(r"(디스크|저장\s*공간|하드|용량|c\s*드라이브|ssd|hdd)\s*(남은\s*)?(공간|용량)?\s*(이|가|은|는)?\s*(얼마나?\s*)?(남았어|어때|확인|몇|알려\s*줘|보여\s*줘)?\S*\s*\??", t.strip(), re.I) \
+            or re.fullmatch(r"(디스크|저장\s*공간|하드|c\s*드라이브|ssd|hdd)\s*(남은\s*)?(공간|용량)\s*(좀\s*)?(알려\s*줘|보여\s*줘|확인해\s*줘)?\s*\??", t.strip(), re.I):
         return {"op": "status"}
     if re.search(r"(인터넷|와이파이|wifi|네트워크)\s*속도", t, re.I):
         return {"op": "net"}
@@ -418,6 +424,10 @@ def _shop_args(t: str) -> dict | None:
         return {"op": "add", "text": ", ".join("장보기: " + p for p in items)} if len(items) == 1 else {"op": "add", "text": ", ".join("장보기: " + p for p in items)}
     if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(뭐\s*있어|보여\s*줘|보여줘|알려\s*줘|뭐야)?\s*\??", t.strip()):
         return {"op": "list", "word": "장보기"}
+    if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(은|는|을|를)?\s*(다|전부|모두|싹)?\s*(비워|지워|없애|빼|삭제해|초기화해?)\S*\s*", t.strip()):
+        return {"op": "drop_all", "word": "장보기"}   # '장보기 목록 비워줘' (전에는 못 알아들었음): 묻고 장보기 것만 뺌
+    if re.fullmatch(r"(장보기|장\s*볼\s*거)\s*(목록|리스트)?\s*(에서)?\s*(다|전부|모두)\s*(샀어|샀다|끝|완료)\S*\s*", t.strip()):
+        return {"op": "done_all", "word": "장보기"}
     return None
 
 
@@ -622,7 +632,7 @@ def minecraft_args(t: str) -> dict:
         return {"op": "notyet", "say": "마크 서버 재시작은 아직 못 해요 (서버를 다시 켜는 실행 파일을 몰라요). 서버 창에서 직접 해 주세요."}
     if re.search(r"(서버)\s*(을|를|좀)?\s*(꺼|끄|종료|내려|stop)", t, re.I):
         return {"op": "notyet", "say": "마크 서버 끄기는 자비스가 하지 않아요 (접속한 사람이 튕겨요). 서버 창에서 직접 stop 해 주세요."}
-    if re.search(r"서버\s*(을|를|좀)?\s*(켜|열어|실행|시작|돌려)", t):
+    if re.search(r"서버\s*(을|를|좀)?\s*(켜(?!\s*져|졌|\s*있)|열어|실행(?!\s*중|\s*돼|\s*되)|시작|돌려)", t):   # '서버 켜져 있어?'는 상태 보기
         return {"op": "notyet", "say": "마크 서버 켜기는 아직 못 해요 (서버 실행 파일 위치를 몰라요). 서버를 켠 뒤 '마크 서버 상태'라고 해 주세요."}
     if re.search(r"플러그인\s*(을|를)?\s*(다시\s*불러|리로드|reload)", t, re.I):
         return {"op": "notyet", "say": "플러그인 다시 불러오기는 아직 못 해요. 서버를 직접 재시작해 주세요."}
@@ -2712,6 +2722,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     m = re.match(r"^(\d{1,3})\s*번\s*예약\s*(을|를|은|는)?\s*(취소|꺼|끄|지워|빼|없애|그만)", t.strip())
     if m:   # '1번 예약 취소' = /예약취소 1
         out.update(intent="schedule", args={"op": "cancel", "id": int(m.group(1))})
+        return out
+    m = re.match(r"^(.{1,12}?)\s*(반복\s*)?예약\s*(을|를|은|는)?\s*(좀\s*)?(취소|꺼|끄|지워|빼|없애|그만)\S*\s*$", t.strip())
+    if m and not re.search(r"(다|전부|모두|모든|반복|\d|번)", m.group(1)):   # '날씨 예약 취소' (전에는 날씨를 알려 줬음)
+        out.update(intent="schedule", args={"op": "cancel", "word": m.group(1).strip()})
         return out
     mm_ = re.match(r"^메모\s*(에서|를|좀)?\s*(검색|찾기|찾아)\S*\s*[:：]?\s*(.+)$", t.strip()) or re.match(r"^(.+?)\s*(을|를)?\s*메모\s*(에서)\s*(검색|찾아)\S*$", t.strip())
     if mm_:   # '메모 검색 장보기', '장보기 메모에서 찾아줘' (전에는 웹 검색으로 갔음)

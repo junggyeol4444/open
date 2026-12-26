@@ -2771,7 +2771,7 @@ class Thinker:
                 return Outcome(True, "반복 예약이 없어요. '매일 9시에 ~'처럼 말씀하시면 만들어요.")
             return Outcome(True, "반복 예약:\n" + "\n".join(
                 f"{sid}. {describe(every)} {'알림' if kind == 'remind' else '할 일'}: {txt} (다음 {time_.strftime('%m-%d %H:%M', time_.localtime(due))})"
-                for sid, kind, txt, every, due in rows) + "\n끄려면 '1번 예약 취소'라고 해 주세요.")
+                for sid, kind, txt, every, due in rows) + f"\n끄려면 '{rows[0][0]}번 예약 취소'라고 해 주세요.")
         if a.get("op") == "cancel_all":   # '반복 예약 다 꺼': 지우지 않고 다 끔, 먼저 물음
             rows = self.memory.schedules()
             if not rows:
@@ -2781,6 +2781,16 @@ class Thinker:
             for r_ in rows:
                 self.memory.stop_schedule(r_[0])
             return Outcome(True, f"반복 예약 {len(rows)}개를 껐어요 (지우지 않았어요).")
+        if a.get("op") == "cancel" and a.get("word"):   # '날씨 예약 취소': 그 말이 든 반복 예약
+            w = str(a["word"]).replace(" ", "")
+            hit = [r_ for r_ in self.memory.schedules() if w in str(r_[2]).replace(" ", "")]
+            if not hit:
+                return Outcome(False, f"'{a['word']}'이(가) 든 반복 예약이 없어요. 병원·가게 예약은 그곳에서 취소해 주세요. ('예약 뭐 있어'로 자비스 예약을 볼 수 있어요)")
+            if len(hit) > 1:
+                return Outcome(False, f"'{a['word']}' 예약이 {len(hit)}개예요. 번호로 말씀해 주세요 ('1번 예약 취소'):\n"
+                               + "\n".join(f"{r_[0]}. {describe(r_[3])} '{r_[2]}'" for r_ in hit))
+            self.memory.stop_schedule(hit[0][0])
+            return Outcome(True, f"{hit[0][0]}번 예약을 껐어요 (지우지 않았어요): {describe(hit[0][3])} '{hit[0][2]}'")
         if a.get("op") == "cancel":   # '1번 예약 취소': 지우지 않고 끔 (/예약취소 와 같음)
             sid = int(a.get("id", 0))
             rows = {r[0]: r for r in self.memory.schedules()}
@@ -2981,6 +2991,8 @@ class Thinker:
         if not a.get("op"):
             a = system_args(text) or {"op": "status"}
         op = a["op"]
+        if op == "ping":   # 'google.com 핑': 보기만 함
+            return Outcome(True, sysm.ping(str(a.get("host") or "")))
         if op == "specs":   # '컴퓨터 사양 알려줘' (전에는 대화로 갔음)
             try:
                 return Outcome(True, sysm.specs_text())
@@ -5694,6 +5706,10 @@ class Thinker:
             return Outcome(True, f"할 일에 넣었어요: {what}" + (f" (기한 {dt_.fromtimestamp(due):%m-%d})" if due else ""))
         if op == "drop_all":   # 지우지 않고 '뺀 일'로 (되돌릴 수 있게)
             rows = self.memory.todos()
+            if a.get("word"):
+                rows = [r for r in rows if str(r[1]).startswith(str(a["word"]))]
+                if not rows:
+                    return Outcome(False, f"'{a['word']}' 목록이 비어 있어요.")
             if not rows:
                 return Outcome(False, "남은 할 일이 없어요.")
             if not self.gate.allow("todo_drop_all", f"남은 할 일 {len(rows)}개를 모두 뺄까요? " + ", ".join(str(r[1]) for r in rows[:8])):
@@ -5704,6 +5720,10 @@ class Thinker:
             return Outcome(True, f"할 일 {len(rows)}개를 뺐어요 (기록은 남아 있어요): " + ", ".join(str(r[1]) for r in rows[:8]))
         if op == "done_all":
             rows = self.memory.todos()
+            if a.get("word"):
+                rows = [r for r in rows if str(r[1]).startswith(str(a["word"]))]
+                if not rows:
+                    return Outcome(False, f"'{a['word']}' 목록이 비어 있어요.")
             if not rows:
                 return Outcome(False, "남은 할 일이 없어요.")
             if not self.gate.allow("todo_done_all", f"남은 할 일 {len(rows)}개를 모두 끝낸 걸로 할까요? " + ", ".join(str(r[1]) for r in rows[:8])):

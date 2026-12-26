@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 631
+   "minutes": 622
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6995,6 +6995,50 @@
   "intent": "calc",
   "args": {
    "op": "unit"
+  }
+ },
+ "장보기 목록 비워줘": {
+  "intent": "todo",
+  "args": {
+   "op": "drop_all",
+   "word": "장보기"
+  }
+ },
+ "장보기 다 샀어": {
+  "intent": "todo",
+  "args": {
+   "op": "done_all",
+   "word": "장보기"
+  }
+ },
+ "날씨 예약 취소": {
+  "intent": "schedule",
+  "args": {
+   "op": "cancel",
+   "word": "날씨"
+  }
+ },
+ "방송 몇 분 했어": {
+  "intent": "stream_report",
+  "args": {}
+ },
+ "디스크 남은 용량": {
+  "intent": "system",
+  "args": {
+   "op": "status"
+  }
+ },
+ "google.com 핑": {
+  "intent": "system",
+  "args": {
+   "op": "ping",
+   "host": "google.com"
+  }
+ },
+ "마크 서버 켜져 있어?": {
+  "intent": "minecraft",
+  "args": {
+   "op": "status"
   }
  },
  "자비스": {
