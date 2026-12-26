@@ -45,6 +45,8 @@ def parse(text: str) -> dict | None:
     t = text.strip()
     every = None
     rest = t
+    t = re.sub(r"(매\s*시간|한\s*시간\s*마다)", "1시간마다", t)   # '매시간 물 마시라고 알려줘'
+    rest = t
     m = _EVERY_MIN.search(t)
     if m:
         n = int(m.group(1)) * (60 if m.group(2) == "시간" else 1)

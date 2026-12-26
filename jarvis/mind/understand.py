@@ -678,8 +678,8 @@ def snapshot_args(t: str) -> dict:
 
 
 def timer_args(t: str) -> dict:
-    if re.search(r"(남은\s*시간|몇\s*(개|분)|목록|뭐\s*있|보여|얼마\s*나?\s*남)", t) and not _DUR.search(t):
-        return {"op": "list"}
+    if re.search(r"(남은\s*시간|몇\s*(개|분|시)|목록|뭐\s*있|보여|얼마\s*나?\s*남|언제\s*(울려|울리|야|맞춰))", t) and not _DUR.search(t):
+        return {"op": "list"}   # '내일 알람 몇 시야' (전에는 '몇 시야'라는 알람을 만들려 했음)
     m = re.search(r"^(.*?\d{1,2}\s*시[^을를]*?)\s*(을|를|에서)\s*(.+?)\s*(으로|로)\s*(바꿔|옮겨|변경|미뤄|당겨)", t)
     if m and re.search(r"(알람|타이머|알림)", t):   # '알람 7시를 7시 반으로 바꿔줘'
         return {"op": "move", "src": m.group(1), "dst": m.group(3)}
@@ -1500,6 +1500,8 @@ def _casual(t: str) -> str:
 def _later_guard(s: str):
     """정한 때에 할 수 없는 일(메일·방송·공지·일정 지우기)에 때를 붙인 말이면 안내 문장, 아니면 None. 따옴표 안의 시각은 내용이라 안 봄."""
     s = re.sub(r"'[^']*'|\"[^\"]*\"|[‘“][^’”]*[’”]", " 내용 ", s)
+    if re.search(r"[가-힣](하라고|으라고|라고)\s*$", s):
+        return None   # '10분 뒤에 메일 보내라고': 그때 알려 달라는 말 (알림으로)
     if not re.search(r"(알려|알림|깨워|기억|메모|할\s*일|일정\s*(추가|잡|넣|만들)|잡아|예약\s*(해|걸))", s):
         _later_act = re.search(r"(메일|답장|문자|방송|녹화|스트림|송출|공지)", s) if re.search(r"(보내|답장|켜|꺼|끄|시작|종료|끝내|멈춰|올려|써)\S*$",
                                                                                                   re.sub(r"\s+((오늘|내일|낼|모레|밤|새벽|아침|저녁|오후|오전|낮)\s+)*(\S*\d\S*\s*)+(뒤에|후에|뒤|후|있다가|시에|시\s*반에)$|\s+(자정|정오)에$", "", s)) else None
@@ -1581,7 +1583,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return _ny(_lg)
     _mt = re.match(r"^\s*(?:(?:매일|오늘|내일)\s*)?(?:(?:\d{1,4}\s*시간\s*(?:\d{1,4}\s*분\s*)?|\d{1,4}\s*분\s*)(?:뒤|후|있다가|지나면|지나서)\s*에?"
                    r"|(?:오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*시\s*(?:\d{1,2}\s*분|반)?\s*(?:쯤|정각)?\s*에|\d{1,2}:\d{2}\s*에)\s+(.+)$", t)
-    if _mt and not _inner:
+    if _mt and not _inner and not re.search(r"[가-힣](하라고|으라고|라고)\s*[.!]?\s*$", t):   # '10분 뒤에 방송 켜라고'는 알림으로
         _ru = rule_understand(_mt.group(1), _inner=True)
         _rd = _ru["intent"] in ("weather", "news", "fx", "stream_report", "chzzk_channel") \
             or (_ru["intent"] == "mail" and _ru["args"].get("op") in ("recent", "from", "read_latest", "count")) \
@@ -1706,7 +1708,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         word = "싫어" if "싫어" in t else ("못 먹" if "못" in t else ("잘 먹" if "잘" in t else "좋아"))
         out.update(intent="memory_view", args={"query": word, "fixed": False})
         return out
-    m = re.search(r"(알림|알람|그거|방금\s*거|아까\s*거)\S*\s*((\d{1,3})\s*(분|시간)\s*(뒤에|후에|뒤|후)?\s*)?(다시\s*)?(미뤄|미루|연기|다시\s*알려|다시\s*말해|다시\s*울려)", t) \
+    m = re.search(r"(알림|알람|그거|방금\s*거|아까\s*거)\S*\s*((\d{1,3})\s*(분|시간)\s*(뒤에|후에|뒤로|후로|뒤|후)?\s*)?(다시\s*)?(미뤄|미루|연기|다시\s*알려|다시\s*말해|다시\s*울려)", t) \
         or re.fullmatch(r"(\d{1,3})\s*(분|시간)\s*(뒤에|후에|뒤|후)\s*다시\s*(알려|말해|울려)\s*(줘|줄래|주세요)?[.!]?", t.strip()) \
         or re.fullmatch(r"(스누즈|(\d{1,3})\s*분\s*만\s*더\s*(잘게|잘래|자자)|알람\s*끄고\s*(\d{1,3})\s*분\s*(뒤에|후에)\s*다시\S*)", t.strip())
     if m:   # '방금 알림 10분 뒤에 다시 알려줘', '알림 미뤄줘'
@@ -2554,7 +2556,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="timer", args=timer_args(t))
         return out
     m = _DELAY.search(t) if _MIN.search(t) else None
-    if m and ("알려" in t or re.search(r"(라고|으라고|하라고)\s*(좀\s*)?(말해|해)\s*(줘|주세요|줄래)|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?\s*$", t)):
+    if m and ("알려" in t or re.search(r"(라고|으라고|하라고)\s*(좀\s*)?(말해|해)\s*(줘|주세요|줄래)|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?\s*$", t)
+              or re.search(r"[가-힣](하라고|으라고|라고)\s*[.!]?\s*$", t)):   # '1시간 뒤에 스트레칭하라고' (전에는 대화로 갔음)
         n = delay_minutes(m)   # '10분 뒤에 회의 준비하라고 말해줘', '10분 뒤에 빨래 알림'도 (전에는 못 알아들음)
         what = re.sub(r"\s*(좀\s*)?(알려\s*줘|알려줘|알려\s*주세요|알려|말해\s*줘|말해줘|해\s*줘|해줘|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?)\s*$", "",
                       (t[:m.start()] + " " + t[m.end():]).strip())

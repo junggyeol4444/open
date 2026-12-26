@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 701
+   "minutes": 692
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6858,6 +6858,33 @@
   "intent": "notyet",
   "args": {
    "say": "여러 사진을 한꺼번에 바꾸기는 아직 못 해요. 한 장씩 '썸네일.png jpg로 바꿔줘'처럼 말씀해 주세요 (아무것도 바꾸지 않았어요)."
+  }
+ },
+ "알람 5분 뒤로 미뤄": {
+  "intent": "snooze",
+  "args": {
+   "minutes": 5
+  }
+ },
+ "내일 알람 몇 시야": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "매시간 물 마시라고 알려줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "min:60",
+   "text": "물 마시라고",
+   "kind": "remind"
+  }
+ },
+ "1시간 뒤에 스트레칭하라고": {
+  "intent": "remind",
+  "args": {
+   "minutes": 60,
+   "text": "스트레칭하라고 하셨어요"
   }
  },
  "자비스": {
