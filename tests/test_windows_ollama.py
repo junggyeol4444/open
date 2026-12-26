@@ -73,7 +73,9 @@ def test_agent_decides_on_notepad(jcfg):
 
         d = j.registry.get(Kind.LANGUAGE).call(mode="decide", text="메모장에 hello 라고 입력해", context=view)
         print("다음 걸음:", d)
-        assert d.get("do") in {"click", "double_click", "type", "key", "hotkey", "scroll", "open_app", "open_url", "wait", "done", "fail"}
+        # 화면 조작 부품(jarvis/mind/agent.py)이 실제로 하는 걸음 이름 전부 ('type_into' 가 빠져 있어서 맞는 답도 실패로 봤음)
+        assert d.get("do") in {"click", "double_click", "click_target", "type", "type_into", "key", "hotkey", "scroll", "open", "open_app", "open_url",
+                               "back", "wait", "done", "fail"}
         u = j.guard.measure()
         print(f"측정: 자비스+Ollama 램 {u.ram_mb:.0f}MB")
         j.close()
