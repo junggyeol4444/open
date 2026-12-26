@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from jarvis.core.atomic import write_json
 import json
+import os
 import re
 import subprocess
 import sys
@@ -128,6 +129,7 @@ class SkillLibrary:
             proc = subprocess.run(
                 [sys.executable, "-I", "-c", _RUNNER, str(path), json.dumps(kwargs, ensure_ascii=False)],
                 cwd=self.sandbox, capture_output=True, text=True, timeout=self.timeout,
+                encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"},   # 윈도우 한국어 PC 에서 자식 출력이 cp949 로 깨지지 않게
             )
         except subprocess.TimeoutExpired:
             self.record(name, False)

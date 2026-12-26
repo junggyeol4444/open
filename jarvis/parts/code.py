@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -40,7 +41,8 @@ class SandboxCoder(Part):
         path.write_text(code, encoding="utf-8")
         try:
             p = subprocess.run(
-                [sys.executable, "-I", str(path)], cwd=root, capture_output=True, text=True, timeout=self.timeout
+                [sys.executable, "-I", str(path)], cwd=root, capture_output=True, text=True, timeout=self.timeout,
+                encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"},   # 윈도우에서 한글 출력이 깨지거나 오류 나지 않게
             )
         except subprocess.TimeoutExpired:
             return RunResult(False, "", f"{self.timeout:.0f}초 안에 끝나지 않았어요", str(path))

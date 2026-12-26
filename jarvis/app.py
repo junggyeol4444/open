@@ -509,6 +509,17 @@ class Jarvis:
         return f"{len(files)}개 파일을 되돌렸어요: {', '.join(files)}"
 
     def close(self) -> None:
+        # 두 번 불려도 한 번만 (채팅 창이 닫히며 부르는 것과 다른 쪽이 부르는 것이 겹치면, 닫힌 기억 DB 를 쓰다 오류가 났음 — GitHub 윈도우 시험)
+        import threading as _th
+
+        lock = self.__dict__.setdefault("_close_lock", _th.Lock())
+        with lock:
+            if self.__dict__.get("_closed"):
+                return
+            self._closed = True
+            self._close_inner()
+
+    def _close_inner(self) -> None:
         self.alarms.stop()
         if self.livewatch is not None:
             self.livewatch.stop()
