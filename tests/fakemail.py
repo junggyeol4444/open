@@ -36,6 +36,8 @@ class RMail(Part):
             return self._items([m for m in self.mails if who and who in m["sender"].replace(" ", "").lower()])
         if op == "flagged":
             return self._items([])
+        if op == "attach":
+            return self._items([m for m in self.mails if m.get("files")])
         if op == "count":
             return {"count": sum(1 for m in self.mails if not m["seen"]), "errors": []}
         if op == "read":

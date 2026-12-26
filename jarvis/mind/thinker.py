@@ -1640,6 +1640,12 @@ class Thinker:
         if not a.get("op"):
             a = {**mail_args(text), **a}
         op = a["op"]
+        if op == "attach":   # '첨부 파일 있는 메일 찾아줘' (전에는 제목에서 '첨부 파일 있는'을 찾았음)
+            r = hub.call(op="attach", limit=10)
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not r["items"]:
+                return Outcome(not r["errors"], "첨부 파일이 있는 메일이 없어요 (최근 30일, 계정마다 최근 200통까지 봄)." + err)
+            return Outcome(True, self._mail_list_text(r["items"], f"첨부 파일이 있는 메일 {len(r['items'])}통 (최근 30일)") + "\n'1번 메일 첨부 파일 저장해줘'처럼 말하면 받아 둬요." + err)
         if op == "flagged":   # '중요한 메일 있어?': 별표·깃발(IMAP \Flagged) 표시한 메일
             r = hub.call(op="flagged", limit=10)
             err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
@@ -2785,6 +2791,8 @@ class Thinker:
         if a.get("op") == "cancel" and a.get("word"):   # '날씨 예약 취소': 그 말이 든 반복 예약
             w = str(a["word"]).replace(" ", "")
             hit = [r_ for r_ in self.memory.schedules() if w in str(r_[2]).replace(" ", "")]
+            if not hit and self._part(Kind.CALENDAR) is not None:   # '치과 예약 취소해': 자비스 예약이 아니면 캘린더 일정 지우기로 (먼저 물음)
+                return self._do_calendar({"op": "delete", "text": text}, u, text)
             if not hit:
                 return Outcome(False, f"'{a['word']}'이(가) 든 반복 예약이 없어요. 병원·가게 예약은 그곳에서 취소해 주세요. ('예약 뭐 있어'로 자비스 예약을 볼 수 있어요)")
             if len(hit) > 1:

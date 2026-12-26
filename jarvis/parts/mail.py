@@ -132,6 +132,25 @@ def decode_mutf7(s: str) -> str:
     return "".join(out)
 
 
+def attachment_uids(data) -> set[str]:
+    """UID FETCH (BODYSTRUCTURE) 응답에서 첨부('attachment' 표시)가 있는 메일의 UID. 파일 이름이 리터럴로 오는 것도 이어 붙여 봄."""
+    rows, cur = [], b""
+    for d in data:
+        part = (d[0] + b" " + d[1]) if isinstance(d, tuple) else (d or b"")
+        if re.match(rb"\d+ \(", part) and cur:
+            rows.append(cur)
+            cur = b""
+        cur += part
+    if cur:
+        rows.append(cur)
+    out = set()
+    for r_ in rows:
+        mu = re.search(rb"UID (\d+)", r_)
+        if mu and re.search(rb'\("attachment"', r_, re.I):
+            out.add(mu.group(1).decode())
+    return out
+
+
 @dataclass
 class MailItem:
     account: str
@@ -318,6 +337,27 @@ class Mailbox:
             except Exception:
                 pass
 
+    def with_attachments(self, limit: int = 10, days: int = 30, scan: int = 200) -> list[MailItem]:
+        """첨부 파일이 있는 메일: 최근 메일의 BODYSTRUCTURE(RFC 3501)에서 'attachment' 표시를 봄. 본문은 받지 않고 읽음 상태도 안 바꿈.
+        IMAP SEARCH 에는 '첨부 있음' 조건이 없어서 이렇게 함."""
+        m = self._imap()
+        try:
+            m.select("INBOX", readonly=True)
+            since = time.strftime("%d-%b-%Y", time.localtime(time.time() - days * 86400))
+            typ, data = m.uid("search", None, f"(SINCE {since})")
+            uids = (data[0] or b"").split()[-scan:] if data else []
+            if not uids:
+                return []
+            typ, data = m.uid("fetch", b",".join(uids), "(BODYSTRUCTURE)")
+            hits = attachment_uids(data or [])
+            items = self._fetch_headers(m, [u for u in uids if u.decode() in hits][-limit:])
+            return sorted(items, key=lambda x: int(x.uid) if x.uid.isdigit() else 0, reverse=True)
+        finally:
+            try:
+                m.logout()
+            except Exception:
+                pass
+
     def count(self, unread_only: bool = True, days: int = 7, today: bool = False) -> int:
         """개수만 (UID SEARCH 결과 개수). today 면 오늘 온 것 전부, 아니면 최근 days 일 (unread_only 면 안 읽은 것만)."""
         m = self._imap()
@@ -469,6 +509,14 @@ class MailHub(Part):
                         items += b.recent(limit=kw.get("limit", 10), unread_only=kw.get("unread_only", True), days=int(kw.get("days", 7)))
                     else:
                         items += b.search(kw.get("query", ""), limit=kw.get("limit", 10))
+                except Exception as e:
+                    errors.append(f"{b.name}: {e}")
+            return {"items": [asdict(i) for i in items], "errors": errors}
+        if op == "attach":
+            items, errors = [], []
+            for b in self.boxes(account):
+                try:
+                    items += b.with_attachments(limit=kw.get("limit", 10))
                 except Exception as e:
                     errors.append(f"{b.name}: {e}")
             return {"items": [asdict(i) for i in items], "errors": errors}
