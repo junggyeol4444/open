@@ -301,6 +301,8 @@ def system_args(t: str) -> dict | None:
         return {"op": "notyet", "say": "'다른 이름으로 저장'은 프로그램마다 단축키가 달라서 아직 못 해요. 메뉴의 '파일 > 다른 이름으로 저장'을 눌러 주세요. 그냥 저장은 '저장해'라고 하시면 Ctrl+S 를 눌러요."}
     if re.search(r"(지금|방금)\s*(나오는|틀어진|재생\s*중인|흘러나오는)\s*(노래|음악|곡)|이\s*(노래|곡)\s*(제목|뭐야|누구)", t):
         return {"op": "notyet", "say": "지금 나오는 노래 이름 알아보기는 아직 못 해요. 재생 중인 앱 화면에서 확인해 주세요."}
+    if re.search(r"비행기\s*모드", t) and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인|해\s*줘)", t):
+        return {"op": "settings_page", "page": "network-airplanemode", "said": "비행기 모드"}   # Microsoft 문서의 ms-settings:network-airplanemode (전에는 '비행기 모드' 프로그램을 열려 했음)
     sp = re.search(r"(블루투스|와이파이|wi-?fi|와이\s*파이|다크\s*모드|라이트\s*모드|어두운\s*모드|밝은\s*모드|디스플레이\s*설정|소리\s*설정|알림\s*설정|윈도우\s*업데이트|업데이트\s*설정|앱\s*설정)", t, re.I)
     if sp and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인)", t) and not re.search(r"(이어폰|스피커|기기\s*연결|비밀번호)", t):
         w = sp.group(1).lower().replace(" ", "")
@@ -2261,6 +2263,18 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if m:   # '어제 만든 파일': 바탕 화면·문서·다운로드 폴더에서 그날 바뀐 파일 (보기만)
         out.update(intent="files", args={"op": "recent_downloads", "open": False, "folder": "all",
                                          "day": {"오늘": 0, "어제": 1}.get(m.group(1), -1)})
+        return out
+    if re.fullmatch(r"(최근|요즘|방금|최근에\s*연|마지막에?\s*연|마지막으로\s*연)\s*(파일|문서)\s*(들)?\s*(좀\s*)?(열어|보여|뭐야|목록|띄워)\S*", t.strip().rstrip("? ")):
+        out.update(intent="files", args={"op": "recent_downloads", "open": False, "folder": "all", "day": -1})   # '최근 파일 열어줘': 목록만 보이고 번호로 엶 (전에는 '최근 파일' 프로그램을 열려 했음)
+        return out
+    if re.search(r"(사진|이미지|그림)\s*(들|전부|모두|다)", t) and re.search(r"(png|jpe?g|webp|변환|바꿔)", t, re.I):
+        out.update(intent="notyet", args={"say": "여러 사진을 한꺼번에 바꾸기는 아직 못 해요. 한 장씩 '썸네일.png jpg로 바꿔줘'처럼 말씀해 주세요 (아무것도 바꾸지 않았어요)."})
+        return out   # 전에는 '바탕화면 사진들 jpg로 변환해줘'가 화면 읽기로 갔음
+    if re.search(r"(pdf|PDF|피디에프)\S*\s*(들|파일들|파일)?\s*(을|를)?\s*(하나로\s*)?(합쳐|병합|합치)", t):
+        out.update(intent="notyet", args={"say": "PDF 합치기는 아직 못 해요 (아무것도 바꾸지 않았어요)."})
+        return out
+    if _UNZIP.search(t) and not find_path(t, True):
+        out.update(intent="notyet", args={"say": "어느 압축 파일을 풀지 경로로 말씀해 주세요. 예: 'C:\\Users\\나\\Downloads\\자료.zip 압축 풀어줘'"})
         return out
     m = re.fullmatch(r"(바탕\s*화면|데스크톱|문서\s*폴더|내\s*문서)\s*(에|엔|에는)?\s*(뭐|무슨\s*파일)\s*(있|들)\S*", t.strip().rstrip("? "))
     if m:   # '바탕화면에 뭐 있어': 화면이 아니라 바탕 화면 폴더의 파일

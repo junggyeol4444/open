@@ -2297,7 +2297,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798236000,
+   "at_ts": 1798322400,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2308,7 +2308,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798236000,
+   "at_ts": 1798322400,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2319,7 +2319,7 @@
    "device": "거실 불",
    "action": "on",
    "value": null,
-   "at_ts": 1798270200,
+   "at_ts": 1798356600,
    "command": "거실 불 켜줘"
   }
  },
@@ -3162,7 +3162,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798236000,
+   "at_ts": 1798322400,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -4498,7 +4498,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798243200,
+   "at_ts": 1798329600,
    "command": "불 꺼줘"
   }
  },
@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 361
+   "minutes": 701
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5744,7 +5744,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798233300,
+   "at_ts": 1798319700,
    "command": "거실 불 꺼줘"
   }
  },
@@ -6584,7 +6584,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798268400,
+   "at_ts": 1798354800,
    "text": "날씨 알려줘",
    "kind": "task"
   }
@@ -6830,6 +6830,35 @@
  "어제 서버 로그": {
   "intent": "chat",
   "args": {}
+ },
+ "비행기 모드 켜줘": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "network-airplanemode",
+   "said": "비행기 모드"
+  }
+ },
+ "최근 파일 열어줘": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": false,
+   "folder": "all",
+   "day": -1
+  }
+ },
+ "pdf 합쳐줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "PDF 합치기는 아직 못 해요 (아무것도 바꾸지 않았어요)."
+  }
+ },
+ "바탕화면 사진들 jpg로 변환해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "여러 사진을 한꺼번에 바꾸기는 아직 못 해요. 한 장씩 '썸네일.png jpg로 바꿔줘'처럼 말씀해 주세요 (아무것도 바꾸지 않았어요)."
+  }
  },
  "자비스": {
   "intent": "chat",

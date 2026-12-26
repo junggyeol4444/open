@@ -3019,7 +3019,8 @@ class Thinker:
             page = str(a.get("page", ""))
             if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures",
                             "nightlight", "privacy-microphone", "privacy-webcam", "powersleep", "defaultapps", "storagesense",
-                            "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage"):
+                            "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage",
+                            "network-airplanemode"):
                 return Outcome(False, "어느 설정 화면인지 모르겠어요.")
             if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")
