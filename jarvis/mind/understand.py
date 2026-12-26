@@ -25,7 +25,7 @@ _HOME_OFF = re.compile(r"(꺼|끄|닫아|잠가|잠궈|멈춰|가동\s*(중지|�
 _HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|돌려|실행|해|가동|작동)\S*(\s*(중지|그만|시켜))?(\s*(줄래|줘요|줘|주세요|줄\s*수\s*있(어|니|나|을까)|놔|둬|봐|놓아|두어)\S*)*\s*\??\s*$")
 
 
-_WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|덥|추워|춥)")
+_WEATHER = re.compile(r"(날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|초미세|황사|덥|추워|춥|체감\s*온도|습도|자외선|일몰|일출|해\s*(뜨|지)|공기\s*(질|어때))")
 _BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑|뭐\s*해\s*\??$|뭐\s*하지\s*\??$)|브리핑|상황\s*(보고|알려)|하루\s*정리|오늘\s*(뭐\s*해야\s*(돼|해|하지)|할\s*거\s*(정리|뭐|알려)|요약)|"
                     r"아침\s*보고|요약\s*보고|좋은\s*아침|굿모닝)")
 _CLIP = re.compile(r"(복사한|복사해\s*둔|클립보드|방금\s*복사|붙여넣은?\s*거)")
@@ -172,9 +172,10 @@ def weather_args(t: str) -> dict:
     if m and m.group(1) not in PLACE_STOP:
         place = m.group(1)
     else:
-        m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|은|는)\s*(?:오늘|내일|모레|지금)?\s*(?:비|눈|날씨|기온)", t)
+        m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|은|는)\s*(?:오늘|내일|모레|지금)?\s*(?:비|눈|날씨|기온)", t) \
+            or re.search(r"(?:오늘|내일|낼|모레|지금)\s+([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|에는|은|는)?\s*(?:비|눈|미세\s*먼지|기온)", t)
         if m and m.group(1) not in PLACE_STOP:
-            place = m.group(1)
+            place = m.group(1)   # '내일 서울 비 와?' (전에는 지역을 못 봤음)
     return {"place": place, "day": day}
 
 
@@ -2728,7 +2729,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _NEWS.search(t) and not _MAIL.search(t) and re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t):
         out.update(intent="news", args=news_args(t))
         return out
-    if _WEATHER.search(t) and not _CAL.search(t) and not re.fullmatch(r"(아\s*)?(너무\s*)?(추워|춥다|더워|덥다)[.!~]*", t.strip()) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
+    if _WEATHER.search(t) and not _CAL.search(t) and not (re.search(r"(습도|온도)", t) and re.search(r"(에어컨|방|안방|거실|실내|집|가습기|제습기|침실|센서)", t)) and not re.fullmatch(r"(아\s*)?(너무\s*)?(추워|춥다|더워|덥다)[.!~]*", t.strip()) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
         out.update(intent="weather", args=weather_args(t))
         return out
     la = locate_args(t)

@@ -2890,8 +2890,9 @@ class Thinker:
             return Outcome(False, "날씨 부품을 쓸 수 없어요.")
         if "day" not in a:
             a = {**weather_args(text), **a}
+        air = bool(re.search(r"(미세\s*먼지|초미세|황사|공기\s*(질|어때|안\s*좋)|대기\s*질)", text)) and int(a.get("day", 0) or 0) == 0
         try:
-            r = w.call(op="summary", place=a.get("place", ""), day=int(a.get("day", 0) or 0))
+            r = w.call(op="air" if air else "summary", place=a.get("place", ""), day=int(a.get("day", 0) or 0))   # '미세먼지 어때' (전에는 날씨만 말했음)
         except LookupError as e:
             return Outcome(False, str(e))
         except Exception as e:

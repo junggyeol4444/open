@@ -19,6 +19,14 @@ from pathlib import Path
 from jarvis.core.part import Kind, Needs, Part
 
 FORECAST = "https://api.open-meteo.com/v1/forecast"
+AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"   # Open-Meteo 대기질 API (CAMS, 비상업 무료, 키 없음): current=pm10,pm2_5 (μg/m³)
+
+
+def dust_grade(kind: str, v: float) -> str:
+    """에어코리아 예보 등급 (일평균 ㎍/㎥). 미세먼지 PM10: 좋음 0~30, 보통 31~80, 나쁨 81~150, 매우나쁨 151 이상.
+    초미세먼지 PM2.5: 좋음 0~15, 보통 16~35, 나쁨 36~75, 매우나쁨 76 이상."""
+    cut = (30, 80, 150) if kind == "pm10" else (15, 35, 75)
+    return "좋음" if v <= cut[0] else "보통" if v <= cut[1] else "나쁨" if v <= cut[2] else "매우나쁨"
 GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 
 # WMO 날씨 코드 (Open-Meteo 문서의 표)
@@ -113,15 +121,41 @@ class Weather(Part):
             return hit[1]
         d = self.fetch(FORECAST, {
             "latitude": pl["lat"], "longitude": pl["lon"], "timezone": "Asia/Seoul", "forecast_days": 3,
-            "current": "temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
             "hourly": "temperature_2m,precipitation_probability,weather_code",
-            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            # uv_index_max·sunrise·sunset: Open-Meteo 문서 Daily Parameter Definition (해 뜨고 지는 시각은 iso8601)
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset",
         })
         d["_place"] = pl
         self.cache[key] = (now, d)
         return d
 
+    def air(self, name: str = "", now: float | None = None) -> dict:
+        """'미세먼지 어때': 지금 PM10·PM2.5. 모델 값(CAMS 약 45km 격자)이라 측정소 값과 다를 수 있다고 함께 말함."""
+        now = time.time() if now is None else now
+        pl = self.place(name)
+        key = ("air", round(pl["lat"], 3), round(pl["lon"], 3))
+        hit = self.cache.get(key)
+        if hit and now - hit[0] < 600:
+            d = hit[1]
+        else:
+            d = self.fetch(AIR, {"latitude": pl["lat"], "longitude": pl["lon"], "timezone": "Asia/Seoul", "current": "pm10,pm2_5"})
+            self.cache[key] = (now, d)
+        cur = d.get("current") or {}
+        p10, p25 = cur.get("pm10"), cur.get("pm2_5")
+        if p10 is None and p25 is None:
+            raise LookupError("미세먼지 값을 못 받았어요.")
+        bits = []
+        if p10 is not None:
+            bits.append(f"미세먼지 {p10:.0f}㎍/㎥ ({dust_grade('pm10', p10)})")
+        if p25 is not None:
+            bits.append(f"초미세먼지 {p25:.0f}㎍/㎥ ({dust_grade('pm25', p25)})")
+        text = f"{pl.get('name', '')} 지금 " + ", ".join(bits) + ". 등급은 에어코리아 기준으로 붙였고, 값은 Open-Meteo(CAMS) 예측이라 동네 측정소 값과 다를 수 있어요."
+        return {"text": text, "pm10": p10, "pm2_5": p25}
+
     def _call(self, op: str = "summary", place: str = "", day: int = 0, now: datetime | None = None) -> dict:
+        if op == "air":
+            return self.air(place)
         d = self.forecast(place)
         return summarize(d, day=day, now=now)
 
@@ -154,11 +188,20 @@ def summarize(d: dict, day: int = 0, now: datetime | None = None) -> dict:
     parts = [f"{place} {word}: {WMO.get(code, '알 수 없음')}"]
     if day == 0 and d.get("current"):
         cur = d["current"]
-        parts.append(f"지금 {cur.get('temperature_2m'):.0f}도 (체감 {cur.get('apparent_temperature'):.0f}도)")
+        parts.append(f"지금 {cur.get('temperature_2m'):.0f}도 (체감 {cur.get('apparent_temperature'):.0f}도)"
+                     + (f", 습도 {cur['relative_humidity_2m']:.0f}%" if cur.get("relative_humidity_2m") is not None else ""))
     if tmin is not None and tmax is not None:
         parts.append(f"최저 {tmin:.0f}도, 최고 {tmax:.0f}도")
     if pmax is not None:
         parts.append(f"비·눈 올 확률 최대 {pmax}%")
+    uv = (daily.get("uv_index_max") or [None] * (day + 1))[day] if len(daily.get("uv_index_max") or []) > day else None
+    if uv is not None:   # 세계보건기구 자외선 지수 단계: 0~2 낮음, 3~5 보통, 6~7 높음, 8~10 매우 높음, 11 이상 위험
+        lvl = "낮음" if uv < 3 else "보통" if uv < 6 else "높음" if uv < 8 else "매우 높음" if uv < 11 else "위험"
+        parts.append(f"자외선 최대 {uv:.0f} ({lvl})")
+    sr = (daily.get("sunrise") or [])
+    ss = (daily.get("sunset") or [])
+    if len(sr) > day and len(ss) > day and sr[day] and ss[day]:
+        parts.append(f"해 뜨는 시각 {str(sr[day])[11:16]}, 지는 시각 {str(ss[day])[11:16]}")
     wet = code in WET or code in SNOW or bool(rain_hours)
     tip = ""
     if rain_hours:

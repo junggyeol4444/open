@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 692
+   "minutes": 683
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6885,6 +6885,48 @@
   "args": {
    "minutes": 60,
    "text": "스트레칭하라고 하셨어요"
+  }
+ },
+ "미세먼지 어때": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "오늘 부산 미세먼지": {
+  "intent": "weather",
+  "args": {
+   "place": "부산",
+   "day": 0
+  }
+ },
+ "습도 몇이야": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "자외선": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "일몰 몇 시야": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "내일 서울 비 와?": {
+  "intent": "weather",
+  "args": {
+   "place": "서울",
+   "day": 1
   }
  },
  "자비스": {
