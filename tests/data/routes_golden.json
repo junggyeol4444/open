@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 279
+   "minutes": 269
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7630,6 +7630,25 @@
   "args": {
    "place": "",
    "day": 6
+  }
+ },
+ "지난주 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "day",
+   "when": "lastweek"
+  }
+ },
+ "광고 메일 빼고 보여줘": {
+  "intent": "mail",
+  "args": {
+   "op": "no_promo"
+  }
+ },
+ "답장 안 한 메일": {
+  "intent": "mail",
+  "args": {
+   "op": "unanswered"
   }
  },
  "자비스": {

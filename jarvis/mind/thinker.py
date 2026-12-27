@@ -1706,6 +1706,10 @@ class Thinker:
                 first = today - td_(days=today.weekday())
                 days, label = (today - first).days + 1, "이번 주"
                 keep = {(first + td_(days=i)).strftime("%m-%d") for i in range(days)}
+            elif when == "lastweek":
+                first = today - td_(days=today.weekday() + 7)
+                days, label = (today - first).days + 1, "지난주"
+                keep = {(first + td_(days=i)).strftime("%m-%d") for i in range(7)}
             else:
                 back = {"today": 0, "yesterday": 1, "2days": 2}.get(when, 0)
                 days, label = back + 1, {"today": "오늘", "yesterday": "어제", "2days": "그저께"}[when if when in ("today", "yesterday", "2days") else "today"]
@@ -1717,6 +1721,18 @@ class Thinker:
                 return Outcome(not r["errors"], f"{label} 온 메일이 없어요." + err)
             items = sorted(items, key=lambda i: str(i.get("date", "")), reverse=True)[:20]
             return Outcome(True, self._mail_list_text(items, f"{label} 온 메일 {len(items)}통 (읽은 것 포함)") + err)
+        if op == "unanswered":
+            return Outcome(False, "답장했는지는 아직 알아보지 못해요 (메일 서버의 '답장함' 표시를 아직 읽지 않아요). "
+                                  "'안 읽은 메일 보여줘'로 보시고 '2번 메일에 답장해줘'처럼 말해 주세요.")
+        if op == "no_promo":   # 광고·보내기 전용 메일은 목록에서만 뺌 (지우거나 읽음으로 바꾸지 않음)
+            r = hub.call(op="recent", limit=40, unread_only=False, days=7)
+            promo = re.compile(r"(no-?reply|noreply|donotreply|do-not-reply|newsletter|news@|marketing|\(광고\)|\[광고\]|광고|이벤트|할인|쿠폰|구독\s*해지|unsubscribe)", re.I)
+            items = [i for i in r["items"] if not promo.search(f"{i.get('sender', '')} {i.get('subject', '')}")]
+            err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
+            if not items:
+                return Outcome(not r["errors"], "최근 7일 메일 중 광고를 빼면 남는 메일이 없어요." + err)
+            n_out = len(r["items"]) - len(items)
+            return Outcome(True, self._mail_list_text(items[:20], f"최근 7일 메일 {len(items)}통 (광고·보내기 전용 {n_out}통 뺌)") + err)
         if op == "attach_list":   # '2번 메일 첨부 파일 뭐야': 이름만 (저장하지 않음, 메일을 읽음으로 바꾸지 않음)
             m = self._mail_pick(int(a.get("number", 0)))
             if m is None:

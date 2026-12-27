@@ -770,6 +770,13 @@ def timer_args(t: str) -> dict:
 def mail_args(t: str) -> dict:
     if re.search(r"(지워|삭제|없애|휴지통|버려)", t) and not re.search(r"(첨부|일정|할\s*일)", t):
         return {"op": "delete_refuse"}
+    if re.search(r"(답장|회신)\s*(안|못)\s*(한|했던|보낸)\s*(메일|이메일|거)|(답장|회신)\s*(을|를)?\s*안\s*(한|했던)", t):
+        return {"op": "unanswered"}   # '답장 안 한 메일' (전에는 몇 번 메일에 답장할지 물었음)
+    if re.search(r"(광고|홍보|스팸|뉴스레터|알림\s*메일)\S*\s*(메일|이메일)?\s*(은|는|을|를)?\s*(빼고|말고|제외하고|거르고)", t):
+        return {"op": "no_promo"}   # '광고 메일 빼고 보여줘': 보내기 전용 주소·광고 표시 메일은 빼고 (지우지 않음)
+    dm = re.search(r"(지난\s*주|저번\s*주|지난주|저번주)\s*(에)?\s*(온|받은|들어온|도착한)?\s*(메일|이메일)", t)
+    if dm and not re.search(r"(안\s*읽은|읽지\s*않은)", t):   # '지난주 메일' (전에는 '지난주'라는 사람의 메일을 찾았음)
+        return {"op": "day", "when": "lastweek"}
     if re.search(r"(이|그|방금|아까)\s*(메일|이메일)", t) and re.search(r"(누가|누구|보낸\s*사람|언제|몇\s*시|며칠|제목)", t) and not re.search(r"(답장|회신|보내\s*줘|첨부)", t):
         return {"op": "info", "number": 0}   # 방금 읽은 메일
     m = re.search(r"(\d+)\s*번\s*(메일|이메일)?", t)
