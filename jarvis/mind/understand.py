@@ -80,7 +80,7 @@ _BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?�
 _ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일|어제|그저께|그제)\s*(내가\s*|나\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)|^(내가\s*|나\s*)?(방금\s*|아까\s*)?(뭐|무슨\s*일)\s*하고\s*있었(지|더라|어)")
 _VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말|^말\s*(좀\s*)?(천천히|느리게|빠르게|빨리)\s*(해|해\s*줘|해줘|말해)?\s*[.!?]?$)")
 _RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
-_MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서|\d+\s*번\s*메모|메모\s*(를|을)?\s*(다|전부|모두)?\s*(지워|삭제|빼|없애))")
+_MEMO = re.compile(r"((?<=[가-힣])(다|라)고\s*메모\s*$|메모에\s*(좀\s*)?(적어|써|남겨|추가|넣어)|메모\s*(좀\s*)?(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서|\d+\s*번\s*메모|메모\s*(를|을)?\s*(다|전부|모두)?\s*(지워|삭제|빼|없애))")
 _PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
 _PLUGIN = re.compile(r"플러그인\S*\s*(\S+\s*)?(빌드|컴파일|올려|배포|적용|넣어|설치)")
 _SCREEN_TR = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트|영어|일본어|중국어|말)?\S*\s*(번역|해석)")
@@ -1588,7 +1588,7 @@ def _casual(t: str) -> str:
     t = re.sub(r"(?<![\w.])(\d{1,3})\s*(min|mins|minutes?)(?![a-z])", r"\1분", t, flags=re.I)   # '타이머 5min'
     t = re.sub(r"(?<![\w.])(\d{1,3})\s*(sec|secs|seconds?)(?![a-z])", r"\1초", t, flags=re.I)
     m = re.fullmatch(r"메모\s+(.+)", t)
-    if m and not re.search(r"(보여|뭐|목록|지워|빼|있어|읽어|찾아|몇|다\s*보|열어|장|앱)", m.group(1)):
+    if m and not re.search(r"(보여|뭐|목록|지워|빼|있어|읽어|찾아|몇|다\s*보|열어|장|앱)", m.group(1)) and not re.match(r"(좀\s*)?(남겨|적어|써|해|추가|넣어)\S*(\s|$)", m.group(1)):
         t = "메모해줘 " + m.group(1)   # '메모 우유'
     return t
 
@@ -2408,7 +2408,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="stream_prep", args={})
         return out
     if _MEMO.search(t):
-        m = re.search(r"메모\s*[:：]\s*(.+)$|메모\s*(?:해|남겨|적어|추가)\S*\s*[:：]?\s*(.+)$|^(.+?)\s*(?:라고\s*)?메모\s*(?:해|남겨|적어)", t)
+        m = re.search(r"메모\s*[:：]\s*(.+)$|메모(?:에)?\s*(?:좀\s*)?(?:해|남겨|적어|추가|써|넣어)\S*\s*[:：]?\s*(.+)$|^(.+?)\s*(?:라고\s*)?메모(?:에)?\s*(?:좀\s*)?(?:해|남겨|적어|써|넣어)|^(.+?(?:다|라)고)\s*메모\s*$", t)
         dm = re.search(r"(\d+)\s*번\s*메모", t)
         if re.search(r"(지워|삭제|빼|없애)", t):   # 지우지 않고 '뺀 메모'로 표시
             out.update(intent="memo", args={"op": "drop", "number": int(dm.group(1)) if dm else (-1 if re.search(r"(방금|마지막|아까|최근)", t) else 0),
@@ -2420,7 +2420,13 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             out.update(intent="memo", args={"op": "find", "query": re.sub(r"\s+", " ", q)})
         else:
             body = next((g for g in (m.groups() if m else ()) if g), "")
+            bm = re.match(r"^(.+?)\s*(?:이라고\s*|라고\s*)?메모(?:에)?\s*(?:좀\s*)?(?:해|남겨|적어|써|넣어)\S*\s+(?:(?:줘|줄래|주세요|둬|놔)\s+)?(.+)$", t.strip())
+            if bm and re.search(r"^(좀|그거|이거|다음|이렇게|이것|이\s*내용)$", bm.group(1).strip()):
+                body = bm.group(2).strip()   # '이거 메모해 회의는 3시' -> '회의는 3시'
+            elif bm:   # '회의 내용 메모해 내일 3시 발표' (전에는 뒤를 버렸음)
+                body = f"{bm.group(1).strip()}: {bm.group(2).strip()}"
             body = re.sub(r"^(줘|줄래|주세요|둬|놔)\s+", "", body.strip())   # '메모해 줘 내일 택배 와' (전에는 '줘 내일 택배 와')
+            body = re.sub(r"(?<=[가-힣])(다|라)고$", r"\1", body.strip())   # '우유 사야 한다고 메모해줘' -> '우유 사야 한다'
             out.update(intent="memo", args={"op": "add", "text": body.strip(" .")})
         return out
     if re.search(r"플러그인", t) and re.search(r"(플러그인\s*(목록|리스트|뭐\s*있|버전)|(설치|깔려|들어)\S*\s*(있는|된)\s*플러그인)", t):

@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 212
+   "minutes": 200
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7780,6 +7780,48 @@
   "args": {
    "minutes": 1.5,
    "text": "빨래하라고 하셨어요"
+  }
+ },
+ "우유 사야 한다고 메모해줘": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유 사야 한다"
+  }
+ },
+ "회의 내용 메모해 내일 3시 발표": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "회의 내용: 내일 3시 발표"
+  }
+ },
+ "택배 온다고 메모": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "택배 온다"
+  }
+ },
+ "우유 사기 메모 좀 해줘": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유 사기"
+  }
+ },
+ "메모에 적어줘 우유 사기": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유 사기"
+  }
+ },
+ "메모 남겨줘 우유 사기": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유 사기"
   }
  },
  "자비스": {
