@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 200
+   "minutes": 188
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7822,6 +7822,36 @@
   "args": {
    "op": "add",
    "text": "우유 사기"
+  }
+ },
+ "팁 15% 계산 5만원": {
+  "intent": "calc",
+  "args": {
+   "op": "money"
+  }
+ },
+ "3만 5천원 팁 10%": {
+  "intent": "calc",
+  "args": {
+   "op": "money"
+  }
+ },
+ "부가세 포함 11만원이면 공급가는": {
+  "intent": "calc",
+  "args": {
+   "op": "money"
+  }
+ },
+ "10만원 부가세 얼마": {
+  "intent": "calc",
+  "args": {
+   "op": "money"
+  }
+ },
+ "1시간 반은 몇 분": {
+  "intent": "calc",
+  "args": {
+   "op": "unit"
   }
  },
  "자비스": {

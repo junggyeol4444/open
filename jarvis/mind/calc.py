@@ -91,6 +91,48 @@ def calculate(text: str) -> tuple[str, float | None] | None:
         return expr, None
 
 
+def _won(text: str) -> float | None:
+    """'5만원', '11만 원', '3만 5천원', '50,000원' -> 원 (없으면 None)."""
+    t = _korean_numbers(text).replace(",", "")
+    for _ in range(3):   # 한국어 숫자 바꾸기가 '5만'을 '(5*10000)'으로 만듦 -> 숫자로
+        t = re.sub(r"\(([\d.]+(?:\s*[*+]\s*[\d.]+)+)\)", lambda m: format(eval(m.group(1), {"__builtins__": {}}), "g") if re.fullmatch(r"[\d.*+ ]+", m.group(1)) else m.group(0), t)
+    t = re.sub(r"(\d+)0000\s+(\d{1,4})(?=\s*원)", lambda m: str(int(m.group(1)) * 10000 + int(m.group(2))), t)   # '3만 5천원' -> 35000
+    m = re.search(r"(\d+(?:\.\d+)?)\s*만\s*(?:(\d+)\s*천)?\s*원?|(\d+(?:\.\d+)?)\s*천\s*원|(\d+(?:\.\d+)?)\s*원", t)
+    if not m:
+        return None
+    if m.group(1):
+        return float(m.group(1)) * 10000 + (int(m.group(2)) * 1000 if m.group(2) else 0)
+    if m.group(3):
+        return float(m.group(3)) * 1000
+    return float(m.group(4))
+
+
+def money(text: str) -> str | None:
+    """팁·부가세 계산. 부가세는 우리나라 일반 세율 10% 기준이라고 대답에 밝힌다.
+    '팁 15% 계산 5만원', '부가세 포함 11만원이면 공급가는', '5만원 부가세 별도면 얼마', '10만원 부가세 얼마'"""
+    t = text.replace(",", "")
+    m = re.search(r"(팁|봉사료)\s*(\d+(?:\.\d+)?)\s*(%|퍼센트|프로)|(\d+(?:\.\d+)?)\s*(%|퍼센트|프로)\s*(팁|봉사료)", t)
+    if m:
+        p = float(m.group(2) or m.group(4))
+        w = _won(re.sub(r"\d+(?:\.\d+)?\s*(%|퍼센트|프로)", " ", t))
+        if w is None:
+            return None
+        tip = w * p / 100
+        return f"팁 {fmt(round(tip))}원이에요 ({fmt(w)}원의 {fmt(p)}%). 합치면 {fmt(round(w + tip))}원이에요."
+    if not re.search(r"(부가세|부가가치세|vat)", t, re.I):
+        return None
+    w = _won(t)
+    if w is None:
+        return None
+    note = " (부가세 10% 기준)"
+    if re.search(r"(포함|낸\s*돈|총액)", t) and not re.search(r"별도", t):
+        supply = w / 1.1
+        return f"공급가 {fmt(round(supply))}원, 부가세 {fmt(round(w - supply))}원이에요 (합계 {fmt(w)}원){note}."
+    if re.search(r"(별도|빼고|제외|안\s*들어)", t) or re.search(r"부가세\s*(얼마|는|만|금액)", t):
+        return f"부가세 {fmt(round(w * 0.1))}원이에요. 합치면 {fmt(round(w * 1.1))}원이에요{note}."
+    return None
+
+
 def fmt(v: float) -> str:
     if isinstance(v, float) and (math.isinf(v) or math.isnan(v)):
         return str(v)
@@ -161,6 +203,10 @@ def _temp(v: float, a: str, b: str) -> float:
 def find_units(text: str) -> tuple[float, str, str] | None:
     """'10마일은 몇 킬로미터야', '섭씨 30도는 화씨로', '30평은 몇 제곱미터' -> (값, 단위1, 단위2)"""
     t = _korean_numbers(text).replace(",", "")
+    t = re.sub(r"(\d+)\s*시간\s*반", r"\1시간 30분", t)
+    t2 = re.sub(r"(\d+)\s*시간\s*(\d+)\s*분", lambda m: f"{int(m.group(1)) * 60 + int(m.group(2))}분", t)   # '1시간 반은 몇 분' (전에는 1시간만 셌음)
+    compound = t2 != t
+    t = t2
     t = re.sub(r"\((\d+(?:\.\d+)?)\*(\d+)\)", lambda m: str(float(m.group(1)) * int(m.group(2))), t)
     if re.search(r"\d\s*킬로(?!미터|그램|바이트)", t):   # '10킬로는 몇 파운드': 묻는 단위로 무게·길이를 정함
         unit = "킬로그램" if re.search(r"(파운드|그램|온스|근|kg|lb)", t, re.I) else ("킬로미터" if re.search(r"(마일|미터|야드|피트|km)", t, re.I) else None)
@@ -188,7 +234,7 @@ def find_units(text: str) -> tuple[float, str, str] | None:
         return None
     u2 = m2.group(1)
     k1, k2 = UNITS[u1.lower()][0], UNITS[u2.lower()][0]
-    if k1 != k2 or u1.lower() == u2.lower():
+    if k1 != k2 or (u1.lower() == u2.lower() and not compound):
         return None
     return v, u1, u2
 
@@ -204,5 +250,8 @@ def convert(text: str) -> str | None:
         out = _temp(v, _TEMP[u1.lower()], _TEMP[u2.lower()])
         return f"{fmt(v)}{'도' if u1 in ('섭씨', '화씨', '켈빈') else u1} ({u1}) = {fmt(round(out, 2))} ({u2})"
     out = v * b1 / b2
+    cm = re.search(r"\d+\s*시간\s*(\d+\s*분|반)", _korean_numbers(text))
+    if cm and kind == "시간":   # '1시간 반은 몇 분' -> '1시간 반 = 90분'
+        return f"{cm.group(0)} = {fmt(round(out, 6))}{u2}"
     note = " (1KB = 1024바이트 기준, 윈도우 탐색기와 같음)" if kind == "데이터" else (" (1년 = 365일 기준, 윤년은 366일)" if "년" in (u1, u2) else "")
     return f"{fmt(v)}{u1} = {fmt(round(out, 6))}{u2}{note}"

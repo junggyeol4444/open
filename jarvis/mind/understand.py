@@ -2002,8 +2002,11 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             out.update(intent="routine", args=r)
             return out
     if not re.search(r"(타이머|알람|알려|뒤에|후에|깨워|예약|일정|메일|보내|답장|늦는|약속|회의)", t):
-        from jarvis.mind.calc import calculate, convert
+        from jarvis.mind.calc import calculate, convert, money
 
+        if money(t):
+            out.update(intent="calc", args={"op": "money"})   # '팁 15% 계산 5만원', '부가세 포함 11만원이면 공급가는'
+            return out
         if calculate(t) is not None:
             out.update(intent="calc", args={"op": "calc"})
             return out

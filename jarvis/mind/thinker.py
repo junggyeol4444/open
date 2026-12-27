@@ -5359,8 +5359,11 @@ class Thinker:
 
     # --- 계산·단위 ------------------------------------------------------------
     def _do_calc(self, a, u, text) -> Outcome:
-        from jarvis.mind.calc import calculate, convert, fmt
+        from jarvis.mind.calc import calculate, convert, fmt, money
 
+        mo = money(text)
+        if mo:
+            return Outcome(True, mo)
         c = calculate(text)
         if c is not None:
             expr, v = c
