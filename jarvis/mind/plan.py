@@ -11,7 +11,22 @@ from __future__ import annotations
 import re
 
 _SPLIT = re.compile(r"(?:\s*,\s*그리고\s+|\s+그리고\s+|\s*(?:한|하고\s*난)\s*다음(?:에)?\s+|(?:(?<=[켜꺼줘해춰])|(?<=열어)|(?<=닫아)|(?<=틀어)|(?<=올려)|(?<=내려))\s+(?:그\s*)?다음(?:에)?\s+|\s*(?:한|하고\s*나서|하고\s*나면)\s+|"
-                    r"(?<=[가-힣])(?<![다라자냐])고\s+(?=\S))")   # '송금했다고 메일 보내줘'의 '~다고'는 전할 말이라 나누지 않음
+                    r"(?<=[가-힣])(?<![다라자냐])고\s+(?=\S)|(?:(?<=열어)|(?<=켜))서\s+(?=[\d.]))")   # '송금했다고 메일 보내줘'의 '~다고'는 전할 말이라 나누지 않음
+_INFO = r"(일정|스케줄|날씨|미세\s*먼지|뉴스|환율|할\s*일|메일|안\s*읽은\s*메일)"
+_PAIR = re.compile(r"^\s*((?:오늘|내일|낼|모레|이번\s*주|다음\s*주)\s+)?" + _INFO + r"\s*(?:이랑|랑|하고|와|과|그리고|,)\s*" + _INFO
+                   + r"\s*(?:도|까지)?\s*(?:좀\s*)?(?:다\s*)?(알려\s*줘|알려줘|보여\s*줘|보여줘|확인해\s*줘|확인해줘|어때|뭐야|뭐\s*있어|말해\s*줘|말해줘)?\s*\??\s*$")
+
+
+def _info_pair(text: str) -> list[str]:
+    """'오늘 일정이랑 날씨 알려줘' -> ['오늘 일정 알려줘', '오늘 날씨 알려줘'] (전에는 일정만 알려줬음)."""
+    m = _PAIR.match(_space(text))
+    same = {"스케줄": "일정", "안읽은메일": "메일"}
+    if not m or same.get(re.sub(r"\s", "", m.group(2)), re.sub(r"\s", "", m.group(2))) == same.get(re.sub(r"\s", "", m.group(3)), re.sub(r"\s", "", m.group(3))):
+        return []   # '일정이랑 스케줄'은 한 가지
+    day = (m.group(1) or "").strip()
+    return [f"{day} {n} 알려줘".strip() for n in (m.group(2), m.group(3))]
+
+
 _VERB_END = re.compile(r"(해줘|해 줘|줘|해|하자|해라|주세요|해요)\s*[.!?]?\s*$")
 
 
@@ -92,6 +107,11 @@ def split_rules(text: str) -> list[str]:
     text = _space(text)
     if _TEACH.match(text.strip()):
         return []   # '퇴근이라고 하면 불 끄고 에어컨 꺼': 지금 할 여러 일이 아니라 가르치는 말 (전에는 바로 껐음)
+    pair = _info_pair(text)
+    if pair and all(rule_understand(p)["intent"] not in ("chat", "feedback") for p in pair):
+        return pair
+    if not pair and _PAIR.match(text):
+        return []   # '일정하고 스케줄': 같은 것이라 한 번만
 
     raw = [x for x in _SPLIT.split(text.strip()) if x and x.strip()]
     if not re.search(r"['\"“”‘’]", text):   # '거실 불 꺼줘. 에어컨 켜줘': 문장 끝 '.·!·?'로도 나눔 (전에는 에어컨을 껐음)
@@ -158,6 +178,10 @@ def looks_multi(text: str) -> bool:
     text = _space(text)
     if re.search(r"루틴\S*\s*(만들|저장|등록|추가|정해)\S*(\s*[:：]|\s)", text):
         return False   # '아침 루틴 만들어줘: 불 켜고 날씨 알려줘'는 루틴 하나 (단계는 루틴이 나눔)
+    if _info_pair(text):
+        return True   # '오늘 일정이랑 날씨 알려줘'
+    if re.search(r"(열|켜)(고|어서|서)\s+[\d.,]+\s*(더하기|빼기|곱하기|나누기|[+\-*/x×÷])\s*[\d.,]+", text):
+        return True   # '계산기 열고 3 더하기 5' (전에는 끝에 시키는 말이 없어 한 가지로 봤음)
     if re.search(r"\S\s*,\s*\S.*((켜|꺼|열어|닫아|줘|해|맞춰|올려|내려|틀어)\S*|\d{1,2}(\.\d)?\s*도\s*(로|으로)?|\d{1,3}\s*(%|퍼센트)\s*(로|으로)?)\s*[.!]?$", text) and not re.search(r"['\"“”‘’]", text) \
             and not re.search(r"(도\s*(돼|될까|되나|되니|되지)|야\s*(하나|할까|돼|되나)|할까|하나|일까|인가|나요|까요)\s*\??\s*$|\?\s*$", text) \
             and len(re.findall(r"(켜|꺼|끄|열어|닫아|맞춰|맞추|올려|내려|틀어|도\s*(?:로|으로)(?=\s|$)|(?:으로|로)\s*(?:해|하)(?=\S*\s*(?:,|$)))", text)) >= 2:   # '거실 불 켜, 안방 불 끄고, 에어컨 24도로' (전에는 끝이 '로'라 한 가지로 보고 불까지 24도로 맞추려 했음)

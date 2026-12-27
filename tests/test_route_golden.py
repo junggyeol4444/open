@@ -5,6 +5,7 @@
 """
 import json
 import pathlib
+import re
 
 from tests.tools.make_route_golden import route
 
@@ -21,6 +22,9 @@ def _strip_for(p: str, a: dict) -> dict:
     out = _strip(a)
     if out.get("op") in ("shutdown", "restart") and "시에" in p:
         out.pop("minutes", None)   # '밤 11시에 컴퓨터 꺼줘': 지금 시각에 따라 남은 분이 바뀜
+    if re.search(r"(요일|주말|다음\s*주|이번\s*주)", p):
+        for k in ("day", "days", "partial", "delta_min"):   # '토요일 날씨': 오늘이 무슨 요일인지에 따라 며칠 뒤인지가 바뀜
+            out.pop(k, None)
     return out
 
 

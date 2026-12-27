@@ -5741,7 +5741,8 @@ class Thinker:
                 return Outcome(False, f"{sw.start:%H:%M} 알람이 {len(rows)}개예요. '알람 뭐 있어'로 보고 번호로 꺼 주세요.")
             rid, due, label = rows[0]
             old = dt_.fromtimestamp(due)
-            new = tw.start if tw.day is not None else old.replace(hour=tw.start.hour, minute=tw.start.minute)
+            said_day = re.search(r"(오늘|내일|낼|모레|글피|[월화수목금토일]요일|\d{1,2}\s*월|\d{1,2}\s*일(?!\s*간))", str(a.get("dst", "")))
+            new = tw.start if (tw.day is not None and said_day) else old.replace(hour=tw.start.hour, minute=tw.start.minute)   # '7시를 7시 반으로': 그 알람의 날은 그대로 (전에는 자정 넘어 말하면 오늘 7시 반으로 옮겼음)
             if new.timestamp() <= now:
                 return Outcome(False, f"{new:%m-%d %H:%M}은 이미 지난 시각이에요.")
             self.memory.cancel_reminder(rid)
@@ -5803,7 +5804,15 @@ class Thinker:
             from datetime import timedelta as td_
 
             want = (dt_.now() + td_(days=1 if a["day"] == "tomorrow" else 0)).date()
-            rows = [r for r in rows if dt_.fromtimestamp(r[1]).date() == want]
+            day_rows = [r for r in rows if dt_.fromtimestamp(r[1]).date() == want]
+            if not day_rows and a["day"] == "tomorrow" and dt_.now().hour < 5:   # 새벽 1시에 '내일 알람 꺼': 자기 전에 말하는 '내일 아침'은 오늘 아침 (그렇다고 말함)
+                morning = [r for r in rows if dt_.fromtimestamp(r[1]).date() == dt_.now().date() and dt_.fromtimestamp(r[1]).hour < 12]
+                if morning:
+                    for rid, _, _ in morning:
+                        self.memory.cancel_reminder(rid)
+                    return Outcome(True, f"자정이 지나서 오늘 아침 것으로 봤어요. {len(morning)}개를 껐어요: "
+                                         + ", ".join(f"{dt_.fromtimestamp(d_):%H:%M} {_timer_label(t_)}" for _, d_, t_ in morning))
+            rows = day_rows
         if op == "cancel":
             if not rows:
                 return Outcome(False, "끌 타이머·알람이 없어요.")

@@ -21,7 +21,9 @@ def test_alarm_move_without_source(cfg):
     j.handle("7시 알람")
     out = j.handle("알람 7시 반으로 바꿔")   # 전에는 새 알람을 하나 더 만들었음
     assert "07:30" in out and len(j.memory.pending_reminders()) == 1
-    assert "1개를 껐어요" in j.handle("내일 알람 꺼")
+    from datetime import datetime as _dt
+    day = "내일" if _dt.fromtimestamp(j.memory.pending_reminders()[0][1]).date() > _dt.now().date() else "오늘"   # 새벽에 맞추면 오늘 7시
+    assert "1개를 껐어요" in j.handle(f"{day} 알람 꺼")
     j.close()
 
 

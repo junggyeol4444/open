@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 1425
+   "minutes": 1387
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8268,6 +8268,49 @@
   "args": {
    "op": "add",
    "text": "우유 사라"
+  }
+ },
+ "오늘 일정이랑 날씨 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "오늘 일정이랑 날씨 알려줘"
+  }
+ },
+ "뉴스랑 날씨 알려줘": {
+  "intent": "news",
+  "args": {
+   "topic": "랑 날씨"
+  }
+ },
+ "일정이랑 할 일 뭐 있어?": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "일정이랑 할 일 뭐 있어?"
+  }
+ },
+ "계산기 열고 3 더하기 5": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방송 켜고 공지 올려줘": {
+  "intent": "obs",
+  "args": {
+   "op": "start_stream"
+  }
+ },
+ "디스코드에 스샷 올려줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "디스코드에 사진·파일 올리기는 아직 못 해요. 글은 '디스코드에 \"오늘 8시 방송\" 올려줘'처럼 말씀하시면 올려요 (아무것도 올리지 않았어요)."
+  }
+ },
+ "오늘 스케줄 알려줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "오늘 스케줄 알려줘"
   }
  },
  "자비스": {
