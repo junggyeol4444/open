@@ -76,6 +76,12 @@ def to_expr(text: str) -> str | None:
 
 def calculate(text: str) -> tuple[str, float | None] | None:
     """(식, 값). 식처럼 보이지 않으면 None, 식인데 못 푸는 것(0으로 나누기 등)은 값이 None."""
+    m = re.fullmatch(r"\s*(-?\d{1,9})\s*(부터|에서)\s*(-?\d{1,9})\s*까지\s*(다\s*|모두\s*|전부\s*)?(더하면|더한\s*값|합|합은|합계|더해\s*줘|더해줘|더해)\s*(얼마|몇)?\S*\s*\??", text)
+    if m:   # '1부터 10까지 더하면' (등차수열 합: (첫 수 + 끝 수) × 개수 ÷ 2)
+        a, b = int(m.group(1)), int(m.group(3))
+        if a > b:
+            a, b = b, a
+        return f"{a}+…+{b}", (a + b) * (b - a + 1) // 2
     expr = to_expr(text)
     if expr is None:
         return None

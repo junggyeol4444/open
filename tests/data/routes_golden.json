@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 379
+   "minutes": 362
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7392,6 +7392,37 @@
   "intent": "notyet",
   "args": {
    "say": "말로 대답하는 건 run-voice.bat 으로 켰을 때만 해요. 글로만 쓰려면 run.bat 이나 run-app.bat 으로 켜 주세요. 목소리 종류는 '여자 목소리로', '말 빠르게'처럼 바꿀 수 있어요."
+  }
+ },
+ "1부터 100까지 합": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "비밀번호 만들어줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "비밀번호는 만들어 드리지 않아요 (만든 비밀번호가 대화 기록에 남아서요). 비밀번호 관리 프로그램이나 브라우저의 '안전한 비밀번호 만들기'를 써 주세요."
+  }
+ },
+ "메일 보내는 법": {
+  "intent": "help",
+  "args": {
+   "topic": "메일"
+  }
+ },
+ "루틴 만드는 방법": {
+  "intent": "help",
+  "args": {
+   "topic": "루틴"
+  }
+ },
+ "엑셀 vlookup 쓰는 법": {
+  "intent": "search_web",
+  "args": {
+   "query": "엑셀 vlookup 쓰는 법",
+   "site": "네이버"
   }
  },
  "자비스": {
