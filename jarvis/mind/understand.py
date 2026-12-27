@@ -1847,6 +1847,18 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if ka is not None:
         out.update(intent="act", args=ka)
         return out
+    mp_ = re.fullmatch(r"(\S{1,12}?)\s*(?:창)?\s*(?:이랑|하고|랑|와|과|,)\s*(\S{1,12}?)\s*(?:창)?\s*(?:을|를)?\s*(?:좀\s*)?(?:반반|나란히|양쪽\s*(?:으로)?|좌우로)\s*(?:으로|로)?\s*(?:띄워|놔|놓아|나눠|배치|해|놓)?\S*", t.strip().rstrip(".!? "))
+    if mp_ and "창" not in t:
+        from jarvis.parts.control import APP_ALIASES
+
+        if not all(x in APP_ALIASES or x.lower() in APP_ALIASES for x in (mp_.group(1), mp_.group(2))):
+            mp_ = None   # '엄마랑 아빠 반반'은 창 말이 아님
+    if mp_:   # '크롬이랑 메모장 반반': 앞은 왼쪽, 뒤는 오른쪽 (창을 닫지 않음)
+        out.update(intent="window_snap", args={"how": "left", "name": mp_.group(1), "pair": mp_.group(2)})
+        return out
+    if re.fullmatch(r"(화면|창)\s*(을|를)?\s*(반반|반으로|두\s*개로|둘로)\s*(나눠|쪼개|분할)\S*", t.strip().rstrip(".!? ")):
+        out.update(intent="notyet", args={"say": "어느 두 창을 나란히 놓을지 말씀해 주세요. 예: '크롬이랑 메모장 반반' (지금은 아무 창도 옮기지 않았어요)."})
+        return out
     sa = snap_args(t)
     if sa is not None:
         out.update(intent="window_snap", args=sa)

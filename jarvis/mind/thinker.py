@@ -4354,6 +4354,12 @@ class Thinker:
         be = self.win_backend or winlayout.backend()
         if be is None:
             return Outcome(False, "창 다루기(옮기기·닫기)는 윈도우에서만 할 수 있어요.")
+        if a.get("pair"):   # '크롬이랑 메모장 반반'
+            o1 = self._do_window_snap({"how": "left", "name": a.get("name")}, u, text)
+            if not o1.ok:
+                return o1
+            o2 = self._do_window_snap({"how": "right", "name": a["pair"]}, u, text)
+            return Outcome(o2.ok, o1.text + "\n" + o2.text)
         how = str(a.get("how") or "")
         word = {"max": "최대화", "min": "최소화", "restore": "원래 크기로", "left": "왼쪽 반으로", "right": "오른쪽 반으로",
                 "top": "위쪽 반으로", "bottom": "아래쪽 반으로", "close": "닫기"}.get(how)

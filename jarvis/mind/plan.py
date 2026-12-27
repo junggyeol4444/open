@@ -163,4 +163,4 @@ def looks_multi(text: str) -> bool:
         return True   # '거실 불 켜, 안방 불 꺼': 쉼표로 이은 명령 두 개
     if re.search(r"[가-힣][.!?]+\s+\S.*(줘|해|켜|꺼|열어|닫아)\S*\s*[.!]?$", text) and not re.search(r"['\"“”‘’]", text):
         return True   # '거실 불 꺼줘. 에어컨 켜줘': 두 문장
-    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰|둬|놔)$|고\s+.{1,15}도\s*$)", text)) and len(text) >= 10
+    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰|둬|놔)$|고\s+.{1,15}도\s*$)", text)) and len(text.replace(" ", "")) >= 5   # '음악 틀고 불 꺼', '창 닫고 불 꺼' (전에는 너무 짧다고 한 가지로 봤음)

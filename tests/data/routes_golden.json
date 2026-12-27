@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 362
+   "minutes": 351
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7423,6 +7423,38 @@
   "args": {
    "query": "엑셀 vlookup 쓰는 법",
    "site": "네이버"
+  }
+ },
+ "음악 틀고 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "음악 틀고 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "창 닫고 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "창 닫고 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "크롬이랑 메모장 반반": {
+  "intent": "window_snap",
+  "args": {
+   "how": "left",
+   "name": "크롬",
+   "pair": "메모장"
+  }
+ },
+ "화면 반반 나눠줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "어느 두 창을 나란히 놓을지 말씀해 주세요. 예: '크롬이랑 메모장 반반' (지금은 아무 창도 옮기지 않았어요)."
   }
  },
  "자비스": {
