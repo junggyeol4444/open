@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 259
+   "minutes": 249
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7685,6 +7685,31 @@
    "op": "list",
    "text": "다음 주말 일정"
   }
+ },
+ "크리스마스 이브에 파티 일정 넣어줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "크리스마스 이브에 파티 일정 넣어줘"
+  }
+ },
+ "설날 큰집 방문 일정 넣어줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "설날 큰집 방문 일정 넣어줘"
+  }
+ },
+ "1월 5일 하루 종일 휴가 일정 추가해줘": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "1월 5일 하루 종일 휴가 일정 추가해줘"
+  }
+ },
+ "크리스마스 이브까지 며칠 남았어": {
+  "intent": "date_calc",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",

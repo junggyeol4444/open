@@ -2131,6 +2131,11 @@ class Thinker:
         if q:
             return q.group(1).strip()   # "'분기 보고' 일정 잡아줘": 따옴표 안이 제목 (전에는 따옴표까지 제목)
         text_ = DATE_WORDS.sub(" ", text)   # '3일 뒤 오후 3시에 치과' (전에는 제목이 '뒤 에 치과')
+        from jarvis.mind.datecalc import LUNAR, NAMED
+
+        for nm in sorted(list(NAMED) + [k for k in LUNAR if len(k) >= 2], key=len, reverse=True):   # '크리스마스 이브에 파티' -> '파티'
+            text_ = re_.sub(re_.escape(nm).replace("\\ ", r"\s*") + r"\s*(날|당일)?\s*(에는|에|엔)?", " ", text_)
+        text_ = re_.sub(r"(하루\s*종일|온\s*종일|종일)", " ", text_)
         text_ = re_.sub(r"\d+\s*분\s*(동안|간)", " ", text_)   # '30분 동안 통화'
         text_ = re_.sub(r"(오전|오후|아침|저녁|밤|새벽|낮)\s*(?=\d|(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열한|열두|열)\s*시)", " ", text_)   # '저녁 7시'의 '저녁'만 ('저녁 약속'은 남김)
         text_ = re_.sub(r"\s*[-~]\s*", " ", text_)
@@ -2411,6 +2416,8 @@ class Thinker:
             title = a.get("title") or self._event_title(text) or "일정"
             start = w.start or dt_.combine(w.day, tm_(9, 0))
             end = w.end or start + td_(hours=1)
+            if not w.has_time and w.day and re.search(r"(하루\s*종일|온\s*종일|종일|하루\s*내내)", text):   # '1월 5일 하루 종일 휴가 일정 추가' (전에는 9시~10시)
+                start, end = dt_.combine(w.day, tm_(0, 0)), dt_.combine(w.day, tm_(23, 59))
             detail = f"일정 추가: {start:%m-%d %H:%M}~{end:%H:%M} {title}"
             same = []
             try:   # 같은 시간에 있는 일정을 같이 알림 (넣을지는 정결 님이 정함)
