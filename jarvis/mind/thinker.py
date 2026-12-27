@@ -1244,7 +1244,10 @@ class Thinker:
         if minutes <= 0:
             return Outcome(False, "몇 분 뒤에 알려 드릴지 말씀해 주세요.")
         self.memory.add_reminder(time.time() + minutes * 60, a.get("text", "알림"))
-        return Outcome(True, f"{minutes:g}분 뒤에 알려 드릴게요: {a.get('text', '')}")
+        secs = round(minutes * 60)
+        span = (f"{secs // 60}분 {secs % 60}초" if secs % 60 and secs >= 60 else f"{secs}초" if secs < 60 else
+                f"{secs // 3600}시간 {secs % 3600 // 60}분" if secs >= 3600 and secs % 3600 else f"{secs // 3600}시간" if secs >= 3600 else f"{secs // 60}분")
+        return Outcome(True, f"{span} 뒤에 알려 드릴게요: {a.get('text', '')}")
 
     def search(self, query: str, k: int = 5) -> list[dict]:
         """검색 부품을 우선순위대로 써 보고 결과가 나온 첫 부품의 결과를 돌려준다."""

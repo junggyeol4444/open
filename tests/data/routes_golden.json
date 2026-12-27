@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 222
+   "minutes": 212
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7752,6 +7752,34 @@
   "args": {
    "op": "add",
    "text": "택배 보내기 금요일까지"
+  }
+ },
+ "30초 뒤에 라면 알려줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 0.5,
+   "text": "라면"
+  }
+ },
+ "10분 있다가 알려줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 10,
+   "text": "알림"
+  }
+ },
+ "오 분 지나면 알려줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 5,
+   "text": "알림"
+  }
+ },
+ "1분 30초 후에 빨래하라고 알려줘": {
+  "intent": "remind",
+  "args": {
+   "minutes": 1.5,
+   "text": "빨래하라고 하셨어요"
   }
  },
  "자비스": {

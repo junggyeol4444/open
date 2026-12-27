@@ -1492,7 +1492,7 @@ def korean_numbers(t: str) -> str:
     nat = "|".join(sorted(_NATIVE, key=len, reverse=True))
     end = r"(?=(에|반|쯤|까지|부터|정각|은|는|이|가|으로|로|만|동안|짜리|마다|뒤|후|\s|$|\d|[?.!]))"
     t = re.sub(rf"(?<![가-힣])({nat})\s*(시간|시){end}", lambda m: f"{_NATIVE[m.group(1)]}{m.group(2)}", t)
-    t = re.sub(rf"(?<![가-힣]){_SINO}\s*(분|초)(?=\s*(뒤|후|동안|타이머|알람|만|짜리|마다|있다가|전에|전|간|$|[?.!])|(에|으로|로)\s)",
+    t = re.sub(rf"(?<![가-힣]){_SINO}\s*(분|초)(?=\s*(뒤|후|동안|타이머|알람|만|짜리|마다|있다가|지나면|지나서|전에|전|간|$|[?.!])|(에|으로|로)\s)",
                lambda m: f"{_sino(m.group(1))}{m.group(2)}", t)
     if re.search(r"(에어컨|온도|난방|보일러|히터|기온|섭씨|화씨|냉방)", t):
         t = re.sub(rf"(?<![가-힣]){_SINO}\s*도(?=(로|으로|에|만|$|\s|[?.!]))", lambda m: f"{_sino(m.group(1))}도", t)
@@ -2760,10 +2760,13 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _TIMER.search(t) and not _CAL.search(t):
         out.update(intent="timer", args=timer_args(t))
         return out
-    m = _DELAY.search(t) if _MIN.search(t) else None
+    m = _DELAY.search(t) if (_MIN.search(t) or re.search(r"(분|시간)\s*(있다가|지나면|지나서)", t)) else None
+    ms_ = re.search(r"(?:(\d{1,4})\s*분\s*)?(\d{1,4})\s*초\s*(뒤|후|있다가|지나면|지나서)(\s*에(?=\s|$))?\s*", t)
+    if ms_ and (m is None or ms_.start() <= m.start()):
+        m = ms_   # '30초 뒤에 라면 알려줘' (전에는 대화로 갔음)
     if m and ("알려" in t or re.search(r"(라고|으라고|하라고)\s*(좀\s*)?(말해|해)\s*(줘|주세요|줄래)|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?\s*$", t)
               or re.search(r"[가-힣](하라고|으라고|라고)\s*[.!]?\s*$", t)):   # '1시간 뒤에 스트레칭하라고' (전에는 대화로 갔음)
-        n = delay_minutes(m)   # '10분 뒤에 회의 준비하라고 말해줘', '10분 뒤에 빨래 알림'도 (전에는 못 알아들음)
+        n = (int(m.group(1) or 0) + int(m.group(2)) / 60) if m is ms_ else delay_minutes(m)   # '10분 뒤에 회의 준비하라고 말해줘', '10분 뒤에 빨래 알림'도 (전에는 못 알아들음)
         what = re.sub(r"\s*(좀\s*)?(알려\s*줘|알려줘|알려\s*주세요|알려|말해\s*줘|말해줘|해\s*줘|해줘|알림\s*(좀\s*)?(줘|해\s*줘|맞춰\S*)?)\s*$", "",
                       (t[:m.start()] + " " + t[m.end():]).strip())
         what = re.sub(r"^\s*(알려\s*줘|알려줘)\s+", "", what).strip(" .,에")

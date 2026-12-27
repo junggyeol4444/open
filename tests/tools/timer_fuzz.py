@@ -1,29 +1,45 @@
-"""타이머 말 25개('라면 타이머 3분', '1분 30초', '한 시간 반', '십 분')가 맞는 초로 하나씩 맞춰지는지 본다 (뽀모도로는 여러 개라 따로).
+"""타이머·'N분 뒤에 알려줘' 말을 여러 꼴로 만들어서, 걸리는 시간·알림 내용이 틀어지는지, 다른 곳으로 가는지 본다 (한국어 숫자 말 포함).
 
     python tests/tools/timer_fuzz.py
 """
-import sys, tempfile, pathlib, time
+import sys, tempfile, pathlib, itertools, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from jarvis.app import Jarvis
 from jarvis.config import Config
-c = Config(home=pathlib.Path(tempfile.mkdtemp())/"home"); c.parts.ollama_url="http://127.0.0.1:9"; c.proactive.think_minutes=0; c.parts.overlay=False; c.connect.highlight_hotkey=""
-cases = [("타이머 5분", 300), ("5분 타이머", 300), ("5분 타이머 맞춰줘", 300), ("타이머 5분 맞춰", 300), ("라면 타이머 3분", 180), ("3분 라면 타이머 맞춰줘", 180),
-         ("타이머 1분 30초", 90), ("1분 30초 타이머", 90), ("타이머 30초", 30), ("90초 타이머", 90), ("타이머 1시간", 3600), ("1시간 반 타이머", 5400),
-         ("한 시간 반 타이머 맞춰줘", 5400), ("십 분 타이머", 600), ("타이머 오 분", 300), ("타이머 2분만", 120), ("5분 뒤에 알려줘", 300),
-         ("10분 있다가 불러줘", 600), ("5분짜리 타이머", 300), ("타이머 5분으로", 300), ("5분 타이머 좀", 300),
-         ("타이머 3분 맞춰 줄래", 180), ("빨래 40분 타이머", 2400), ("40분 후에 빨래 알려줘", 2400)]
-bad = []
-for t, sec in cases:
-    j = Jarvis(c, register_parts=False, ask=lambda q: True)
-    j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
+
+durs = [("3분", 180), ("10분", 600), ("1시간", 3600), ("1시간 30분", 5400), ("한 시간 반", 5400), ("30초", 30), ("2분 30초", 150),
+        ("오 분", 300), ("십 분", 600), ("두 시간", 7200), ("90초", 90)]
+labels = ["라면", "빨래", "물 마시기", "회의 준비"]
+forms = [("{d} 타이머", None), ("{l} {d} 타이머", "l"), ("타이머 {d}", None), ("{d} 타이머 맞춰줘", None), ("{d} 뒤에 {l} 알려줘", "l"),
+         ("{d} 후에 {l}하라고 알려줘", "l"), ("{d} 있다가 알려줘", None), ("{d} 지나면 알려줘", None)]
+
+
+def fresh():
+    c = Config(home=pathlib.Path(tempfile.mkdtemp()) / "home"); c.parts.ollama_url = "http://127.0.0.1:9"; c.proactive.think_minutes = 0; c.parts.overlay = False; c.connect.highlight_hotkey = ""
+    return Jarvis(c, register_parts=False, ask=lambda q: True)
+
+
+j = fresh()
+bad, n = [], 0
+for (dw, secs), lb, (f, uses) in itertools.product(durs, labels, forms):
+    if uses is None and lb != labels[0]:
+        continue
+    t = f.format(d=dw, l=lb)
+    n += 1
     before = {r[0] for r in j.memory.pending_reminders()}
     t0 = time.time()
-    out = str(j.handle(t)).replace("\n", " / ")
-    new = [r for r in j.memory.pending_reminders() if r[0] not in before]
-    if len(new) != 1 or abs((new[0][1] - t0) - sec) > 3:
-        bad.append((t, [round(r[1] - t0) for r in new], out[:70]))
-    for r in new:
-        j.memory.cancel_reminder(r[0]) if hasattr(j.memory, "cancel_reminder") else None
-    j.close()
-for b in bad: print(b)
-print(len(cases), "tried;", len(bad), "wrong")
+    out = j.handle(t)
+    rows = [r for r in j.memory.pending_reminders() if r[0] not in before]
+    if len(rows) != 1:
+        bad.append((t, "안 맞춤", out[:60]))
+        continue
+    _rid, due, text = rows[0]
+    if abs((due - t0) - secs) > 3:
+        bad.append((t, "시간", round(due - t0), secs))
+    elif uses and lb not in text:
+        bad.append((t, "내용", text))
+    j.memory.cancel_reminder(_rid)
+j.close()
+for b in bad[:15]:
+    print(b)
+print(n, "tried;", len(bad), "wrong")
