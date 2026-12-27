@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 462
+   "minutes": 453
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7150,6 +7150,56 @@
   "args": {
    "op": "list",
    "text": "3일 동안 일정"
+  }
+ },
+ "선풍기 타이머 1시간": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "off",
+   "value": null,
+   "delay_min": 60,
+   "command": "선풍기 꺼줘"
+  }
+ },
+ "에어컨 꺼짐 예약 30분": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null,
+   "delay_min": 30,
+   "command": "에어컨 꺼줘"
+  }
+ },
+ "선풍기 1시간 타이머": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "off",
+   "value": null,
+   "delay_min": 60,
+   "command": "선풍기 꺼줘"
+  }
+ },
+ "불 꺼짐 예약 밤 11시": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798412400,
+   "command": "불 꺼줘"
+  }
+ },
+ "에어컨 꺼짐 예약해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "몇 분 뒤에 끌지 말씀해 주세요. 예: '선풍기 꺼짐 예약 1시간', '30분 뒤에 에어컨 꺼줘'. 지금 끄지도 않았어요."
   }
  },
  "자비스": {
