@@ -1640,6 +1640,8 @@ class Thinker:
         if not a.get("op"):
             a = {**mail_args(text), **a}
         op = a["op"]
+        if op == "notyet":   # '방금 메일 전달해줘': 하지 않는 일
+            return Outcome(False, str(a.get("say") or "그건 아직 못 해요."))
         if op == "attach":   # '첨부 파일 있는 메일 찾아줘' (전에는 제목에서 '첨부 파일 있는'을 찾았음)
             r = hub.call(op="attach", limit=10)
             err = ("\n(못 읽은 계정: " + "; ".join(r["errors"]) + ")") if r["errors"] else ""
@@ -1880,10 +1882,20 @@ class Thinker:
         if a["op"] == "reply":
             n = int(a.get("number", 0) or 0)
             m = self._mail_pick(n) if n else getattr(self, "last_read_mail", None)   # 번호가 없으면 방금 읽은 메일
+            named = re_.match(r"^\s*(\S{1,10}?)\s*(님|씨)?\s*(한테|에게|께|에)\s", text)
+            if not n and named and not re_.fullmatch(r"(거기|그거|그|이|방금|아까|그\s*사람|그분|메일|이메일|\d+\s*번|\d+번\s*메일)", named.group(1)):
+                if m is None:   # '김팀장한테 답장해줘': 방금 읽은 메일이 없으면 그 사람이 보낸 가장 최근 메일 (전에는 먼저 메일을 열어야 했음). 방금 읽은 게 다른 사람 메일이면 아래에서 멈춤
+                    got = hub.call(op="from", name=named.group(1), limit=5)
+                    items = sorted(got.get("items") or [], key=lambda x: str(x.get("date", "")), reverse=True)
+                    if items:
+                        m = items[0]
+                    elif m is None:
+                        return Outcome(False, f"최근 2주 동안 '{named.group(1)}'이(가) 보낸 메일을 못 찾아서 답장할 곳을 모르겠어요 (보낸 사람 이름·주소로 찾음).")
             if m is None:
                 return Outcome(False, "몇 번 메일에 답장할지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
+            if re_.search(r"(이따|나중에|있다가|면\s*안|어떡|어떻게|해도\s*(돼|될까|되나)|할까|하지\s*마|말아|\?\s*$)", text):
+                return Outcome(False, "지금 답장하라는 말이 아닌 것 같아서 보내지 않았어요. 보내려면 '김팀장한테 알겠다고 답장해줘'처럼 말씀해 주세요.")   # '답장해 이따가', '답장해면 안 돼'
             orig = hub.call(op="read", account=m["account"], uid=m["uid"])
-            named = re_.match(r"^\s*(\S{1,10}?)\s*(님|씨)?\s*(한테|에게|께)\s", text)
             if named and not re_.fullmatch(r"(거기|그거|그|이|방금|아까|그\s*사람|그분)", named.group(1)) \
                     and named.group(1) not in str(orig.get("from", "")):   # 말한 사람과 방금 읽은 메일의 보낸 사람이 다르면 답장하지 않음
                 return Outcome(False, f"방금 읽은 메일은 {orig.get('from', '다른 사람')} 이(가) 보낸 거예요. "
