@@ -2297,7 +2297,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798322400,
+   "at_ts": 1798408800,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2308,7 +2308,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798322400,
+   "at_ts": 1798408800,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2319,7 +2319,7 @@
    "device": "거실 불",
    "action": "on",
    "value": null,
-   "at_ts": 1798356600,
+   "at_ts": 1798443000,
    "command": "거실 불 켜줘"
   }
  },
@@ -3162,7 +3162,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798322400,
+   "at_ts": 1798408800,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -3849,7 +3849,7 @@
   "intent": "calendar",
   "args": {
    "op": "list",
-   "text": "이번 주 일정"
+   "text": "앞으로 일주일 일정"
   }
  },
  "오늘 바빠?": {
@@ -4498,7 +4498,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798329600,
+   "at_ts": 1798416000,
    "command": "불 꺼줘"
   }
  },
@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 599
+   "minutes": 462
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5744,7 +5744,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798319700,
+   "at_ts": 1798406100,
    "command": "거실 불 꺼줘"
   }
  },
@@ -6584,7 +6584,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798354800,
+   "at_ts": 1798441200,
    "text": "날씨 알려줘",
    "kind": "task"
   }
@@ -7109,6 +7109,47 @@
   "args": {
    "op": "cancel",
    "word": "치과"
+  }
+ },
+ "화면 밝기 50": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 50
+  }
+ },
+ "유튜브에서 재즈 틀어줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "재즈"
+  }
+ },
+ "유튜브 로파이 틀어줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "로파이"
+  }
+ },
+ "스포티파이에서 재즈 틀어": {
+  "intent": "notyet",
+  "args": {
+   "say": "스포티파이에서 곡을 찾아 틀기는 아직 못 해요 (공식 문서에서 검색 주소 규칙을 확인하지 못했어요). '스포티파이 켜줘'로 앱을 연 뒤 직접 찾아 주시거나, '유튜브에서 재즈 틀어줘'라고 해 주세요."
+  }
+ },
+ "앞으로 일주일 일정": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "앞으로 일주일 일정"
+  }
+ },
+ "3일 동안 일정": {
+  "intent": "calendar",
+  "args": {
+   "op": "list",
+   "text": "3일 동안 일정"
   }
  },
  "자비스": {

@@ -218,7 +218,8 @@ def system_args(t: str) -> dict | None:
         ms = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)?\s*(만큼|정도)?\s*(더\s*)?(올려|높여|키워|내려|낮춰|줄여)", t)
         if ms:   # '화면 밝기 10 올려줘': 10만큼 (전에는 20씩)
             return {"op": "brightness", "step": int(ms.group(1)) if ms.group(5) in ("올려", "높여", "키워") else -int(ms.group(1))}
-        m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t) or re.search(r"(\d{1,3})\s*(으로|로)(?![가-힣])", t)
+        m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t) or re.search(r"(\d{1,3})\s*(으로|로)(?![가-힣])", t) \
+            or re.search(r"밝기\s*(\d{1,3})\s*(에\s*맞춰\S*|해\s*줘|해줘)?\s*$", t.strip().rstrip(".!? "))   # '화면 밝기 50' (전에는 화면 읽기로 갔음)
         if m:
             return {"op": "brightness", "value": max(0, min(100, int(m.group(1))))}
         if re.search(r"(올려|높여|키워|밝게|더\s*밝)", t):
@@ -889,7 +890,7 @@ _CAL_AT = re.compile(r"^(?:(오늘|내일|낼|모레)\s*)?(오전|오후|아침|
 
 def calendar_args(t: str) -> dict:
     if re.fullmatch(r"(일정|약속|스케줄)\s*(을|를)?\s*(다|전부|모두)\s*(보여|알려)\S*", t.strip()):
-        return {"op": "list", "text": "이번 주 일정"}   # '일정 다 보여줘': 오늘만이 아니라 이번 주
+        return {"op": "list", "text": "앞으로 일주일 일정"}   # '일정 다 보여줘': 오늘부터 7일 (이번 주로 하면 일요일엔 오늘만 나왔음)
     mv = move_args(t)
     if mv:
         return mv
@@ -2562,6 +2563,16 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     if _OVERLAY.search(t):
         out.update(intent="overlay", args=overlay_args(t))
+        return out
+    mm = re.match(r"^(스포티파이|스포티|spotify|멜론|melon|지니\s*뮤직|지니|벅스|플로|flo|애플\s*뮤직|바이브)\s*(에서|으로|로)\s*(.+?)\s*(노래|음악|곡)?\s*(좀\s*)?(틀어|재생|들려|찾아)\S*\s*$", t.strip(), re.I)
+    if mm:   # 공식 검색 주소 규칙을 확인하지 못해서 짐작한 주소로 열지 않음 (유튜브는 됨)
+        out.update(intent="notyet", args={"say": f"{mm.group(1)}에서 곡을 찾아 틀기는 아직 못 해요 (공식 문서에서 검색 주소 규칙을 확인하지 못했어요). "
+                                                    f"'{mm.group(1)} 켜줘'로 앱을 연 뒤 직접 찾아 주시거나, '유튜브에서 {mm.group(3)} 틀어줘'라고 해 주세요."})
+        return out
+    my = re.match(r"^(유튜브|유튭|youtube)(?:\s*(에서|에|으로|로)(?=\s))?\s+(.+?)\s*(좀\s*)?(틀어|재생해|재생|들려)\S*\s*$", t.strip(), re.I)
+    if my and not re.search(r"(꺼|멈춰|정지|그만|채팅|댓글|구독자|조회\s*수|통계)", my.group(3)) and len(my.group(3)) <= 40 \
+            and not re.fullmatch(r"(좀|아무거나|아무\s*거나|그거|이거|다시|다음|이전|계속)", my.group(3).strip()):
+        out.update(intent="system", args={"op": "play_search", "query": my.group(3).strip()})   # '유튜브에서 재즈 틀어줘' (전에는 '노래'를 붙여야 알아들었고, '하이라이트'는 방송 표시로 갔음)
         return out
     if _HL.search(t):
         out.update(intent="highlight", args=highlight_args(t))

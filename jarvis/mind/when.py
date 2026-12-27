@@ -96,6 +96,10 @@ def parse_when(text: str, now: datetime | None = None) -> When:
     elif re.search(r"((?<![가-힣])(다음|담)\s*달(?!리|려|라)|다음\s*월)", text):
         first = (today.replace(year=today.year + 1, month=1, day=1) if today.month == 12 else today.replace(month=today.month + 1, day=1))
         w.range_start, w.range_end = first, (first.replace(year=first.year + 1, month=1) if first.month == 12 else first.replace(month=first.month + 1))
+    elif (mn := re.search(r"(앞으로|오늘부터|지금부터)?(일주일|한주|7일|(\d{1,2})일|이틀|사흘)(동안|간|치)?", t)) and (mn.group(1) or mn.group(4) or (mn.group(2) in ("일주일", "한주") and re.match(r"(일정|약속|스케줄|뭐|에)", t[mn.end():]))) \
+            and not re.search(r"(뒤|후|전|있다가|지나서|지나면)", t[mn.end():mn.end() + 3]):   # '앞으로 일주일 일정', '3일 동안 일정' (전에는 오늘만)
+        n = {"일주일": 7, "한주": 7, "7일": 7, "이틀": 2, "사흘": 3}.get(mn.group(2)) or int(mn.group(3) or 7)
+        w.range_start, w.range_end = today, today + timedelta(days=max(1, min(n, 31)))
     elif re.search(r"(이번|금)주", t) and not re.search(r"(이번|금)주[월화수목금토일]요일", t):
         mon = today - timedelta(days=today.weekday())
         w.range_start, w.range_end = today, mon + timedelta(days=7)
