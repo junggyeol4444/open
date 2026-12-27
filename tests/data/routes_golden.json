@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 177
+   "minutes": 161
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7870,6 +7870,41 @@
   "intent": "calc",
   "args": {
    "op": "calc"
+  }
+ },
+ "서울 비 와?": {
+  "intent": "weather",
+  "args": {
+   "place": "서울",
+   "day": 0
+  }
+ },
+ "부산 낼 날씨 어때": {
+  "intent": "weather",
+  "args": {
+   "place": "부산",
+   "day": 1
+  }
+ },
+ "대전 우산 필요해?": {
+  "intent": "weather",
+  "args": {
+   "place": "대전",
+   "day": 0
+  }
+ },
+ "오후에 비 와?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "밖에 비 와?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
   }
  },
  "자비스": {

@@ -199,8 +199,8 @@ def weather_args(t: str) -> dict:
         extra = ({"days": ins, "partial": True} if len(ins) < len(ds) else {"days": ds}) if len(ds) > 1 else {}
         day = ds[0]
     place = ""
-    m0 = re.match(r"^\s*([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s+(?:이번\s*|다음\s*주\s*)?(?:[월화수목금토일]요일|주말|오늘|내일|모레)", t)
-    if m0 and m0.group(1) not in PLACE_STOP and not re.fullmatch(r"(이번|다음|담주|오늘|내일|모레|지금|[월화수목금토일]요일|주말|평일)", m0.group(1)):
+    m0 = re.match(r"^\s*([가-힣]{2,10}?)(?:\s*(?:시|구|군))?(?:에는|에|엔|은|는)?\s+(?:(?:이번\s*|다음\s*주\s*)?(?:[월화수목금토일]요일|주말|오늘|내일|낼|모레)|(?:비|눈|우산|미세\s*먼지|황사)(?:\s|$))", t)
+    if m0 and m0.group(1) not in PLACE_STOP and not re.fullmatch(r"(이번|다음|담주|오늘|내일|낼|모레|지금|[월화수목금토일]요일|주말|평일|혹시|오후|오전|아침|저녁|밤|낮|새벽|밖|바깥|요즘|요새|이따|이따가|나중|우리\s*동네|동네|여기|거기)(에|에는|엔|은|는)?", m0.group(1)):
         return {"place": m0.group(1), "day": day, **extra}   # '부산 토요일 날씨' (전에는 지역을 놓쳤음)
     m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:의\s*)?(?:오늘|내일|모레|지금)?\s*(?:날씨|기온)", t)
     if m and m.group(1) not in PLACE_STOP and not re.fullmatch(r"[월화수목금토일]요일|주말|평일|주중|이번\s*주|다음\s*주", m.group(1)):
@@ -210,6 +210,8 @@ def weather_args(t: str) -> dict:
             or re.search(r"(?:오늘|내일|낼|모레|지금)\s+([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|에는|은|는)?\s*(?:비|눈|미세\s*먼지|기온)", t)
         if m and m.group(1) not in PLACE_STOP and not re.fullmatch(r"[월화수목금토일]요일|주말|평일|주중", m.group(1)):
             place = m.group(1)   # '내일 서울 비 와?' (전에는 지역을 못 봤음)
+    if re.fullmatch(r"(오늘|내일|낼|모레|지금|혹시|오후|오전|아침|저녁|밤|낮|새벽|밖|바깥|요즘|요새|이따|이따가|나중|동네|여기|거기)(에|에는|엔|은|는)?", place):
+        place = ""   # '오후에 비 와?', '밖에 비 와?', '낼에 비 와?': 때나 곳을 가리키는 말이지 지역 이름이 아님
     return {"place": place, "day": day, **extra}
 
 
