@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 146
+   "minutes": 132
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7950,6 +7950,42 @@
   "args": {
    "query": "오늘 경기 결과",
    "site": "네이버"
+  }
+ },
+ "다음 페이지": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "pagedown",
+   "label": "다음 페이지",
+   "app": ""
+  }
+ },
+ "이전 페이지로 넘겨줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "pageup",
+   "label": "이전 페이지",
+   "app": ""
+  }
+ },
+ "줌 인": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_plus",
+   "label": "글자 크게",
+   "app": ""
+  }
+ },
+ "줌 아웃 해줘": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_minus",
+   "label": "글자 작게",
+   "app": ""
   }
  },
  "자비스": {

@@ -48,7 +48,8 @@ def find_start_menu(name: str) -> str | None:
 _VK = {"oem_plus": 0xBB, "oem_minus": 0xBD}
 _KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", "스페이스": "space",
                 "백스페이스": "backspace", "delete": "delete", "control": "ctrl", "컨트롤": "ctrl",
-                "알트": "alt", "시프트": "shift", "윈도우": "cmd", "win": "cmd"}
+                "알트": "alt", "시프트": "shift", "윈도우": "cmd", "win": "cmd",
+                "pagedown": "page_down", "pgdn": "page_down", "pageup": "page_up", "pgup": "page_up"}   # pynput 키 이름은 page_down·page_up
 
 
 # 사용자 폴더 ('다운로드 폴더 열어'): 프로그램 이름이 아니라 폴더 경로로 열어야 탐색기가 뜸
