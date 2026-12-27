@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 18
+   "minutes": 2
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8214,6 +8214,33 @@
    "word": "회의",
    "after": true,
    "text": "회의 다음에 뭐 있어"
+  }
+ },
+ "거실 불 켜, 에어컨 24도로 맞춰": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 켜, 에어컨",
+   "action": "temperature",
+   "value": 24.0
+  }
+ },
+ "거실 불 밝기 50으로 해, 안방 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 50으로 해, 안방 불",
+   "action": "brightness",
+   "value": 50
+  }
+ },
+ "에어컨 24도로 맞춰 다음에 거실 불 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨  맞춰 다음에 거실 불",
+   "action": "temperature",
+   "value": 24.0
   }
  },
  "자비스": {
