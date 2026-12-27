@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 86
+   "minutes": 69
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6536,8 +6536,11 @@
   "args": {}
  },
  "화이트리스트에 steve 추가해": {
-  "intent": "chat",
-  "args": {}
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "whitelist add steve"
+  }
  },
  "steve 오피 줘": {
   "intent": "chat",
@@ -8123,6 +8126,48 @@
   "args": {
    "op": "mark",
    "note": "방금 거"
+  }
+ },
+ "tps 얼마야": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "tps"
+  }
+ },
+ "화이트리스트 목록": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "whitelist list"
+  }
+ },
+ "화이트리스트에 Steve 추가": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "whitelist add Steve"
+  }
+ },
+ "날씨 맑게 해": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "weather clear"
+  }
+ },
+ "비 그치게 해": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "weather clear"
+  }
+ },
+ "시간 낮으로 바꿔": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "time set day"
   }
  },
  "자비스": {

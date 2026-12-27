@@ -625,9 +625,16 @@ def minecraft_args(t: str) -> dict:
     m = re.search(r"(?<![\w:])/([a-zA-Z][^\n]*?)\s*(?:보내|실행|쳐|입력|해\s*줘|$)", t)
     if m:
         return {"op": "command", "cmd": m.group(1).strip()}
-    m = re.search(r"날씨\s*(을|를)?\s*(좀\s*)?(맑게|맑음|비|비\s*오게|천둥|번개)", t)
+    m = re.search(r"(?<![a-z])(tps|mspt|틱)(?![a-z])", t, re.I)
+    if m and not re.search(r"(바꿔|맞춰|설정)", t):   # '서버 tps 얼마야': 페이퍼 /tps·/mspt (보기만, 묻지 않음)
+        return {"op": "command", "cmd": "mspt" if m.group(1).lower() == "mspt" else "tps"}
+    if re.search(r"화이트\s*리스트\s*(목록|누구|보여|뭐|확인|알려)", t):
+        return {"op": "command", "cmd": "whitelist list"}
+    if re.search(r"화이트\s*리스트", t) and re.search(r"(추가|넣어|등록|빼|제거|삭제)", t) and not re.search(r"([A-Za-z0-9_]{3,16})", t):
+        return {"op": "notyet", "say": "화이트리스트에는 마크 닉네임(영문·숫자·_ 3~16자)으로 말씀해 주세요. 예: '화이트리스트에 Steve 추가'. 아무것도 바꾸지 않았어요."}
+    m = re.search(r"(?:날씨|비)\s*(을|를)?\s*(좀\s*)?(맑게|맑음|그치게|비\s*오게|비|천둥|번개)", t)
     if m:   # '마크 날씨 맑게': 바닐라 /weather clear|rain|thunder (먼저 물음)
-        return {"op": "command", "cmd": "weather " + ("clear" if "맑" in m.group(3) else "thunder" if re.search(r"(천둥|번개)", m.group(3)) else "rain")}
+        return {"op": "command", "cmd": "weather " + ("clear" if re.search(r"(맑|그치)", m.group(3)) else "thunder" if re.search(r"(천둥|번개)", m.group(3)) else "rain")}
     m = re.search(r"시간\s*(을|를)?\s*(좀\s*)?(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)?", t)
     if m:   # '마크 시간 낮으로': 바닐라 /time set day|night|noon|midnight (먼저 물음)
         return {"op": "command", "cmd": "time set " + {"낮": "day", "아침": "day", "밤": "night", "저녁": "night", "한밤": "midnight", "자정": "midnight", "정오": "noon"}[m.group(3)]}
@@ -2732,6 +2739,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
         return out
     if _MC.search(t) or re.match(r"^(마크|마인크래프트)\s*(서버\s*)?(의\s*)?(날씨|시간)", t) \
+            or re.fullmatch(r"(서버\s*)?(tps|mspt|틱)\s*(이|가|는|은)?\s*(얼마\S*|몇\S*|어때\S*|확인\S*|알려\S*|보여\S*)?\s*\??", t.strip(), re.I) \
+            or re.search(r"화이트\s*리스트", t) \
+            or re.fullmatch(r"(날씨|비)\s*(을|를|좀)?\s*(맑게|비\s*오게|천둥\s*치게|그치게)\s*(해\s*줘|해줘|해|바꿔\S*|만들어\S*)?", t.strip()) \
+            or re.fullmatch(r"시간\s*(을|를|좀)?\s*(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)\s*(해\s*줘|해줘|해|바꿔\S*|맞춰\S*)?", t.strip()) \
             or re.fullmatch(r"(서버\s*(에|에는)?\s*)?(누구\s*(있어|들어와\s*있어|접속했어)|접속자\s*(몇\s*명|누구|있어)?\S*)\s*\??", t.strip()) \
             or re.match(r"^플러그인\s*(을|를)?\s*(다시\s*불러|리로드)", t):
         ma = minecraft_args(t)
