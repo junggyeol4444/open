@@ -32,6 +32,23 @@ def _d(d: date) -> str:
     return f"{d.year}-{d.month:02d}-{d.day:02d}({WD[d.weekday()]})"
 
 
+def _relative_day(t: str, today: date) -> date | None:
+    """'내일', '모레', '다음 주 금요일', '이번 주 토요일' (날짜 묻기용)."""
+    s = t.replace(" ", "")
+    for k, d in (("글피", 3), ("내일모레", 2), ("낼모레", 2), ("모레", 2), ("내일", 1), ("낼", 1)):   # '오늘 며칠이야'는 시계가 답함
+        if k in s:
+            return today + timedelta(days=d)
+    m = re.search(r"(이번주|금주|다음주|담주|다다음주)?([월화수목금토일])요일", s)
+    if m:
+        base = today - timedelta(days=today.weekday())
+        add = {"다음주": 7, "담주": 7, "다다음주": 14}.get(m.group(1) or "", 0)
+        d = base + timedelta(days=WD.index(m.group(2)) + add)
+        if not m.group(1) and d < today:
+            d += timedelta(days=7)
+        return d
+    return None
+
+
 def find_date(t: str, today: date, lunar=None) -> date | None:
     m = re.search(r"(\d{4})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})", t)
     if m:
@@ -58,6 +75,20 @@ def find_date(t: str, today: date, lunar=None) -> date | None:
 
 def answer(t: str, today: date | None = None, lunar=None) -> str | None:
     today = today or date.today()
+    if re.search(r"(올해|이번\s*해|금년)\s*(는|은|도)?\s*(며칠|몇\s*일)\s*(남|안\s*남)", t):   # '올해 며칠 남았어'
+        end = date(today.year, 12, 31)
+        n = (end - today).days
+        return f"올해는 오늘을 빼고 {n}일 남았어요 ({_d(end)} 까지)." if n else "오늘이 올해 마지막 날이에요."
+    if re.search(r"(이번\s*달|이달)\s*(은|는)?\s*(며칠|몇\s*일)\s*(까지|남)", t):   # '이번 달 며칠까지 있어'
+        import calendar as _cal
+
+        last = _cal.monthrange(today.year, today.month)[1]
+        return f"이번 달은 {today.month}월 {last}일까지 있어요 (오늘을 빼고 {last - today.day}일 남았어요)."
+    if re.search(r"(무슨\s*요일|며칠이야|며칠이지|몇\s*일이야|날짜)", t) and not re.search(r"(부터|까지|뒤|후|전|남)", t) \
+            and not re.search(r"\d\s*(월|년)", t):
+        rd = _relative_day(t, today)
+        if rd is not None:   # '내일 무슨 요일', '다음 주 금요일 며칠이야'
+            return f"{_d(rd)} 이에요."
     if lunar is not None:
         _fd = find_date
         fd = lambda s, td: _fd(s, td, lunar)   # 시험용 음력 변환

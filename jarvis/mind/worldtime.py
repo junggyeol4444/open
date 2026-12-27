@@ -63,7 +63,9 @@ def _eun(word: str) -> str:
     c = word.rstrip()[-1:]
     if "가" <= c <= "힣":
         return word + ("은" if (ord(c) - 0xAC00) % 28 else "는")
-    return word + "은"
+    if c.isdigit():   # '오후 3:00' 같은 시각
+        return word + "은"
+    return word + "은(는)"   # 'LA'처럼 로마자면 읽는 소리를 몰라서
 
 
 def _ida(word: str) -> str:
@@ -73,7 +75,7 @@ def _ida(word: str) -> str:
 
 
 def _fmt(d: datetime, home: datetime | None = None) -> str:
-    ampm = "오전" if d.hour < 12 else "오후"
+    ampm = "밤" if d.hour == 0 else ("오전" if d.hour < 12 else "오후")   # 0시는 '오전 12시' 대신 '밤 12시'
     h12 = d.hour % 12 or 12
     s = f"{d:%m/%d}({'월화수목금토일'[d.weekday()]}) {ampm} {h12}시" + (f" {d.minute}분" if d.minute else "")
     return s
@@ -101,7 +103,7 @@ def answer(t: str, now: datetime | None = None) -> str:
     # 시각 바로 앞에 나온 곳이 출발 (없으면 한국이 아닌 곳)
     tpos = re.search(r"(오전|오후|아침|저녁|밤|새벽|낮)?\s*\d{1,2}\s*(시|:)", t).start()
     before = [k for a, k in ps if a < tpos]
-    src_name = before[-1] if before else others[0]
+    src_name = before[-1] if before else ("한국" if "한국" in ZONES and re.search(r"\d\s*시[^가-힣]{0,6}(\d{1,2}\s*분\s*)?(이면|면|일\s*때)", t) else others[0])   # '오후 3시면 런던은?': 한국 시각으로 봄
     dst_name = next((k for k in names if k != src_name and ZONES[k] != ZONES[src_name]), None)
     if dst_name is None:
         dst_name = "한국" if ZONES[src_name] != HOME else others[0]

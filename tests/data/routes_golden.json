@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 351
+   "minutes": 341
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7455,6 +7455,28 @@
   "intent": "notyet",
   "args": {
    "say": "어느 두 창을 나란히 놓을지 말씀해 주세요. 예: '크롬이랑 메모장 반반' (지금은 아무 창도 옮기지 않았어요)."
+  }
+ },
+ "올해 며칠 남았어": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "이번 달 며칠까지 있어": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "내일 무슨 요일": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "다음 주 금요일 며칠이야": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "오후 3시면 런던은?": {
+  "intent": "worldtime",
+  "args": {
+   "text": "오후 3시면 런던은?"
   }
  },
  "자비스": {
