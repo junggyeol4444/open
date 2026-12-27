@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 132
+   "minutes": 117
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7986,6 +7986,55 @@
    "key": "ctrl+oem_minus",
    "label": "글자 작게",
    "app": ""
+  }
+ },
+ "D드라이브 남은 용량": {
+  "intent": "system",
+  "args": {
+   "op": "disk",
+   "drive": "D"
+  }
+ },
+ "C드라이브 얼마나 남았어": {
+  "intent": "system",
+  "args": {
+   "op": "disk",
+   "drive": "C"
+  }
+ },
+ "pdf 파일 다 보여줘": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [
+    "pdf"
+   ],
+   "days": null
+  }
+ },
+ "이번 주에 받은 파일": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [],
+   "days": 7
+  }
+ },
+ "지난주에 만든 문서": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [],
+   "days": 14
+  }
+ },
+ "파일 압축해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "파일 압축하기는 아직 못 해요. 탐색기에서 파일을 오른쪽 클릭하고 '압축(zip) 파일로 보내기'를 눌러 주세요 (아무것도 바꾸지 않았어요)."
   }
  },
  "자비스": {

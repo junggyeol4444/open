@@ -3085,6 +3085,18 @@ class Thinker:
                 return Outcome(True, sysm.specs_text())
             except Exception as e:
                 return Outcome(False, f"PC 사양을 못 읽었어요: {e}")
+        if op == "disk":   # 'D드라이브 남은 용량': 그 드라이브만 (보기만)
+            import os as os_
+            import shutil as sh_
+            from pathlib import Path as P_
+
+            root = P_(f"{a.get('drive', 'C')}:/")
+            if os_.name != "nt":
+                return Outcome(False, "드라이브 용량 보기는 윈도우에서만 해요.")
+            if not root.exists():
+                return Outcome(False, f"{a.get('drive', 'C')} 드라이브를 찾지 못했어요.")
+            u_ = sh_.disk_usage(root)
+            return Outcome(True, f"{a.get('drive')} 드라이브: 남은 공간 {u_.free / 2**30:.1f}GB / 전체 {u_.total / 2**30:.1f}GB ({u_.used / u_.total * 100:.0f}% 사용 중)")
         if op == "status":
             try:
                 return Outcome(True, sysm.status_text())

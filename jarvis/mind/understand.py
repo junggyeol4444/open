@@ -283,6 +283,9 @@ def system_args(t: str) -> dict | None:
     if mp and not re.search(r"(메일|@|http)", t):   # 'google.com 핑', '8.8.8.8 연결 돼?'
         h = mp.group(1) if re.match(r"[A-Za-z0-9]", mp.group(1) or "") else mp.group(4)
         return {"op": "ping", "host": h}
+    md_ = re.fullmatch(r"([A-Za-z])\s*(드라이브|드)\s*(에|의)?\s*(남은\s*)?(공간|용량)?\s*(이|가|은|는)?\s*(얼마나?\s*)?(남았어|남았나|어때|확인\S*|몇\S*|알려\s*줘|알려줘|보여\s*줘|보여줘)?\s*\??", t.strip(), re.I)
+    if md_ and (md_.group(5) or md_.group(8)):   # 'D드라이브 남은 용량', 'C드라이브 얼마나 남았어' (전에는 대화로 가거나 타이머 남은 시간을 찾았음)
+        return {"op": "disk", "drive": md_.group(1).upper()}
     if re.fullmatch(r"(디스크|저장\s*공간|하드|용량|c\s*드라이브|ssd|hdd)\s*(남은\s*)?(공간|용량)?\s*(이|가|은|는)?\s*(얼마나?\s*)?(남았어|어때|확인|몇|알려\s*줘|보여\s*줘)?\S*\s*\??", t.strip(), re.I) \
             or re.fullmatch(r"(디스크|저장\s*공간|하드|c\s*드라이브|ssd|hdd)\s*(남은\s*)?(공간|용량)\s*(좀\s*)?(알려\s*줘|보여\s*줘|확인해\s*줘)?\s*\??", t.strip(), re.I):
         return {"op": "status"}
@@ -405,6 +408,8 @@ def find_file_args(t: str) -> dict:
         days = 2
     elif re.search(r"(이번\s*주|최근|요즘)", t):
         days = 7
+    elif re.search(r"(지난\s*주|저번\s*주)", t):
+        days = 14   # 지난주 것까지 (파일 날짜로 고르지는 않고 2주 안)
     elif "이번 달" in t or "이번달" in t:
         days = 31
     folder = None
@@ -416,7 +421,7 @@ def find_file_args(t: str) -> dict:
         q = q.replace(mf.group(1), " ")
     stop = {w.lower() for w in _EXT_WORDS} | {"파일", "문서", "파일들", "오늘", "어제", "이번주", "최근", "요즘", "이번달", "일주일", "받은", "만든", "저장한",
                                               "다운로드한", "다운받은", "다운", "내려받은", "내", "제", "컴퓨터", "pc", "중에", "찾아줘", "찾아", "찾아봐", "찾아줄래",
-                                              "어디", "있어", "있지", "있는", "있는지", "있니", "있나", "좀", "줘", "거", "것", "그", "에", "에서", "있던"}
+                                              "어디", "다", "전부", "모두", "싹", "보여줘", "보여", "목록", "지난주", "저번주", "지난", "저번", "주에", "이번주에", "있어", "있지", "있는", "있는지", "있니", "있나", "좀", "줘", "거", "것", "그", "에", "에서", "있던"}
     words = []
     for w in re.findall(r"[^\s.,?]+", q):   # 낱말 통째로만 뺌 (전에는 '회의록'의 '의'까지 빼서 '회 록'을 찾았음)
         w2 = re.sub(r"(에서|에|을|를|은|는|이|가|도)$", "", w) if len(w) > 2 and not w.lower().endswith(tuple(_EXT_WORDS)) else w
@@ -2473,6 +2478,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.search(r"(pdf|PDF|피디에프)\S*\s*(들|파일들|파일)?\s*(을|를)?\s*(하나로\s*)?(합쳐|병합|합치)", t):
         out.update(intent="notyet", args={"say": "PDF 합치기는 아직 못 해요 (아무것도 바꾸지 않았어요)."})
         return out
+    if re.search(r"(압축\s*(해|하기|해\s*줘|해줘)|zip\s*(으로|로)\s*(묶어|만들어|압축)|(으로|로)\s*압축)", t, re.I) and not _UNZIP.search(t):
+        out.update(intent="notyet", args={"say": "파일 압축하기는 아직 못 해요. 탐색기에서 파일을 오른쪽 클릭하고 '압축(zip) 파일로 보내기'를 눌러 주세요 (아무것도 바꾸지 않았어요)."})
+        return out
     if _UNZIP.search(t) and not find_path(t, True):
         out.update(intent="notyet", args={"say": "어느 압축 파일을 풀지 경로로 말씀해 주세요. 예: 'C:\\Users\\나\\Downloads\\자료.zip 압축 풀어줘'"})
         return out
@@ -2620,6 +2628,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     mz = re.match(r"^(바탕\s*화면|문서|내\s*문서|다운로드|사진|음악|동영상|비디오|[A-Za-z]:\\[^\s\"']*|[A-Za-z]\s*드라이브)\s*(폴더)?\s*(는|은|이|가)?\s*(크기|용량)\s*(가|이|는|은)?\s*(얼마|몇|어느\s*정도|확인|알려|보여)\S*", s) \
         or re.match(r"^(바탕\s*화면|문서|내\s*문서|다운로드|사진|음악|동영상|비디오|[A-Za-z]:\\[^\s\"']*)\s*(폴더)?\s*(는|은|이|가)?\s*(얼마나\s*(차지|커|크|많이\s*차지))\S*", s)
+    if mz and re.fullmatch(r"[A-Za-z]\s*드라이브", mz.group(1)) and re.search(r"(용량|남은|공간)", s):   # 'd 드라이브 용량 확인': 남은 공간 (폴더 크기 세기는 오래 걸림)
+        out.update(intent="system", args={"op": "disk", "drive": mz.group(1)[0].upper()})
+        return out
     if mz:   # '사진 폴더 크기 얼마야' (보기만)
         out.update(intent="files", args={"op": "dirsize", "where": re.sub(r"\s+", "", mz.group(1))})
         return out
@@ -2768,7 +2779,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="timer", args=timer_args(t))   # 이름이 있으면 그 알림만 ('물 알림 그만')
         return out
     m = re.match(r"^(.{1,10}?)\s*(은|는|이|가)?\s*(다\s*됐어|다\s*됐나|얼마나\s*남았어|몇\s*분\s*남았어|언제\s*돼|아직이야)\s*\??$", t.strip())
-    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지|공간|용량|디스크|배터리|저장|하드|램|메모리|준비|출근|퇴근|숙제|공부|일|청소)", m.group(1)):
+    if m and not re.search(r"(일정|회의|메일|다운로드|업데이트|빨래|할\s*일|남은|시간|타이머|알람|알림|약속|미팅|까지|공간|용량|디스크|드라이브|배터리|저장|하드|램|메모리|준비|출근|퇴근|숙제|공부|일|청소)", m.group(1)):
         out.update(intent="timer", args={"op": "left", "label": m.group(1).strip()})   # '라면 다 됐어?': 그 이름 타이머 남은 시간
         return out
     if _TIMER.search(t) and not _CAL.search(t):
@@ -2971,7 +2982,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if m and re.search(r"(파일|문서)", t):
         out.update(intent="find_file", args={"op": "open" if "열어" in t else "read", "number": int(m.group(1)), "task": t})
         return out
-    if _FILE.search(t) and re.search(r"(찾아|어디|있어\?|찾기)", t):
+    if _FILE.search(t) and (re.search(r"(찾아|어디|있어\?|찾기)", t)
+                            or re.fullmatch(r"(오늘|어제|이번\s*주에?|지난\s*주에?|저번\s*주에?|최근에?)?\s*\S{1,10}?\s*(파일|문서)\s*(들)?\s*(을|를)?\s*(다|전부|모두)?\s*(보여\s*줘|보여줘|목록|뭐\s*있어)\S*\s*\??", t.strip())
+                            or re.fullmatch(r"(이번\s*주에?|지난\s*주에?|저번\s*주에?)\s*(받은|만든|저장한|다운\s*받은)\s*(파일|문서|거)\s*(뭐야|뭐\s*있어|보여\s*줘|보여줘)?\s*\??", t.strip())):   # 'pdf 파일 다 보여줘', '이번 주에 받은 파일'
         out.update(intent="find_file", args=find_file_args(t))
         return out
     m = re.match(r"^(오늘\s*)?(일정|회의|미팅|수업)\s*(이|가|들)?\s*(다\s*)?(끝나면|끝나고\s*나면|끝난\s*뒤에?)\s+(.+)$", t.strip())
