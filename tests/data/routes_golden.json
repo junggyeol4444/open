@@ -9,7 +9,7 @@
  "부산 내일 비 와?": {
   "intent": "weather",
   "args": {
-   "place": "",
+   "place": "부산",
    "day": 1
   }
  },
@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 289
+   "minutes": 279
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7605,6 +7605,31 @@
    "every": "weekends:10:00",
    "text": "일어날 시간이에요.",
    "kind": "remind"
+  }
+ },
+ "토요일 일요일 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 6,
+   "days": [
+    6
+   ],
+   "partial": true
+  }
+ },
+ "부산 토요일 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "부산",
+   "day": 6
+  }
+ },
+ "다음 주 토요일 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 6
   }
  },
  "자비스": {

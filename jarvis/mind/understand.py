@@ -183,14 +183,32 @@ def weather_args(t: str) -> dict:
         mon = 7 - _dt.now().weekday()
         extra = {"days": list(range(mon, 7)) or [6], "partial": True}
         day = extra["days"][0]
+    elif re.search(r"(다음\s*주|담주)\s*[월화수목금토일]요일", t):   # '다음 주 토요일 날씨' (전에는 오늘 날씨)
+        from datetime import datetime as _dt
+
+        day = 7 - _dt.now().weekday() + "월화수목금토일".index(re.search(r"([월화수목금토일])요일", t).group(1))
+    elif re.search(r"[월화수목금토일]요일", t) and not re.search(r"(다음\s*주|담주|지난|저번)", t):   # '토요일 일요일 날씨': 그 요일 (오늘부터 7일 안)
+        from datetime import datetime as _dt
+
+        wd = _dt.now().weekday()
+        idx = ["월화수목금토일".index(c) for c in re.findall(r"([월화수목금토일])요일", t)]
+        ds = [(idx[0] - wd) % 7]
+        for a_, b_ in zip(idx, idx[1:]):   # '토요일 일요일': 말한 순서대로 이어지는 날 (일요일에 말하면 이번 토요일과 그다음 일요일)
+            ds.append(ds[-1] + ((b_ - a_) % 7 or 7))
+        ins = [d for d in ds if d <= 6]
+        extra = ({"days": ins, "partial": True} if len(ins) < len(ds) else {"days": ds}) if len(ds) > 1 else {}
+        day = ds[0]
     place = ""
+    m0 = re.match(r"^\s*([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s+(?:이번\s*|다음\s*주\s*)?(?:[월화수목금토일]요일|주말|오늘|내일|모레)", t)
+    if m0 and m0.group(1) not in PLACE_STOP and not re.fullmatch(r"(이번|다음|담주|오늘|내일|모레|지금|[월화수목금토일]요일|주말|평일)", m0.group(1)):
+        return {"place": m0.group(1), "day": day, **extra}   # '부산 토요일 날씨' (전에는 지역을 놓쳤음)
     m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:의\s*)?(?:오늘|내일|모레|지금)?\s*(?:날씨|기온)", t)
-    if m and m.group(1) not in PLACE_STOP:
+    if m and m.group(1) not in PLACE_STOP and not re.fullmatch(r"[월화수목금토일]요일|주말|평일|주중|이번\s*주|다음\s*주", m.group(1)):
         place = m.group(1)
     else:
         m = re.search(r"([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|은|는)\s*(?:오늘|내일|모레|지금)?\s*(?:비|눈|날씨|기온)", t) \
             or re.search(r"(?:오늘|내일|낼|모레|지금)\s+([가-힣]{2,10}?)(?:\s*(?:시|구|군))?\s*(?:에|에는|은|는)?\s*(?:비|눈|미세\s*먼지|기온)", t)
-        if m and m.group(1) not in PLACE_STOP:
+        if m and m.group(1) not in PLACE_STOP and not re.fullmatch(r"[월화수목금토일]요일|주말|평일|주중", m.group(1)):
             place = m.group(1)   # '내일 서울 비 와?' (전에는 지역을 못 봤음)
     return {"place": place, "day": day, **extra}
 

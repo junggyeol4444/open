@@ -2978,7 +2978,7 @@ class Thinker:
             return Outcome(False, "날씨 부품을 쓸 수 없어요.")
         if "day" not in a:
             a = {**weather_args(text), **a}
-        if a.get("days") and len(a["days"]) > 1:   # '주말 날씨', '이번 주 날씨': 날마다 한 줄 (전에는 오늘만 말했음)
+        if a.get("days") and (len(a["days"]) > 1 or a.get("partial")):   # '주말 날씨', '이번 주 날씨': 날마다 한 줄 (전에는 오늘만 말했음)
             lines = []
             for dd in a["days"]:
                 try:
@@ -2989,8 +2989,10 @@ class Thinker:
                     break
                 except Exception as e:
                     return Outcome(False, f"날씨를 못 가져왔어요 (인터넷 연결 확인): {e}")
-            note = "\n(예보는 오늘부터 7일까지라 다음 주는 그 안의 날만 보여 드려요.)" if a.get("partial") else ""
+            note = "\n(예보는 오늘부터 7일까지라 그 안의 날만 보여 드려요.)" if a.get("partial") else ""
             return Outcome(bool(lines), ("\n".join(lines) or "그날 날씨는 아직 없어요.") + note)
+        if int(a.get("day", 0) or 0) > 6:
+            return Outcome(False, "그날은 예보(오늘부터 7일) 밖이라 아직 날씨를 알 수 없어요.")
         air = bool(re.search(r"(미세\s*먼지|초미세|황사|공기\s*(질|어때|안\s*좋)|대기\s*질)", text)) and int(a.get("day", 0) or 0) == 0
         try:
             r = w.call(op="air" if air else "summary", place=a.get("place", ""), day=int(a.get("day", 0) or 0))   # '미세먼지 어때' (전에는 날씨만 말했음)
