@@ -5967,15 +5967,19 @@ class Thinker:
         op = a["op"]
         gate = {"scene": ("obs_scene", f"OBS 장면을 '{a.get('name', '')}'(으)로 바꿀게요"),
                 "start_record": ("obs_record", "OBS 녹화 시작"), "stop_record": ("obs_record", "OBS 녹화 끝내기"),
-                "mute": ("obs_mute", f"OBS '{a.get('input', '')}' 소리 켜기/끄기"),
+                "mute": ("obs_mute", f"OBS '{a.get('input', '')}' 소리 {'켜기' if a.get('want') == 'on' else '끄기' if a.get('want') == 'off' else '켜기/끄기'}"),
                 "start_stream": ("obs_stream", "OBS 방송을 시작할까요? 시청자에게 바로 보여요."),
                 "stop_stream": ("obs_stream", "OBS 방송을 끝낼까요?")}.get(op)
         if gate and not self.gate.allow(*gate):
             return Outcome(False, "알겠어요, OBS 는 그대로 둘게요.")
         try:
-            r = obs.call(op=op, name=a.get("name", ""), input=a.get("input", ""))
+            r = obs.call(op=op, name=a.get("name", ""), input=a.get("input", ""), **({"want": a["want"]} if a.get("want") else {}))
         except Exception as e:
+            if op == "save_replay":
+                return Outcome(False, f"리플레이를 저장하지 못했어요. OBS 에서 리플레이 버퍼가 켜져 있어야 해요 (설정 > 출력 > 리플레이 버퍼): {e}")
             return Outcome(False, f"OBS 에 연결하지 못했어요 (OBS 가 켜져 있고 WebSocket 서버가 켜져 있는지 확인): {e}")
+        if op == "save_replay" and not r.get("error"):
+            return Outcome(True, "리플레이를 저장했어요 (OBS 녹화 폴더에 생겨요).")
         if r.get("error"):
             return Outcome(False, r["error"])
         if op == "status":

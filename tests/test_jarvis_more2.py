@@ -42,6 +42,8 @@ class FakeObs:
         self.scenes = ["잡담", "게임 화면", "쉬는 시간"]
         self.streaming = self.recording = False
         self.muted = {"Mic/Aux": False, "Desktop Audio": False}
+        self.replay = False   # 리플레이 버퍼가 켜져 있는지
+        self.saved_replays = 0
         self.requests = []
 
     def handler(self, ws):
@@ -89,8 +91,14 @@ class FakeObs:
             elif rt == "ToggleInputMute":
                 self.muted[data["inputName"]] = not self.muted[data["inputName"]]
                 resp = {"inputMuted": self.muted[data["inputName"]]}
+            elif rt == "SetInputMute":
+                self.muted[data["inputName"]] = bool(data["inputMuted"])
+            elif rt == "SaveReplayBuffer":
+                ok = self.replay   # 꺼져 있으면 실패 (OutputNotRunning)
+                if ok:
+                    self.saved_replays += 1
             msg = {"op": 7, "d": {"requestType": rt, "requestId": d["requestId"],
-                                  "requestStatus": {"result": ok, "code": 100 if ok else 600}}}
+                                  "requestStatus": {"result": ok, "code": 100 if ok else (501 if rt == "SaveReplayBuffer" else 600)}}}
             if resp:
                 msg["d"]["responseData"] = resp
             ws.send(json.dumps(msg))

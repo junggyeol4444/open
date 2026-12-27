@@ -128,7 +128,7 @@ class ObsControl(Part):
     def client(self) -> ObsClient:
         return ObsClient(self.config.connect.obs_url, self._password(), connect=self._connect)
 
-    def _call(self, op: str = "status", name: str = "", input: str = "") -> dict:
+    def _call(self, op: str = "status", name: str = "", input: str = "", want: str = "") -> dict:
         c = self.client()
         try:
             if op == "status":
@@ -171,8 +171,14 @@ class ObsControl(Part):
                 got = next((n for n in inputs for k in keys if k.lower() in n.lower()), None)
                 if got is None:
                     return {"error": f"'{input}' 소리를 못 찾았어요. 소리: {', '.join(inputs)}"}
+                if want in ("on", "off"):   # SetInputMute: 켜기·끄기를 정해서 (obs-websocket 5 요청)
+                    c.request("SetInputMute", {"inputName": got, "inputMuted": want == "off"})
+                    return {"input": got, "muted": want == "off"}
                 r = c.request("ToggleInputMute", {"inputName": got})
                 return {"input": got, "muted": bool(r.get("inputMuted"))}
+            if op == "save_replay":   # SaveReplayBuffer: OBS 에서 리플레이 버퍼가 켜져 있어야 함
+                c.request("SaveReplayBuffer")
+                return {"done": "save_replay"}
             return {"error": f"모르는 OBS 일: {op}"}
         finally:
             c.close()

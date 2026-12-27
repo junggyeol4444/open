@@ -142,7 +142,8 @@
   "intent": "obs",
   "args": {
    "op": "mute",
-   "input": "마이크"
+   "input": "마이크",
+   "want": "off"
   }
  },
  "OBS 상태 어때": {
@@ -5677,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 102
+   "minutes": 86
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8085,6 +8086,43 @@
   "args": {
    "op": "hint",
    "say": "에어컨 바람 세기는 아직 못 바꿔요. 온도('에어컨 2도 낮춰')나 모드('에어컨 제습 모드')는 바꿀 수 있어요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "마이크 켜": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "마이크",
+   "want": "on"
+  }
+ },
+ "마이크 꺼": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "마이크",
+   "want": "off"
+  }
+ },
+ "마이크 음소거 풀어": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "마이크",
+   "want": "on"
+  }
+ },
+ "리플레이 저장": {
+  "intent": "obs",
+  "args": {
+   "op": "save_replay"
+  }
+ },
+ "방금 거 클립": {
+  "intent": "highlight",
+  "args": {
+   "op": "mark",
+   "note": "방금 거"
   }
  },
  "자비스": {
