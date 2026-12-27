@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 388
+   "minutes": 379
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7369,6 +7369,29 @@
   "intent": "notyet",
   "args": {
    "say": "배터리가 몇 %가 되는 때를 지켜보는 건 아직 못 해요. '배터리 몇 퍼야'로 지금 남은 양은 볼 수 있어요."
+  }
+ },
+ "말 좀 천천히 해": {
+  "intent": "voice",
+  "args": {
+   "op": "speed",
+   "delta": -0.2
+  }
+ },
+ "너 이름 프라이데이로 바꿔": {
+  "intent": "chat",
+  "args": {}
+ },
+ "글로만 대답해": {
+  "intent": "notyet",
+  "args": {
+   "say": "말로 대답하는 건 run-voice.bat 으로 켰을 때만 해요. 글로만 쓰려면 run.bat 이나 run-app.bat 으로 켜 주세요. 목소리 종류는 '여자 목소리로', '말 빠르게'처럼 바꿀 수 있어요."
+  }
+ },
+ "다시 말로 해줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "말로 대답하는 건 run-voice.bat 으로 켰을 때만 해요. 글로만 쓰려면 run.bat 이나 run-app.bat 으로 켜 주세요. 목소리 종류는 '여자 목소리로', '말 빠르게'처럼 바꿀 수 있어요."
   }
  },
  "자비스": {

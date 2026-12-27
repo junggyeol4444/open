@@ -78,7 +78,7 @@ _PWATCH = re.compile(r"(바뀌면|달라지면|업데이트\s*되면|새\s*글\s
 _CONVERT = re.compile(r"(mp3|wav|m4a|jpg|jpeg|png|webp)\s*(파일)?\s*(으로|로)\s*(바꿔|변환|만들어|뽑아)", re.I)
 _BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?백업|백업\s*(해|떠|만들)")
 _ACTIVITY = re.compile(r"(오늘|아까|하루\s*종일|어제|그저께|그제)\s*(내가\s*|나\s*)?(뭐|무엇을?|무슨\s*일)\s*(했|하고\s*있었)|^(내가\s*|나\s*)?(방금\s*|아까\s*)?(뭐|무슨\s*일)\s*하고\s*있었(지|더라|어)")
-_VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말)")
+_VOICE = re.compile(r"(목소리|말\s*(빠르기|속도)|(더\s*|좀\s*)?(빠르게|천천히|느리게|빨리)\s*말|^말\s*(좀\s*)?(천천히|느리게|빠르게|빨리)\s*(해|해\s*줘|해줘|말해)?\s*[.!?]?$)")
 _RECS = re.compile(r"녹화\S*\s*(폴더|파일)?\S*\s*(용량|크기|얼마나|정리|옮겨|치워|백업)")
 _MEMO = re.compile(r"(메모\s*(해|남겨|적어|추가|보여|찾아|목록|뭐)|메모\s*[:：]|메모에서|\d+\s*번\s*메모|메모\s*(를|을)?\s*(다|전부|모두)?\s*(지워|삭제|빼|없애))")
 _PREP = re.compile(r"방송\s*(준비|점검|체크|시작\s*전\s*확인)")
@@ -564,7 +564,7 @@ def voice_args(t: str) -> dict:
         return {"op": "list"}
     if re.search(r"(빠르게|빨리)", t):
         return {"op": "speed", "delta": 0.2}
-    if re.search(r"(천천히|느리게)", t):
+    if re.search(r"(천천히|느리게|느릿)", t):
         return {"op": "speed", "delta": -0.2}
     if re.search(r"(윈도우|기본|원래)", t):
         return {"op": "set", "engine": "windows"}
@@ -2456,7 +2456,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(반복\s*|매일\s*|정해\s*둔\s*)?(예약|반복\s*알림|매일\s*알림|루틴\s*예약)\s*(을|를|들)?\s*(다|전부|모두|싹)\s*(취소|꺼|끄|없애|멈춰|그만)\S*", s):
         out.update(intent="schedule", args={"op": "cancel_all"})   # 지우지 않고 끔, 먼저 물음 (전에는 '반복 예약' 프로그램을 닫으려 했음)
         return out
-    if re.fullmatch(r"(목소리|음성|음성\s*대답|말로\s*대답|대답\s*소리|소리\s*내서\s*대답)\s*(을|를|은|는|좀)?\s*(꺼|꺼줘|켜|켜줘|하지\s*마|그만)\S*|말로\s*대답\s*(하지\s*마|해\s*줘|해줘)", s):
+    if re.fullmatch(r"(소리\s*내서\s*말하지\s*마|소리\s*내지\s*마|글로만\s*(대답|말)해?\s*(줘)?|말로\s*하지\s*마|(다시\s*)?말로\s*(대답\s*)?해\s*줘|(다시\s*)?소리\s*내서\s*(말|대답)해\s*줘?)", t.strip().rstrip(".!? ")) \
+            or re.fullmatch(r"(목소리|음성|음성\s*대답|말로\s*대답|대답\s*소리|소리\s*내서\s*대답)\s*(을|를|은|는|좀)?\s*(꺼|꺼줘|켜|켜줘|하지\s*마|그만)\S*|말로\s*대답\s*(하지\s*마|해\s*줘|해줘)", s):
         out.update(intent="notyet", args={"say": "말로 대답하는 건 run-voice.bat 으로 켰을 때만 해요. 글로만 쓰려면 run.bat 이나 run-app.bat 으로 켜 주세요. 목소리 종류는 '여자 목소리로', '말 빠르게'처럼 바꿀 수 있어요."})
         return out   # 전에는 '음성' 프로그램을 열려 했음
     if re.fullmatch(r"(목소리|대답\s*소리)\s*(좀\s*)?(크게|작게|키워|줄여)\S*", s):
