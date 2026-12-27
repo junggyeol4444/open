@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 341
+   "minutes": 332
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7477,6 +7477,20 @@
   "intent": "worldtime",
   "args": {
    "text": "오후 3시면 런던은?"
+  }
+ },
+ "할 일 추가 우유 사기 내일까지": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "우유 사기 내일까지"
+  }
+ },
+ "할 일에 보고서 쓰기 넣어줘 금요일까지": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "보고서 쓰기 금요일까지"
   }
  },
  "자비스": {

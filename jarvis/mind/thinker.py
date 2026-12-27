@@ -5801,7 +5801,7 @@ class Thinker:
             if w is not None and w.day is not None and re.search(r"(까지|전에|오늘|내일|모레|요일|\d+\s*일)", what):
                 due = (w.range_end if w.range_end else day_range(w)[1]).timestamp() - 1
             if due:   # '다음 주 수요일까지 보고서' -> 이름은 '보고서' (기한은 따로 보여 줌)
-                name = re.sub(r"^\s*((오늘|내일|모레|이번\s*주|다음\s*주|담주)?\s*([월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일))\s*(까지|전에)\s*", "", what).strip()
+                name = re.sub(r"\s*((오늘|내일|모레|이번\s*주|다음\s*주|담주)?\s*([월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\s*일))\s*(까지|전에)(는|에)?\s*", " ", what).strip()   # 앞이든 뒤든 ('우유 사기 내일까지')
                 what = name or what
             same = [r for r in self.memory.todos() if str(r[1]).replace(" ", "") == what.replace(" ", "")]
             if same:   # '우유 사기'를 두 번 넣으면 두 줄이 되던 것

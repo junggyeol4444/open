@@ -450,7 +450,7 @@ def todo_args(t: str) -> dict:
     lead = re.match(r"^할\s*일\s*(에|목록에)?\s*(추가해\S*|추가|넣어\S*|등록\S*)\s*[:：]?\s*(.+)$", t.strip())
     if lead:   # '할 일 추가 내일까지 보고서': 앞에 '할 일 추가'가 오면 넣기 (전에는 '할 일 추가'라는 할 일의 기한을 바꾸려 했음)
         return {"op": "add", "text": lead.group(3).strip(" .,")}
-    if dm and (m or re.search(r"할\s*일", t)):   # '2번 할 일 내일까지', '보고서 할 일 금요일까지로 바꿔'
+    if dm and (m or re.search(r"할\s*일", t)) and not (re.search(r"(추가|넣어|적어|등록)", t) and not re.search(r"(바꿔|변경|미뤄|당겨|옮겨|고쳐)", t)):   # '2번 할 일 내일까지', '보고서 할 일 금요일까지로 바꿔'
         name = re.sub(r"\s*(할\s*일|을|를|은|는)\s*$", "", t[:dm.start()].strip())
         name = re.sub(r"^\d+\s*번\s*", "", name).strip()
         return {"op": "set_due", "number": int(m.group(1)) if m else 0, "name": "" if m else name, "when": dm.group(1).strip()}
@@ -461,6 +461,7 @@ def todo_args(t: str) -> dict:
                 return {"op": "add", "text": after}
         what = re.sub(r"(할\s*일|해야\s*할\s*(것|거|일)|투두|todo|목록|리스트)\s*(에|으로|로|에다)?\s*", " ", t, flags=re.I)
         what = re.sub(r"\s*(을|를)?\s*(추가|넣어|적어|등록|기억해|만들어)\S*\s*$", "", what)
+        what = re.sub(r"\s*(을|를)?\s*(추가해\s*줘|추가해|넣어\s*줘|넣어|적어\s*줘|적어|등록해\s*줘|등록해)(?=\s+\S*(까지|전에|요일|내일|모레))", "", what)   # '보고서 쓰기 넣어줘 금요일까지'
         what = re.sub(r"^\s*(추가|넣어|등록)\S*\s+", "", what)   # '할 일 추가 장보기' -> '장보기'
         what = re.sub(r"^\s*[:：]\s*|\s*[:：]\s*$", "", what.strip())
         return {"op": "add", "text": what.strip(" .,:") }
