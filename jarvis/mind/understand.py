@@ -343,7 +343,7 @@ def system_args(t: str) -> dict | None:
         return {"op": "settings_page", "page": page, "said": said}   # Microsoft 'Launch Windows Settings' 문서의 ms-settings: 주소
     if re.fullmatch(r"다른\s*이름\s*(으로)?\s*저장\S*", t.strip()):
         return {"op": "notyet", "say": "'다른 이름으로 저장'은 프로그램마다 단축키가 달라서 아직 못 해요. 메뉴의 '파일 > 다른 이름으로 저장'을 눌러 주세요. 그냥 저장은 '저장해'라고 하시면 Ctrl+S 를 눌러요."}
-    if re.search(r"(지금|방금)\s*(나오는|틀어진|재생\s*중인|흘러나오는)\s*(노래|음악|곡)|이\s*(노래|곡)\s*(제목|뭐야|누구)", t):
+    if re.search(r"(지금|방금)\s*(나오는|틀어진|재생\s*중인|흘러나오는)\s*(노래|음악|곡)|이\s*(노래|곡)\s*(제목|뭐야|누구)|^(노래|곡)\s*(제목|이름)\s*(이|은)?\s*(뭐|뭐야|뭐지|알려)", t):
         return {"op": "notyet", "say": "지금 나오는 노래 이름 알아보기는 아직 못 해요. 재생 중인 앱 화면에서 확인해 주세요."}
     if re.search(r"비행기\s*모드", t) and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인|해\s*줘)", t):
         return {"op": "settings_page", "page": "network-airplanemode", "said": "비행기 모드"}   # Microsoft 문서의 ms-settings:network-airplanemode (전에는 '비행기 모드' 프로그램을 열려 했음)
@@ -1623,7 +1623,7 @@ _NOT_WEB = r"(메일|메모|파일|폴더|사진|일정|대화|기억|할\s*일|
 def web_search_args(t: str) -> dict | None:
     """웹 검색 말에서 검색어와 사이트만 깨끗하게 ('검색 좀 해줘'·'인터넷에서'·'네이버에' 같은 말은 검색어에서 뺌)."""
     s = t.strip()
-    mq = re.fullmatch(r"(.{1,30}?)\s*(시간표|가는\s*길|가는\s*법|길\s*(좀\s*)?(알려|찾아)\S*|당첨\s*번호|운행\s*시간|영업\s*시간)\s*(좀\s*)?(알려\s*줘|알려줘|뭐야|어떻게\s*돼|찾아\s*줘|찾아줘|보여\s*줘)?\s*\??", s) \
+    mq = re.fullmatch(r"(.{1,30}?)\s*(시간표|가는\s*길|가는\s*법|길\s*(좀\s*)?(알려|찾아)\S*|당첨\s*번호|운행\s*시간|영업\s*시간|경기\s*결과|경기\s*일정|순위|신작|개봉\s*영화|박스\s*오피스|상영\s*시간)\s*(좀\s*)?(알려\s*줘|알려줘|뭐야|어떻게\s*돼|찾아\s*줘|찾아줘|보여\s*줘)?\s*\??", s) \
         or re.fullmatch(r"(근처|주변|가까운|이\s*근처)\s*(.{1,15}?)\s*(어디\S*|찾아\s*줘|찾아줘|알려\s*줘|알려줘|있어)?\s*\??", s) \
         or re.fullmatch(r"(택배|송장)\s*(조회|추적|어디)\S*\s*(\d{8,15})?\s*(좀\s*)?(해\s*줘|해줘)?\s*\??", s)
     if mq and not re.search(r"(일정|알람|타이머|메일|파일|폴더|방송|회의|켜|꺼|끄|열어|닫아|틀어|보내|지워|있는\s*거)", s):   # 'KTX 시간표', '서울역 가는 길', '근처 약국': 검색 결과 페이지만 엶 (언어 모델 없이)
@@ -2031,7 +2031,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     from jarvis.mind.fx import parse as parse_fx
 
-    if re.fullmatch(r"(오늘|지금)?\s*환율\s*(좀|알려\S*|어때|얼마)?\s*\??", t.strip()):
+    if re.fullmatch(r"(오늘|지금)?\s*환율\s*(이|은)?\s*(좀|알려\S*|어때|얼마\S*)?\s*\??", t.strip()):
         t = "달러 환율"   # '오늘 환율': 달러 기준
     if parse_fx(t) is not None and not re.search(r"(타이머|알람|후원|도네|슈퍼챗)", t) \
             and not (re.search(r"알려", t) and re.search(r"(\d+\s*(분|시간|시)|매일|마다|뒤|후|되면|넘으면|떨어지면|오르면)", t)):   # '유로 환율 알려줘'는 지금 환율 ('매일 9시에 환율 알려줘'는 예약)
@@ -2795,7 +2795,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         t_r = f"{mm.group(1)} {mm.group(4)} 알려줘"
     m = re.search(r"^(.+?)\s*(이?라고|하라고|으라고|라고)\s*(좀\s*)?(알려|말해|해)\s*(줘|주세요|줄래)\s*$", t_r) \
         or re.search(r"^(.+?)\s+(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r) or re.search(r"^(.+?에)\s*()(알려|말해)\s*(줘|주세요|줄래)\s*$", t_r)
-    if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후)|^\s*(오늘|내일|모레|이번\s*주)?\s*(해야\s*)?할\s*일\s*(좀\s*)?(알려|말해))", t):   # '내일 할 일 알려줘'는 알림이 아니라 할 일 목록
+    if m and not re.search(r"(메일|날씨|일정|뉴스|방법|어떻게|뭐|왜|누가|어디|비밀번호|비번|\d+\s*(분|시간)\s*(전|뒤|후)|^\s*(오늘|내일|모레|이번\s*주)?\s*(해야\s*)?할\s*일\s*(좀\s*)?(알려|말해))", t) \
+            and not (not re.search(r"(라고|하라고|으라고)\s*(알려|말해)", t) and not re.search(r"\d{1,2}\s*시|\d{1,2}:\d{2}", t) and web_search_args(t)):   # '내일 할 일 알려줘'는 알림이 아니라 할 일 목록, '오늘 경기 결과 알려줘'는 검색
         from jarvis.mind.when import parse_when
 
         w = parse_when(t_r)
@@ -2920,7 +2921,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if sq:   # '네이버에서 날씨 검색해줘', '구글에 X 쳐줘', 'X 네이버에 검색해줘', '인터넷에 X 검색', 'X 검색 좀 해줘'
         out.update(intent="search_web", args=sq)
         return out
-    if re.fullmatch(r"(오늘|요즘|최신|주요)?\s*(뉴스|헤드라인)\s*(좀)?\s*[.?]?", t.strip()):
+    if re.fullmatch(r"(오늘|요즘|최신|주요)?\s*(뉴스|헤드라인)\s*(좀)?\s*[.?]?|(뉴스\s*)?(헤드라인|속보)\s*(좀\s*)?(있어|있나|알려\s*줘|알려줘|뭐야|뭐\s*있어)?\s*\??|(\S+\s*)?말고\s*뉴스\s*(좀\s*)?(알려\s*줘|알려줘|보여\s*줘)?", t.strip()):   # '속보 있어?', '뉴스 헤드라인', '날씨 말고 뉴스'
         out.update(intent="news", args={"topic": ""})
         return out
     if not _MAIL.search(t) and re.search(r"(답장|회신)\s*(좀\s*)?(해|보내|써)", t) and not re.search(r"(채팅|디스코드|댓글|문자|카톡|카카오|슬랙|dm)", t, re.I):

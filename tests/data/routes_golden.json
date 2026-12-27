@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 161
+   "minutes": 146
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7905,6 +7905,51 @@
   "args": {
    "place": "",
    "day": 0
+  }
+ },
+ "속보 있어?": {
+  "intent": "news",
+  "args": {
+   "topic": ""
+  }
+ },
+ "뉴스 헤드라인": {
+  "intent": "news",
+  "args": {
+   "topic": ""
+  }
+ },
+ "날씨 말고 뉴스": {
+  "intent": "news",
+  "args": {
+   "topic": ""
+  }
+ },
+ "환율 얼마야": {
+  "intent": "fx",
+  "args": {
+   "text": "달러 환율"
+  }
+ },
+ "오늘 축구 경기 결과": {
+  "intent": "search_web",
+  "args": {
+   "query": "오늘 축구 경기 결과",
+   "site": "네이버"
+  }
+ },
+ "이번 주 개봉 영화": {
+  "intent": "search_web",
+  "args": {
+   "query": "이번 주 개봉 영화",
+   "site": "네이버"
+  }
+ },
+ "오늘 경기 결과 알려줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "오늘 경기 결과",
+   "site": "네이버"
   }
  },
  "자비스": {
