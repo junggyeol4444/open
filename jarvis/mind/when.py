@@ -84,11 +84,17 @@ def parse_when(text: str, now: datetime | None = None) -> When:
     # 기간 ('이번 주말'은 '이번 주'보다 먼저 봄)
     if w.day:
         pass
-    elif "주말" in t and not re.search(r"(다음주|담주|차주)주?말", t):
-        sat = today + timedelta(days=(5 - today.weekday()) % 7)
+    elif re.search(r"(지난|저번)주?말", t):   # '지난 주말에 뭐 했지': 바로 앞 토·일
+        sat = today - timedelta(days=today.weekday() + 2)
         w.range_start, w.range_end = sat, sat + timedelta(days=2)
+    elif "주말" in t and not re.search(r"(다음주|담주|차주)주?말", t):
+        if today.weekday() >= 5:   # 토·일에 '주말'은 지금 주말 (전에는 일요일에 다음 주말을 봤음)
+            w.range_start, w.range_end = today, today + timedelta(days=7 - today.weekday())
+        else:
+            sat = today + timedelta(days=(5 - today.weekday()) % 7)
+            w.range_start, w.range_end = sat, sat + timedelta(days=2)
     elif re.search(r"(다음주|담주|차주)말", t):
-        sat = today + timedelta(days=(5 - today.weekday()) % 7 + 7)
+        sat = today + timedelta(days=(5 - today.weekday()) % 7 + (0 if today.weekday() == 6 else 7))   # 일요일의 '다음 주말'은 이번 토요일부터
         w.range_start, w.range_end = sat, sat + timedelta(days=2)
     elif re.search(r"(이번\s*달|(?<![가-힣])이\s*달(?!리|려|라)|이번\s*월)", text):
         first = today.replace(day=1)
@@ -100,6 +106,9 @@ def parse_when(text: str, now: datetime | None = None) -> When:
             and not re.search(r"(뒤|후|전|있다가|지나서|지나면)", t[mn.end():mn.end() + 3]):   # '앞으로 일주일 일정', '3일 동안 일정' (전에는 오늘만)
         n = {"일주일": 7, "한주": 7, "7일": 7, "이틀": 2, "사흘": 3}.get(mn.group(2)) or int(mn.group(3) or 7)
         w.range_start, w.range_end = today, today + timedelta(days=max(1, min(n, 31)))
+    elif re.search(r"(지난|저번)주", t) and not re.search(r"(지난|저번)주[월화수목금토일]요일", t):   # '지난주 일정' (전에는 오늘)
+        mon = today - timedelta(days=today.weekday() + 7)
+        w.range_start, w.range_end = mon, mon + timedelta(days=7)
     elif re.search(r"(이번|금)주", t) and not re.search(r"(이번|금)주[월화수목금토일]요일", t):
         mon = today - timedelta(days=today.weekday())
         w.range_start, w.range_end = today, mon + timedelta(days=7)
