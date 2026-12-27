@@ -1487,6 +1487,12 @@ def _english(t: str) -> str:
     if m:
         on_off, thing = (m.group(1), m.group(2)) if m.group(1) in ("on", "off") else (m.group(2), m.group(1))
         thing = _EN_THING.get(thing, thing)
+        rm = re.fullmatch(r"(?:the\s+)?(living\s*room|bedroom|kitchen|bathroom|hallway|office|study)\s+(.+)", thing)
+        if rm:   # 'turn on the living room light' -> '거실 불 켜줘' (전에는 화면 조작으로 갔음)
+            thing = {"living room": "거실", "livingroom": "거실", "bedroom": "안방", "kitchen": "부엌", "bathroom": "화장실", "hallway": "현관",
+                     "office": "서재", "study": "서재"}[re.sub(r"\s+", " ", rm.group(1))] + " " + _EN_THING.get(rm.group(2), rm.group(2))
+        if re.search(r"[a-z]", thing):
+            return t
         return f"{thing} {'켜줘' if on_off == 'on' else '꺼줘'}"
     m = re.fullmatch(r"(?:please\s+)?(open|launch|start|close)\s+(?:the\s+)?(.+)", s)
     if m and m.group(2) in _EN_THING:
@@ -1496,8 +1502,18 @@ def _english(t: str) -> str:
     m = re.fullmatch(r"set\s+(?:a\s+)?timer\s+(?:for\s+)?(\d{1,3})\s*(minutes?|mins?|seconds?|secs?|hours?)", s)
     if m:
         return f"{m.group(1)}{'분' if m.group(2).startswith('m') else '초' if m.group(2).startswith('s') else '시간'} 타이머"
-    if re.fullmatch(r"(?:what's\s+the\s+|how's\s+the\s+)?weather(?:\s+today)?", s):
+    if re.fullmatch(r"(?:what's\s+the\s+|how's\s+the\s+|what\s+is\s+the\s+)?weather(?:\s+today)?(?:\s+like)?", s):
         return "오늘 날씨"
+    if re.fullmatch(r"(?:what's\s+the\s+|how's\s+the\s+|what\s+is\s+the\s+)?weather\s+(?:for\s+)?tomorrow(?:\s+like)?", s):
+        return "내일 날씨"
+    simple = {"volume up": "볼륨 키워줘", "turn up the volume": "볼륨 키워줘", "louder": "볼륨 키워줘",
+              "volume down": "볼륨 줄여줘", "turn down the volume": "볼륨 줄여줘", "quieter": "볼륨 줄여줘",
+              "mute": "음소거해줘", "unmute": "음소거 풀어줘", "screenshot": "캡처해줘", "take a screenshot": "캡처해줘",
+              "lock the screen": "화면 잠가줘", "lock screen": "화면 잠가줘", "lock my pc": "화면 잠가줘", "lock the pc": "화면 잠가줘",
+              "shutdown": "컴퓨터 꺼줘", "shut down": "컴퓨터 꺼줘", "shut down the pc": "컴퓨터 꺼줘", "shut down my pc": "컴퓨터 꺼줘",
+              "restart": "컴퓨터 재시작해줘", "restart the pc": "컴퓨터 재시작해줘", "reboot": "컴퓨터 재시작해줘"}
+    if s in simple:   # 'shutdown' 같은 것도 그대로 먼저 물음 (한국어로 말했을 때와 같음)
+        return simple[s]
     return t
 
 
@@ -1532,8 +1548,11 @@ def _casual(t: str) -> str:
     t = re.sub(r"블루\s*라이트(\s*차단)?", "야간 모드", t)   # 화면 색 (집 '라이트' 조명이 아님)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
-    t = re.sub(r"(볼륨|소리)\s*업\s*$", r"\1 키워줘", t)
-    t = re.sub(r"(볼륨|소리)\s*다운\s*$", r"\1 줄여줘", t)
+    t = re.sub(r"(볼륨|소리)\s*(업|up)\s*$", r"\1 키워줘", t, flags=re.I)
+    t = re.sub(r"(볼륨|소리)\s*(다운|down)\s*$", r"\1 줄여줘", t, flags=re.I)
+    t = re.sub(r"(?<=[가-힣])\s+(lights?|light)\s+(?=(켜|꺼|끄))", " 불 ", t, flags=re.I)   # '거실 light 켜줘'
+    t = re.sub(r"(?<![\w.])(\d{1,3})\s*(min|mins|minutes?)(?![a-z])", r"\1분", t, flags=re.I)   # '타이머 5min'
+    t = re.sub(r"(?<![\w.])(\d{1,3})\s*(sec|secs|seconds?)(?![a-z])", r"\1초", t, flags=re.I)
     m = re.fullmatch(r"메모\s+(.+)", t)
     if m and not re.search(r"(보여|뭐|목록|지워|빼|있어|읽어|찾아|몇|다\s*보|열어|장|앱)", m.group(1)):
         t = "메모해줘 " + m.group(1)   # '메모 우유'
