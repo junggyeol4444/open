@@ -2298,7 +2298,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798408800,
+   "at_ts": 1798452000,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2309,7 +2309,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798408800,
+   "at_ts": 1798495200,
    "command": "거실 불 꺼줘"
   }
  },
@@ -3163,7 +3163,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798408800,
+   "at_ts": 1798452000,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 69
+   "minutes": 53
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8168,6 +8168,25 @@
   "args": {
    "op": "command",
    "cmd": "time set day"
+  }
+ },
+ "디스코드에 방송 시작했다고 올려줘": {
+  "intent": "discord_post",
+  "args": {
+   "op": "say",
+   "message": "방송 시작했다"
+  }
+ },
+ "디스코드에 방송 공지 올려줘": {
+  "intent": "notice",
+  "args": {
+   "detail": "디스코드에 방송 공지 올려줘"
+  }
+ },
+ "방송 공지 올려": {
+  "intent": "notice",
+  "args": {
+   "detail": "방송 공지 올려"
   }
  },
  "자비스": {

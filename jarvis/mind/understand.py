@@ -42,7 +42,7 @@ _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
 _CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
-_NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(써|작성|만들|초안)|공지\s*(초안|써\s*줘|작성)")
+_NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(을|를|좀)?\s*(써|작성|만들|초안|올려)|공지\s*(초안|써\s*줘|작성)")   # '방송 공지 올려': 초안만 (어디에도 올리지 않음)
 _THUMB = re.compile(r"썸네일\S*\s*(크기|규격|비율|사이즈|용|으로|로)\S*\s*(맞춰|바꿔|만들|잘라)")
 _STEAM = re.compile(r"(스팀|steam)", re.I)
 _DLWATCH = re.compile(r"다운(로드)?\S*\s*(다\s*)?(끝나면|완료되면|다\s*되면|다\s*받아지면|끝날\s*때)")
@@ -2251,7 +2251,13 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         q = re.search(r"[\"'“‘](.+?)[\"'”’]", text)
         m = q or re.search(r"디스코드\S*\s*(?:공지\S*\s*)?(?:채널\S*\s*)?(?:에|에다|으로|로)\s*(.+?)\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|올려|써)", t)
         if m and m.group(1).strip():
-            out.update(intent="discord_post", args={"op": "say", "message": m.group(1).strip()})
+            msg = m.group(1).strip()
+            if not q:   # '방송 시작했다고 올려줘' -> '방송 시작했다' (전하는 말끝 '고'만 뺌, 따옴표로 준 말은 그대로)
+                msg = re.sub(r"(?<=[가-힣])(다|라|자|냐)고$", r"\1", msg)
+            if not q and re.fullmatch(r"(방송|휴방|일정)?\s*(공지|알림|안내)\s*(글)?", msg):   # '디스코드에 방송 공지 올려줘': '방송 공지'라는 글을 올리지 않고 초안부터
+                out.update(intent="notice", args={"detail": t})
+                return out
+            out.update(intent="discord_post", args={"op": "say", "message": msg})
             return out
     m = _CHAT_NOTICE.search(t)
     if m:
