@@ -18,7 +18,9 @@ def _cal(j):
 
 def test_list_sorted_and_when_words(cfg):
     j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
-    _cal(j)
+    base = datetime.now().replace(hour=9, minute=0, second=0, microsecond=0)   # 밤 9시 넘어 돌리면 '3시간 뒤'가 내일이 됨 (그때 시험이 틀렸음)
+    j.registry.add(EditCal([ev("늦은 회의", base + timedelta(hours=3), base + timedelta(hours=4)),
+                            ev("이른 회의", base + timedelta(hours=1), base + timedelta(hours=2))]))
     out = j.handle("오늘 일정")
     assert out.index("이른 회의") < out.index("늦은 회의")   # 시작 순서 (전에는 받은 순서)
     assert rule_understand("다음 주에 뭐 있어")["args"] == {"op": "list", "text": "다음 주 일정"}

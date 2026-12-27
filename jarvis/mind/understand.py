@@ -1381,7 +1381,12 @@ def home_args(t: str) -> dict | None:
     is_light = any(w in low for w in _KW2["light"])
     if is_light and not re.search(r"(화면|모니터|노트북)", t):
         cm = re.search(r"(빨간|빨강|파란|파랑|초록|녹색|노란|노랑|보라|주황|분홍|핑크|하얀|흰|하양)\s*(색|빛)?\s*(으로|로)", t)
-        tm = re.search(r"(따뜻한|따듯한|전구|주광|차가운|시원한|밝은\s*흰)\s*(색|빛)\s*(으로|로)", t)
+        tm = re.search(r"(따뜻한|따듯한|전구|주광|차가운|시원한|밝은\s*흰)\s*(색|빛)\s*(으로|로|(?=\s*(으로\s*)?(해\s*줘|해줘|바꿔\S*)?\s*$))", t)   # '거실 불 따뜻한 색' (전에는 '로'가 있어야 했음)
+        mx = re.search(r"\s*(을|를)?\s*(밝기\s*)?(최대|최고|제일\s*밝게|가장\s*밝게|최소|최저|제일\s*어둡게|가장\s*어둡게)\s*(로|으로)?\s*(해\s*줘|해줘|켜\S*|맞춰\S*)?\s*$", t)
+        if mx and not cm and not tm:   # '거실 불 최대로' 100%, '거실 불 최소로' 1% (전에는 대화로 갔음)
+            dev = t[:mx.start()].strip(" ,.을를은는이가")
+            if dev:
+                return {"op": "act", "device": dev, "action": "brightness", "value": 1 if re.search(r"(최소|최저|어둡게)", mx.group(3)) else 100}
         if cm or tm:   # '거실 불 빨간색으로', '안방 불 따뜻한 색으로' (홈어시스턴트 light.turn_on color_name / color_temp_kelvin)
             dev = t[:(cm or tm).start()].strip(" ,.을를은는이가")
             if tm:
@@ -1392,6 +1397,13 @@ def home_args(t: str) -> dict | None:
             return {"op": "act", "device": dev, "action": "color", "value": name}
     if re.fullmatch(r"(지금\s*)?(집|집\s*안|실내|방|거실|안방)\s*(의\s*)?(온도|기온)\s*(는|가)?\s*(몇\s*도\S*|어때\S*|얼마\S*|알려\S*)?\s*\??", t.strip()):
         return {"op": "temps"}   # '집 안 온도': 에어컨·온도계가 알려 주는 실내 온도
+    if re.search(r"(에어컨|냉난방기|히터|보일러)", low) and re.search(r"(바람|풍량|풍속)\s*(을|를|좀)?\s*(더\s*)?(세게|강하게|약하게|살살|올려|내려|높여|낮춰|자동)", t):
+        return {"op": "hint", "say": "에어컨 바람 세기는 아직 못 바꿔요. 온도('에어컨 2도 낮춰')나 모드('에어컨 제습 모드')는 바꿀 수 있어요. 아무것도 바꾸지 않았어요."}
+    mh = re.match(r"^(.{1,12}?)\s*(이|가|은|는)?\s*(너무|좀|넘|많이|엄청)?\s*(추워|춥다|춥네|추운데|더워|덥다|덥네|더운데)\S*\s*[.!?]*$", t.strip())
+    if mh and re.search(r"(에어컨|냉난방기|히터|보일러|난방)", mh.group(1)):   # '에어컨 너무 추워': 말만 하고 바꾸지는 않음 (전에는 날씨로 갔음)
+        up = mh.group(4).startswith("추") or mh.group(4).startswith("춥")
+        dv = re.search(r"((거실|안방|방|침실)\s*)?(에어컨|냉난방기|히터|보일러|난방기?)", mh.group(1)).group(0)
+        return {"op": "hint", "say": f"온도를 {'올릴' if up else '내릴'}까요? '{dv} 온도 {'올려' if up else '내려'}'라고 해 주세요. 아무것도 바꾸지 않았어요."}
     m = re.search(r"(바람\s*)?(을|를)?\s*(좀\s*)?(더\s*)?(세게|강하게|약하게|살살|세기\s*(올려|높여|내려|낮춰))\s*(해\s*줘|해줘|틀어\S*|해)?\s*$", t)
     if m and re.search(r"(선풍기|서큘레이터|공기\s*청정기)", low) and not re.search(r"(켜|꺼|끄)", t[:m.start()]):   # '선풍기 세게'
         dev = re.sub(r"\s*(바람|의|을|를|좀)?\s*$", "", t[:m.start()].strip()).strip(" ,.")
@@ -1585,7 +1597,9 @@ def _casual(t: str) -> str:
     t = re.sub(r"(불|조명)\s*다\s*(꺼|켜)", r"\1 다 \2", t)   # '불다꺼줘'
     if re.search(r"(불|에어컨|선풍기|조명|플러그)", t) and " " not in t.strip():   # '안방불끄고거실불켜': 띄어쓰기 없는 두 명령
         t = re.sub(r"(끄|켜|꺼)고(?=\S)", r"\1고 ", t)
-    t = re.sub(r"블루\s*라이트(\s*차단)?", "야간 모드", t)   # 화면 색 (집 '라이트' 조명이 아님)
+    t = re.sub(r"블루\s*라이트(\s*차단)?", "야간 모드", t)
+    if re.search(r"(불|조명|전등|스탠드|무드등)", t):
+        t = re.sub(r"은은하게", "어둡게", t)   # '안방 불 은은하게' (전에는 대화로 갔음)   # 화면 색 (집 '라이트' 조명이 아님)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
     t = re.sub(r"(?<![가-힣])평일\s*마다", "평일", t)   # '평일마다 7시 알람' (전에는 한 번만 맞췄음)
@@ -2966,7 +2980,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _NEWS.search(t) and not _MAIL.search(t) and (re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t) or re.search(r"(뉴스|헤드라인)\s*\d{1,2}\s*(개|건|가지)\s*$", t.strip())):
         out.update(intent="news", args=news_args(t))
         return out
-    if _WEATHER.search(t) and not _CAL.search(t) and not (re.search(r"(습도|온도)", t) and re.search(r"(에어컨|방|안방|거실|실내|집|가습기|제습기|침실|센서)", t)) and not re.fullmatch(r"(아\s*)?(너무\s*)?(추워|춥다|더워|덥다)[.!~]*", t.strip()) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
+    if _WEATHER.search(t) and not _CAL.search(t) and not (re.search(r"(습도|온도)", t) and re.search(r"(에어컨|방|안방|거실|실내|집|가습기|제습기|침실|센서)", t)) \
+            and not (re.search(r"(추워|춥|더워|덥)", t) and re.search(r"(에어컨|냉난방기|히터|보일러|난방)", t)) and not re.fullmatch(r"(아\s*)?(너무\s*)?(추워|춥다|더워|덥다)[.!~]*", t.strip()) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
         out.update(intent="weather", args=weather_args(t))
         return out
     la = locate_args(t)

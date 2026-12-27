@@ -2626,6 +2626,8 @@ class Thinker:
             a = {**(home_args(text) or {"op": "list"}), **a}
         if a["op"] == "undo":
             return self._home_undo(hub, a)
+        if a["op"] == "hint":   # 바꾸지 않고 말만 ('에어컨 너무 추워', '에어컨 바람 세게')
+            return Outcome(False, str(a.get("say") or "아무것도 바꾸지 않았어요."))
         if a["op"] == "all_off":   # '집에 켜진 거 다 꺼': 켜진 기기를 보여 주고 먼저 물은 뒤 하나씩 끔 (위험한 기기는 그 기기대로 또 물음)
             r = hub.call(op="devices")
             on = [d for d in r.get("items", []) if str(d.get("state", "")).lower() in ("on", "cool", "heat", "dry", "fan_only", "auto", "heat_cool")

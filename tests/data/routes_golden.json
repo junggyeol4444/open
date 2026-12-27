@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 117
+   "minutes": 102
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5744,7 +5744,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798406100,
+   "at_ts": 1798492500,
    "command": "거실 불 꺼줘"
   }
  },
@@ -8035,6 +8035,56 @@
   "intent": "notyet",
   "args": {
    "say": "파일 압축하기는 아직 못 해요. 탐색기에서 파일을 오른쪽 클릭하고 '압축(zip) 파일로 보내기'를 눌러 주세요 (아무것도 바꾸지 않았어요)."
+  }
+ },
+ "거실 불 최대로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 100
+  }
+ },
+ "거실 불 최소로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 1
+  }
+ },
+ "안방 불 은은하게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "안방 불",
+   "action": "brightness_step",
+   "value": -20
+  }
+ },
+ "거실 불 따뜻한 색": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "color_temp",
+   "value": 2700
+  }
+ },
+ "에어컨 너무 추워": {
+  "intent": "home",
+  "args": {
+   "op": "hint",
+   "say": "온도를 올릴까요? '에어컨 온도 올려'라고 해 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "에어컨 바람 세게": {
+  "intent": "home",
+  "args": {
+   "op": "hint",
+   "say": "에어컨 바람 세기는 아직 못 바꿔요. 온도('에어컨 2도 낮춰')나 모드('에어컨 제습 모드')는 바꿀 수 있어요. 아무것도 바꾸지 않았어요."
   }
  },
  "자비스": {
