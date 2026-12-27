@@ -759,7 +759,7 @@ def timer_args(t: str) -> dict:
     secs = 0
     for n, unit in _DUR.findall(t):
         secs += int(n) * {"시간": 3600, "분": 60, "초": 1}[unit]
-    label = re.sub(r"(\d+\s*(시간|분|초)\s*(뒤|후)?\s*(에)?|타이머|알람|맞춰\S*|설정\S*|해\s*줘|켜\S*|깨워\S*|모닝콜|"
+    label = re.sub(r"(\d+\s*(시간|분|초)\s*(뒤|후)?\s*(에)?|타이머|알람|맞춰\S*|설정\S*|추가\S*|등록\S*|넣어\S*|잡아\S*|해\s*줘|켜\S*|깨워\S*|모닝콜|"
                    r"오전|오후|아침|저녁|밤|새벽|내일|오늘|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|에\s*$)", " ", t)
     label = re.sub(r"\s+", " ", label).strip(" .,에")
     if secs and re.search(r"(타이머|뒤|후)", t) and not re.search(r"\d{1,2}\s*시(?!간)", t):
@@ -2988,8 +2988,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if m and re.fullmatch(r"(회의|미팅|약속|면접|수업|진료|병원)", m.group(2)) and not re.search(r"(메일|파일)", t):
         out.update(intent="calendar", args={"op": "list", "word": m.group(2), "text": t})
         return out
-    if re.search(r"(\d{1,2}\s*시)", t) and re.search(r"(넣어|잡아|추가해|등록해)\S*\s*$", t) \
-            and not re.search(r"(할\s*일|메모|알림|알람|타이머|메일|루틴|장바구니|플레이리스트|파일|폴더|예약\s*\d|목록)", t) and not re.search(r"(매일|매주|마다|평일|주말)", t):
+    if re.search(r"(\d{1,2}\s*시)", t) and re.search(r"(넣어|잡아|추가해|등록해|추가|등록)\S*\s*$", t) \
+            and not re.search(r"(할\s*일|메모|알림|알람|타이머|메일|루틴|장바구니|장보기|플레이리스트|파일|폴더|예약\s*\d|목록)", t) and not re.search(r"(매일|매주|마다|평일|주말)", t):
         out.update(intent="calendar", args={"op": "add", "text": t})   # '내일 3시에 미용실 넣어줘'
         return out
     m = re.match(r"^(.{1,15}?)\s*(일정|약속|예약)?\s*(을|를)?\s*(좀\s*)?(취소|취소해|빼|빼줘|지워|지워줘|없애)\S*\s*$", t.strip())

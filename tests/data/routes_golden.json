@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 249
+   "minutes": 233
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7710,6 +7710,28 @@
  "크리스마스 이브까지 며칠 남았어": {
   "intent": "date_calc",
   "args": {}
+ },
+ "내일 3시 보고서 마감 추가": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "내일 3시 보고서 마감 추가"
+  }
+ },
+ "치과 내일 오후 3시 추가": {
+  "intent": "calendar",
+  "args": {
+   "op": "add",
+   "text": "치과 내일 오후 3시 추가"
+  }
+ },
+ "내일 3시 알람 추가": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "내일 3시 알람 추가"
+  }
  },
  "자비스": {
   "intent": "chat",
