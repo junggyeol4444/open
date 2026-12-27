@@ -228,7 +228,7 @@ def system_args(t: str) -> dict | None:
             return {"op": "brightness", "step": -20}
         if re.search(r"(몇|얼마|어때|알려)", t):
             return {"op": "brightness"}
-    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*((을|를)\s*)?(\d+\s*(시간|분)\s*(뒤에|후에|있다가|뒤|후)\s*)?(끄기|종료|꺼|재시작|다시\s*시작|리부팅)", t):
+    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*((을|를)\s*)?((?:\d+\s*시간\s*(?:\d+\s*분\s*)?|\d+\s*분\s*)(뒤에|후에|있다가|뒤|후|지나면|지나서)\s*)?(끄기|종료|꺼|재시작|다시\s*시작|리부팅|재부팅)", t):
         if re.search(r"(취소|그만|안\s*꺼|하지\s*마)", t):
             return {"op": "shutdown_cancel"}
         m = _DELAY.search(t)
@@ -242,7 +242,7 @@ def system_args(t: str) -> dict | None:
                     return {"op": "notyet", "say": "컴퓨터 끄기는 24시간 안쪽으로만 예약해요."}
             elif at is not None or re.search(r"(자정|정오|내일|모레|이따|나중|시에)", t):
                 return {"op": "notyet", "say": "언제 끌지 '30분 뒤에 컴퓨터 꺼줘'나 '밤 11시에 컴퓨터 꺼줘'처럼 말씀해 주세요. 지금 끄지는 않았어요."}
-        return {"op": "restart" if re.search(r"(재시작|다시\s*시작|리부팅)", t) else "shutdown", "minutes": mins}
+        return {"op": "restart" if re.search(r"(재시작|다시\s*시작|리부팅|재부팅)", t) else "shutdown", "minutes": mins}
     if re.search(r"(램|메모리|cpu|씨피유|그래픽\s*메모리)\S*\s*(을|를)?\s*(제일|가장)?\s*많이\s*(먹|쓰|잡아|차지)", t, re.I) or \
             re.search(r"(뭐|무슨\s*프로그램|어떤\s*프로그램)\S*\s*(때문에\s*)?(컴퓨터|컴|pc|피씨)?\S*\s*(느려|느리|버벅|무거|렉)", t, re.I) and not re.search(r"(인터넷|와이파이|wifi|네트워크|핑)", t, re.I):
         return {"op": "top", "by": "cpu" if re.search(r"(cpu|씨피유)", t, re.I) else "ram" if re.search(r"(램|메모리)", t) else "both"}
@@ -1663,9 +1663,30 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                 or _ru["intent"] in ("discord_post", "obs") and _ru["args"].get("op") not in ("status", "scenes") \
                 or (_ru["intent"] == "chzzk_chat" and _ru["args"].get("op") in ("notice", "send", "set")):
             return _ny("정한 때에 마크 서버 명령·방송 설정을 하는 건 아직 못 해요. 지금 하지도 않았어요.")   # 전에는 '10분 뒤에 마크 서버에 공지 보내 점검'이 바로 보냈음
+        if _ru["intent"] == "system" and _ru["args"].get("op") in ("restart", "shutdown") and not re.search(r"(매일|매주|마다|평일|주말)", t):   # '1시간 뒤 재시작': 전에는 시간을 버리고 1분 뒤로 예약하려 했음 (먼저 묻는 건 같음)
+            _dm = _DELAY.match(t.strip())
+            _at = None if _dm else at_time(t)
+            if _dm or (_at and _at[0] > 0):
+                import math as _math, time as _time
+
+                _mins = delay_minutes(_dm) if _dm else max(1, _math.ceil((_at[0] - _time.time()) / 60))
+                if _mins > 24 * 60:
+                    return _ny("컴퓨터 끄기·다시 시작은 24시간 안쪽으로만 예약해요. 지금 하지도 않았어요.")
+                return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": _ru["args"]["op"], "minutes": _mins}}
+            return _ny("언제 할지 '30분 뒤에 컴퓨터 다시 시작해줘'처럼 말씀해 주세요. 지금 하지도 않았어요.")
+        if _ru["intent"] == "system" and _ru["args"].get("op") not in ("restart", "shutdown", "close_app", "status", "specs", "net", "ping", "top", "cpu_temp", "battery", "ip", "uptime", "wifi_name", "proc_mem", "display", "notyet", "shutdown_cancel") \
+                and not (_ru["args"].get("op") == "brightness" and "value" not in _ru["args"] and "step" not in _ru["args"]):
+            return _ny("정한 때에 화면 잠그기·절전·밝기·소리 바꾸기는 아직 못 해요. 지금 하지도 않았어요. 알림은 맡길 수 있어요 ('10분 뒤에 화면 잠그라고 알려줘').")   # 전에는 '10분 뒤에 화면 잠가'가 바로 잠갔음
         if _ru["intent"] in ("act", "window_snap", "window_focus") or (_ru["intent"] == "system" and _ru["args"].get("op") == "close_app"):
             _tp = _mt.group(0)[:len(_mt.group(0)) - len(_mt.group(1))].strip()
             return _ny(f"정한 때에 창·키·프로그램을 다루는 건 아직 못 해요. 지금 하지도 않았어요. '{_tp} 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")   # 전에는 '10분 뒤에 창 최소화해줘'가 바로 했음   # 전에는 '10분 뒤에 메일 보내'가 시간을 버리고 바로 보내려 했음
+    _md = None if (_mt or _inner) else _DELAY.search(t)
+    if _md and _md.start() > 0 and not re.search(r"(라고|알려|알람|타이머|깨워|예약|일정|메일|보내)", t):   # '크롬 10분 뒤에 꺼': 시간을 앞으로 옮겨서 같은 규칙으로 봄 (전에는 '크롬 10분 뒤에'라는 프로그램을 찾았음)
+        _rest = (t[:_md.start()] + " " + t[_md.end():]).strip()
+        _ru2 = rule_understand(_rest, _inner=True)
+        if _ru2["intent"] in ("act", "window_snap", "window_focus", "obs", "discord_post", "live_setting", "minecraft", "chzzk_chat") \
+                or (_ru2["intent"] == "system" and _ru2["args"].get("op") not in ("shutdown", "restart")):
+            return rule_understand(_md.group(0).strip() + " " + _rest)
     if re.search(r"(빼고|제외하고|말고는)\s*(다|전부|모두|나머지)", t) and re.search(r"(켜|꺼|끄|닫|열|지워|보내|잠가|잠그)", t):
         return _ny("'~ 빼고 다'는 아직 못 해요 (잘못하면 반대로 할 수 있어서요). 켜거나 끌 것을 하나씩 말해 주세요.")   # 전에는 '거실 불만 빼고 다 꺼'가 거실 불을 껐음
     if re.search(r"(더우면|추우면|더워지면|추워지면|어두우면|어두워지면|밝으면|습하면|건조하면|비\s*오면|눈\s*오면|\d+\s*도\s*(넘으면|이상이면|이하면|밑이면|아래면))", t) \
