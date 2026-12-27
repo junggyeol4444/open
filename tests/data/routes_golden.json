@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 188
+   "minutes": 177
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7852,6 +7852,24 @@
   "intent": "calc",
   "args": {
    "op": "unit"
+  }
+ },
+ "12 더하기 4 해줘": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "100 나누기 25 계산해줘": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "3만원의 15프로": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
   }
  },
  "자비스": {
