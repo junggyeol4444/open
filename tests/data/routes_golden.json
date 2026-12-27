@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 300
+   "minutes": 289
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7568,6 +7568,44 @@
  "나 누구야": {
   "intent": "chat",
   "args": {}
+ },
+ "7시 알람 8시로 바꿔": {
+  "intent": "timer",
+  "args": {
+   "op": "move",
+   "src": "7시",
+   "dst": "8시"
+  }
+ },
+ "알람 소리 바꿔": {
+  "intent": "timer",
+  "args": {
+   "op": "sound"
+  }
+ },
+ "평일마다 7시 알람": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekdays:07:00",
+   "text": "알람이에요.",
+   "kind": "remind"
+  }
+ },
+ "주말 빼고 7시에 깨워줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekdays:07:00",
+   "text": "일어날 시간이에요.",
+   "kind": "remind"
+  }
+ },
+ "토요일 일요일만 10시에 깨워줘": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekends:10:00",
+   "text": "일어날 시간이에요.",
+   "kind": "remind"
+  }
  },
  "자비스": {
   "intent": "chat",

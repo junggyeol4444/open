@@ -5669,6 +5669,8 @@ class Thinker:
             self.memory.cancel_reminder(rid)
             self.memory.add_reminder(due + secs, label)
             return Outcome(True, f"타이머를 {left_text(secs)} 늘렸어요. {dt_.fromtimestamp(due + secs):%H:%M:%S}에 울려요 ({left_text(due + secs - now)} 남음).")
+        if op == "sound":
+            return Outcome(False, "알람 소리는 아직 바꿀 수 없어요. 지금은 윈도우 삐 소리로만 울려요 (채팅 창 알림도 같이 떠요).")
         if op == "pause_refuse":
             return Outcome(False, "타이머 잠깐 멈추기는 아직 못 해요. '타이머 10분 더'로 늘리거나 '타이머 꺼'로 끌 수 있어요.")
         if op == "move" and not str(a.get("src") or "").strip():   # '알람 7시 반으로 바꿔': 맞춰 둔 알람(타이머 말고)이 하나일 때만

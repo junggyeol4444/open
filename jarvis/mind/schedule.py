@@ -31,7 +31,7 @@ def _hm(m: re.Match, text: str = "") -> tuple[int, int]:
     ampm, h, mm, half = m.group(1), int(m.group(2)), m.group(3), m.group(4)
     if ampm in ("오후", "저녁", "밤") and h < 12:
         h += 12
-    elif not ampm and 1 <= h <= 6 and not re.search(r"(새벽|오전|아침)", text):
+    elif not ampm and 1 <= h <= 6 and not re.search(r"(새벽|오전|아침|깨워|기상|일어나|모닝콜)", text):   # '평일 6시 반에 깨워줘'는 아침
         h += 12   # '매일 6시 퇴근': 1~6시는 오후로 (새벽에 맞추는 일은 드묾). 대답에 오후라고 밝힘
     if ampm in ("오전", "아침", "밤", "새벽") and h == 12:
         h = 0   # '매일 밤 12시'는 자정 (전에는 낮 12시로 잡았음)
@@ -56,7 +56,7 @@ def parse(text: str) -> dict | None:
         w = _WEEKLY.search(t)
         d = _DAILY.search(t)
         wd = _WEEKDAYS.search(t)
-        if wd and not re.search(r"(알려|깨워|줘|해|켜|꺼|틀어|실행|보내|돌려)", t):
+        if wd and not re.search(r"(알려|깨워|줘|해|켜|꺼|틀어|실행|보내|돌려|알람|알림|모닝콜)", t):
             wd = None   # '평일 22시쯤 보통 OBS 를 켬' 같은 기록 말은 예약이 아님
         tm = _TIME.search(t)
         default_time = False
