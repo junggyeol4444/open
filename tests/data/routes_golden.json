@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 312
+   "minutes": 300
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7552,6 +7552,22 @@
    "op": "shutdown",
    "minutes": 1
   }
+ },
+ "아니 내 생일 4월 5일이야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "내 생일 4월 5일 아니고 5월 5일로 고쳐": {
+  "intent": "chat",
+  "args": {}
+ },
+ "내 이름 뭐야": {
+  "intent": "chat",
+  "args": {}
+ },
+ "나 누구야": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",

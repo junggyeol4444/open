@@ -898,6 +898,14 @@ class Thinker:
         mf = re.match(r"^((?:우리\s*)?(?:내|제|나의|저의|엄마|아빠|형|누나|오빠|언니|동생|아내|남편|와이프)\s+\S+(?:\s*번호|\s*이름|\s*주소)?)\s*(?:은|는|을|를|이|가)?\s+(.+?)\s*(?:으로|로)\s*(?:바꿔|고쳐|수정해|바뀌었어|바뀌었|바꿨어|바뀜)\S*\s*\.?$", text.strip())
         if mf and self.memory.fact_rows(mf.group(1), 10):
             return self._do_memory_fix({"query": mf.group(1), "text": mf.group(2)}, u, text)
+        mc = re.match(r"^아니(?:야|요|지)?\s*[,.]?\s*((?:우리\s*)?(?:내|제|나의|저의|엄마|아빠|형|누나|오빠|언니|동생|아내|남편|와이프)\s+\S+(?:\s*번호|\s*이름|\s*주소)?)\s*(?:은|는|이|가)?\s+(.+?)\s*(?:이야|야|이에요|예요|에요|이거든|거든|이라고|라고)\s*[.!]?$", text.strip())
+        if mc and not re.search(r"(아니|몰라|모르|\?|뭐|언제|어디|누구|몇)", mc.group(2)) and self.memory.fact_rows(mc.group(1), 10):
+            return self._do_memory_fix({"query": mc.group(1), "text": mc.group(2)}, u, text)   # '아니 내 생일 4월 5일이야': 기억 고치기 (예전 기억은 남김)
+        if re.fullmatch(r"((내|제)\s*이름\s*(이|은)?\s*(뭐|뭘까|뭐야|뭐지|뭐였지|뭐더라|알아|기억해)\S*|나\s*누구(야|게|지|게요|예요)?|내가\s*누구(야|게|지)?)\s*\??", text.strip().rstrip(".!")) \
+                and not self.memory.fact_rows("이름", 5):
+            me = getattr(self, "my_name", "") or ""
+            return Outcome(True, f"{me} 님이에요 (설정에 적힌 이름이에요. 바꾸려면 jarvis.toml 의 [connect] my_name 을 고쳐 주세요)." if me
+                           else "아직 이름을 몰라요. '내 이름은 ~야 기억해'라고 알려 주세요.")
         lang = self._part(Kind.LANGUAGE)
         if lang is None:
             small = _small_talk(text)
@@ -4488,6 +4496,7 @@ class Thinker:
                 return Outcome(False, f"'{q}' 기억이 {len(rows)}개예요. 번호로 골라 주세요 ('2번 기억 ~로 고쳐줘'):\n"
                                + "\n".join(f"{k}. {txt[:100]}" for k, (_i, _t, txt) in enumerate(rows, 1)))
             fid, old = rows[0][0], rows[0][2]
+            new = re.sub(r"^.{1,30}?\s*(이|가)?\s*아니(고|라|구)\s*,?\s+(?=\S)", "", new)   # '3월 5일 아니고 4월 5일' -> '4월 5일'
             new = f"[정결 님이 고쳐 줌] {q}: {new}" if q not in new else f"[정결 님이 고쳐 줌] {new}"
         if not self.memory.fix_fact(fid, new):
             return Outcome(False, "그 기억은 이미 고쳐졌거나 없어요. '나에 대해 뭐 기억해?'로 다시 봐 주세요.")
