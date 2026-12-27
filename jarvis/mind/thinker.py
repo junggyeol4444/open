@@ -2311,8 +2311,11 @@ class Thinker:
                 if not nxt:
                     return Outcome(True, f"'{e['title']}'({ko_day(fe)} {fe:%H:%M} 끝) 뒤로는 그날 일정이 없어요." + err)
                 n0 = _dt_iso(nxt[0]["start"])
+                _last = (f" @{nxt[0]['location']}" if nxt[0].get("location") else nxt[0]["title"])[-1:]
+                _c = ord(_last) - 0xAC00 if _last else -1
+                _cop = "이에요" if (0 <= _c < 11172 and _c % 28) or (_last and not ("가" <= _last <= "힣")) else "예요"   # '치과예요', '회의예요', '점심이에요'
                 return Outcome(True, f"'{e['title']}'({fe:%H:%M} 끝) 다음은 {n0:%H:%M} {nxt[0]['title']}"
-                               + (f" @{nxt[0]['location']}" if nxt[0].get("location") else "") + f"이에요 ({int((n0 - fe).total_seconds() // 60)}분 뒤)." + err)
+                               + (f" @{nxt[0]['location']}" if nxt[0].get("location") else "") + f"{_cop} ({int((n0 - fe).total_seconds() // 60)}분 뒤)." + err)
             s = _dt_iso(e["start"])
             when = ko_day(s) + (" 하루 종일" if e.get("all_day") else f" {s:%H:%M}")
             more = f" (그 뒤로 {len(items) - 1}개 더 있어요)" if len(items) > 1 else ""
@@ -2493,6 +2496,9 @@ class Thinker:
             if len(cands) > 1 and w.start is not None:   # '내일 3시 일정 취소해': 그 시각에 시작하는 것만 (전에는 '여러 개가 맞아요')
                 at = [e for e in cands if _dt_iso(e["start"]).strftime("%H:%M") == w.start.strftime("%H:%M")]
                 cands = at or cands
+            if len(cands) > 1 and title:   # '회의 취소': '회의'와 '팀 회의'가 다 있으면 이름이 딱 맞는 것 하나만 (지우기 전에 묻는 건 같음)
+                exact = [e for e in cands if e["title"] == title]
+                cands = exact if len(exact) == 1 else cands
             parts = [p.strip() for p in re.split(r"(?:이랑|랑|하고)\s+|\s*,\s*", title) if p.strip()] if title else []   # '와·과'는 '치과'에도 있어서 안 씀
             if len(parts) >= 2:   # '치과랑 팀 회의 취소해': 이름마다 딱 하나씩 맞으면 한 번에 묻고 지움 (하나라도 못 찾으면 하나도 안 지움)
                 picks = []

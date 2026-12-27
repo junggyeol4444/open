@@ -3066,6 +3066,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             and not re.search(r"(메일|할\s*일|알림)", t):
         out.update(intent="calendar", args={"op": "add", "text": t})
         return out
+    if re.match(r"^(.{1,15}?)\s*(끝나고|끝나면|다음에|다음엔|후에|뒤에)\s*(는|엔|에는)?\s*(뭐|무슨\s*(일|일정|약속))\s*(있|해|하)", t) \
+            and re.search(r"(회의|미팅|약속|면접|수업|진료|치과|병원|상담|일정|점심|저녁)", t) and not re.search(r"\d+\s*(분|시간)", t):
+        out.update(intent="calendar", args=calendar_args(t))   # '회의 다음에 뭐 있어': 그 일정 바로 다음 일정 (전에는 대화로 갔음)
+        return out
     if find_word(t) and not re.search(r"(메일|파일|택배|배송|기억)", t):   # '다음 치과 언제야'
         out.update(intent="calendar", args={"op": "find", "word": find_word(t), "text": t})
         return out
