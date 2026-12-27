@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 453
+   "minutes": 443
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7199,7 +7199,66 @@
  "에어컨 꺼짐 예약해줘": {
   "intent": "notyet",
   "args": {
-   "say": "몇 분 뒤에 끌지 말씀해 주세요. 예: '선풍기 꺼짐 예약 1시간', '30분 뒤에 에어컨 꺼줘'. 지금 끄지도 않았어요."
+   "say": "언제 할지 말씀해 주세요. 예: '선풍기 꺼짐 예약 1시간', '거실 불 켜짐 예약 아침 7시'. 지금 끄거나 켜지도 않았어요."
+  }
+ },
+ "에어컨 켜짐 예약 30분": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null,
+   "delay_min": 30,
+   "command": "에어컨 켜줘"
+  }
+ },
+ "거실 불 켜짐 예약 아침 7시": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null,
+   "at_ts": 1798441200,
+   "command": "거실 불 켜줘"
+  }
+ },
+ "에어컨 켜지게 해줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "KTX 시간표": {
+  "intent": "search_web",
+  "args": {
+   "query": "KTX 시간표",
+   "site": "네이버"
+  }
+ },
+ "서울역 가는 길": {
+  "intent": "search_web",
+  "args": {
+   "query": "서울역 가는 길",
+   "site": "네이버"
+  }
+ },
+ "근처 약국": {
+  "intent": "search_web",
+  "args": {
+   "query": "근처 약국",
+   "site": "네이버"
+  }
+ },
+ "택배 조회 1234567890": {
+  "intent": "search_web",
+  "args": {
+   "query": "택배 조회 1234567890",
+   "site": "네이버"
   }
  },
  "자비스": {

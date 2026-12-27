@@ -23,3 +23,10 @@ def test_nothing_moves_now(cfg):
         out = j.handle(t)
         assert not h.calls, (t, h.calls, out)   # 전에는 '에어컨 꺼짐 예약 30분'에 에어컨을 바로 껐음
     j.close()
+
+
+def test_on_reservations():
+    a = r("에어컨 켜짐 예약 30분")["args"]
+    assert a["action"] == "on" and a["delay_min"] == 30   # 전에는 에어컨을 바로 켰음
+    assert r("거실 불 켜짐 예약 아침 7시")["args"]["command"] == "거실 불 켜줘"
+    assert r("에어컨 켜짐 예약")["intent"] == "notyet"

@@ -12,10 +12,13 @@ whens = ["10분 뒤에", "10분 후에", "십 분 뒤에", "1시간 뒤에", "�
          "밤 11시에", "11시에", "내일 아침 7시에", "새벽 2시에", "오후 3시 반에", "자정에", "정오에", "조금 이따", "이따가", "나중에", "자기 전에", "퇴근하면", "집에 가면"]
 verbs = [("켜줘", "on"), ("꺼줘", "off")]
 tmpl = ["{w} {d} {v}", "{d} {w} {v}", "{d} {v} {w}"]
+# 기기 타이머·꺼짐 예약 말 (109묶음: '에어컨 꺼짐 예약 30분'이 바로 껐음)
+extra = [x.format(d=d) for d in devs for x in ("{d} 타이머 1시간", "{d} 꺼짐 예약 30분", "{d} 1시간 타이머", "{d} 30분 타이머 맞춰줘", "{d} 꺼짐 예약 밤 11시",
+                                                "{d} 꺼짐 예약해줘", "{d} 끄기 예약 2시간", "{d} 타이머 해줘", "{d} 꺼짐 예약 걸어줘", "{d} 예약 꺼짐 1시간",
+                                                "{d} 켜짐 예약 30분", "{d} 켜짐 예약 아침 7시", "{d} 켜짐 예약해줘", "{d} 예약 켜짐 1시간", "{d} 켜기 예약 2시간")]
 c = Config(home=pathlib.Path(tempfile.mkdtemp())/"home"); c.parts.ollama_url="http://127.0.0.1:9"; c.proactive.think_minutes=0; c.parts.overlay=False; c.connect.highlight_hotkey=""
 bad = []; n = 0
-for d, w, (v, a), tp in itertools.product(devs, whens, verbs, tmpl):
-    t = tp.format(d=d, w=w, v=v)
+for t in [tp.format(d=d, w=w, v=v) for d, w, (v, a), tp in itertools.product(devs, whens, verbs, tmpl)] + extra:
     j = Jarvis(c, register_parts=False, ask=lambda q: True)
     j.thinker.home_dir = __import__("pathlib").Path(__import__("tempfile").mkdtemp())   # 진짜 바탕 화면·문서에 폴더를 만들지 않게
     h = VHome(); j.registry.add(h)
