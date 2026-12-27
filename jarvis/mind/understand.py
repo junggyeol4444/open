@@ -1295,6 +1295,11 @@ def home_args(t: str) -> dict | None:
         return {"op": "list", "on_only": True}   # '집에 켜진 거 뭐야', '지금 켜져 있는 기기 뭐 있어'
     if re.search(r"(기기|스마트홈|집\s*안)\s*(목록|상태|뭐|어때)", t):
         return {"op": "list"}
+    ms_ = re.fullmatch(r"(.{1,12}?)\s*(은|는|이|가)?\s*(지금\s*)?(돌아가|작동\s*중|작동해|돌고\s*있어|무슨\s*모드|어떤\s*모드|모드\s*뭐|상태\s*어때|상태\s*뭐)\S*\s*\??", t.strip().rstrip(".!"))
+    if ms_ and any(w in ms_.group(1).lower() for ws in KIND_WORDS.values() for w in ws):   # '선풍기 돌아가?', '에어컨 무슨 모드야': 상태만 봄
+        return {"op": "state", "device": ms_.group(1).strip()}
+    if re.fullmatch(r"(집에\s*|지금\s*)?(켜진|켜져\s*있는)\s*(거|것|기기|기계|전자\s*제품)\s*(들)?\s*(을|를)?\s*(다|전부|모두|싹)\s*(꺼|꺼\s*줘|꺼줘|끄자|끄기)\S*", t.strip().rstrip(".! ")):
+        return {"op": "all_off"}   # '집에 켜진 거 다 꺼' (전에는 '집에 켜진 거'라는 프로그램을 닫으려 했음): 먼저 묻고 끔
     if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|(잠겼|켜졌|꺼졌|열렸|닫혔|잠갔|껐|켰|닫았|열었)(어|나|니|지|는지)\s*\??$|몇\s*도|밝기\s*(몇|얼마)|상태|어때|\?$", t) \
             and not re.search(r"(줘|줄래|줄\s*수|주세요|주라|주실|주시겠|해라|하자|맞춰|바꿔|켜\s*봐|꺼\s*봐)", t):
         if not any(w in low for ws in KIND_WORDS.values() for w in ws) or re.search(r"(그래픽|gpu|cpu|씨피유|컴퓨터|pc|피시|램|메모리|디스크|노트북)", low):

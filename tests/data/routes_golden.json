@@ -5677,7 +5677,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 332
+   "minutes": 323
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7491,6 +7491,26 @@
   "args": {
    "op": "add",
    "text": "보고서 쓰기 금요일까지"
+  }
+ },
+ "선풍기 돌아가?": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "선풍기"
+  }
+ },
+ "에어컨 무슨 모드야": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "에어컨"
+  }
+ },
+ "집에 켜진 거 다 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "all_off"
   }
  },
  "자비스": {

@@ -2592,6 +2592,20 @@ class Thinker:
             a = {**(home_args(text) or {"op": "list"}), **a}
         if a["op"] == "undo":
             return self._home_undo(hub, a)
+        if a["op"] == "all_off":   # '집에 켜진 거 다 꺼': 켜진 기기를 보여 주고 먼저 물은 뒤 하나씩 끔 (위험한 기기는 그 기기대로 또 물음)
+            r = hub.call(op="devices")
+            on = [d for d in r.get("items", []) if str(d.get("state", "")).lower() in ("on", "cool", "heat", "dry", "fan_only", "auto", "heat_cool")
+                  and d.get("kind") not in ("lock", "cover", "door", "garage", "valve", "camera", "alarm", "vacuum")]
+            if not on:
+                return Outcome(True, "켜진 기기가 없어요.")
+            names = ", ".join(d["name"] for d in on[:10])
+            if not self.gate.allow("home_all_off", f"켜진 기기 {len(on)}개를 모두 끌까요? {names}"):
+                return Outcome(False, "알겠어요, 그대로 뒀어요.")
+            outs = []
+            for d in on:
+                o = self._do_home({"op": "act", "device": d["name"], "action": "off", "value": None}, u, f"{d['name']} 꺼줘")
+                outs.append(o.text)
+            return Outcome(True, "\n".join(outs))
         if a["op"] == "state":   # '거실 불 켜져 있어?': 보기만 (켜거나 끄지 않음)
             found, errors = hub.find(a.get("device", ""))
             if not found:
