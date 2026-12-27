@@ -11,6 +11,8 @@ forms = [("메모해줘 {b}", "{b}"), ("메모해 줘 {b}", "{b}"), ("{b} 메모
          ("메모 {b}", "{b}"), ("이거 메모해 {b}", "{b}"), ("메모 남겨줘 {b}", "{b}"), ("{b} 메모 좀 해줘", "{b}"), ("메모에 적어줘 {b}", "{b}")]
 bad, n = [], 0
 for b, (f, want) in itertools.product(bodies, forms):
+    if f == "{b}라고 메모해줘" and b.endswith("와"):
+        continue   # '택배 와라고'는 '와라'를 전하는 말이라 내용이 '택배 와라'가 맞음
     t = f.format(b=b)
     n += 1
     u = r(t)

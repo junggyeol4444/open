@@ -42,7 +42,7 @@ def test_calendar_day_shift_and_conflicts(cfg):
                    ev("치과", now + timedelta(days=1, hours=1), now + timedelta(days=1, hours=2))])
     j.registry.add(cal)
     assert "겹치는 일정 1쌍" in j.handle("회의 겹치는 거 있어?")
-    d = (now + timedelta(days=2)).strftime("%m-%d")
+    d = (now + timedelta(days=2, hours=1)).strftime("%m-%d")   # 치과는 내일 1시간 뒤라, 밤 11시 넘어 돌리면 날짜가 하루 더 넘어감
     assert d in j.handle("치과 하루 미뤄줘")
     assert rule_understand("치과 이틀 앞당겨줘")["args"]["delta_min"] == -2880
     j.close()

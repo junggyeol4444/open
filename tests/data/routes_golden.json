@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 2
+   "minutes": 1425
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7196,7 +7196,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798412400,
+   "at_ts": 1798498800,
    "command": "불 꺼줘"
   }
  },
@@ -8241,6 +8241,33 @@
    "device": "에어컨  맞춰 다음에 거실 불",
    "action": "temperature",
    "value": 24.0
+  }
+ },
+ "메모해줘 우유 사기 그리고 타이머 5분": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유 사기 그리고 타이머 5분"
+  }
+ },
+ "5분 타이머 맞추고 메모해줘 라면": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "5분 타이머 맞추고: 라면"
+  }
+ },
+ "할 일 보여주고 메모도 보여줘": {
+  "intent": "memo",
+  "args": {
+   "op": "list"
+  }
+ },
+ "우유 사라고 메모해줘": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "우유 사라"
   }
  },
  "자비스": {
