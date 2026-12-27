@@ -83,9 +83,16 @@ class WikipediaSearch(Part):
     def _call(self, query: str, k: int = 5) -> list[dict]:
         import re as _re
 
+        import time as _time
+
         lang = self.config.parts.wiki_lang
-        data = get_json(f"https://{lang}.wikipedia.org/w/api.php",
-                        {"action": "query", "list": "search", "srsearch": query, "srlimit": k, "format": "json"})
+        params = {"action": "query", "list": "search", "srsearch": query, "srlimit": k, "format": "json"}
+        data = get_json(f"https://{lang}.wikipedia.org/w/api.php", params)
+        if "error" in data or not data.get("query", {}).get("search"):   # 윈도우 서버 시험에서 가끔 빈 답이 옴: 1초 뒤 한 번만 다시
+            _time.sleep(1.0)
+            data = get_json(f"https://{lang}.wikipedia.org/w/api.php", params)
+        if "error" in data:
+            raise RuntimeError(f"위키백과 검색 오류: {str(data['error'].get('info', data['error']))[:120]}")
         out = []
         for r in data.get("query", {}).get("search", []):
             title = r.get("title", "")

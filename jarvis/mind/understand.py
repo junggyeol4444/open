@@ -1682,6 +1682,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if _ru["intent"] in ("act", "window_snap", "window_focus") or (_ru["intent"] == "system" and _ru["args"].get("op") == "close_app"):
             _tp = _mt.group(0)[:len(_mt.group(0)) - len(_mt.group(1))].strip()
             return _ny(f"정한 때에 창·키·프로그램을 다루는 건 아직 못 해요. 지금 하지도 않았어요. '{_tp} 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")   # 전에는 '10분 뒤에 창 최소화해줘'가 바로 했음   # 전에는 '10분 뒤에 메일 보내'가 시간을 버리고 바로 보내려 했음
+    if re.search(r"방송\s*(이|을)?\s*(끝나면|끝나고|끝난\s*(뒤|후|다음)에?|마치면|마치고|끄면|끄고\s*나서|꺼지면|종료되면|시작하면|시작되면|켜면|켜지면|켜고\s*나서)\s+(?!안\s*(돼|되|됨|된다)|절대)\S", t) and not _inner:
+        return _ny("방송을 켜거나 끝낸 뒤에 할 일을 맡아 두는 건 아직 못 해요. 지금 하지도 않았어요 (방송도 건드리지 않았어요). 그때 다시 말씀해 주세요.")   # 전에는 '방송 끝나면 불 꺼줘'가 방송 끄기로 갔음
+    if re.fullmatch(r"(방송\s*(중에|중엔|중에는|할\s*때|할\s*땐|할\s*때는|하는\s*동안)\s*(는)?\s*)(조용히\s*(해|있어|해\s*줘)|말\s*(걸지\s*마|하지\s*마))\S*", t.strip().rstrip(".!? ")):
+        return _ny("방송하는 동안만 조용히 있기는 아직 못 해요. '2시간 동안 말 걸지 마'처럼 시간을 말씀해 주시면 그동안 조용히 있을게요.")
     _md = None if (_mt or _inner) else _DELAY.search(t)
     if _md and _md.start() > 0 and not re.search(r"(라고|알려|알람|타이머|깨워|예약|일정|메일|보내)", t):   # '크롬 10분 뒤에 꺼': 시간을 앞으로 옮겨서 같은 규칙으로 봄 (전에는 '크롬 10분 뒤에'라는 프로그램을 찾았음)
         _rest = (t[:_md.start()] + " " + t[_md.end():]).strip()
