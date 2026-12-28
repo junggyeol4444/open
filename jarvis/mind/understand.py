@@ -2381,6 +2381,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if op:
             out.update(intent="window_layout", args={"op": op, "name": nm})
             return out
+    if re.fullmatch(r"\s*(내가\s*기억\s*(하라고|해\s*달라고)\s*한\s*(거|것|것들|거\s*다)|나에\s*대해\s*(뭐|뭘|무엇을)?|내\s*정보\s*(뭐|뭘)?)\s*(다|전부)?\s*(뭐|뭘)?\s*(알고\s*있어|알아|보여\s*줘|보여줘|뭐야|있어)\S*\s*\??\s*", t):
+        out.update(intent="memory_view", args={"query": "", "fixed": False})   # '나에 대해 뭐 알아', '내가 기억하라고 한 거 다 보여줘' (전에는 그냥 대화)
+        return out
     if re.fullmatch(r"(내|네|너의|니)?\s*기억\s*(들)?\s*(을|를)?\s*(다|전부|모두)?\s*(좀\s*)?(보여\s*줘|보여줘|알려\s*줘|알려줘|보여|목록)\s*\??", t.strip()):
         out.update(intent="memory_view", args={"query": "", "fixed": False})   # '내 기억 다 보여줘' (전에는 그냥 대화)
         return out
@@ -3044,6 +3047,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     if re.fullmatch(r"(지금\s*바로\s*|당장\s*)?(시스템\s*종료|컴퓨터\s*종료|종료)\s*(해\s*줘|해줘|해)?", s) and not re.search(r"(프로그램|창|앱)", s):
         out.update(intent="system", args={"op": "shutdown", "minutes": 1})   # '시스템 종료': 늘 먼저 물음
+        return out
+    m_ = re.fullmatch(r"\s*(오늘|내일|어제|모레)?\s*(은|는)?\s*음력\s*(으로|로)?\s*(몇\s*월\s*)?(며칠|몇\s*일|날짜)\S*\s*\??\s*|\s*(다음|가까운|이번\s*달|다음\s*달)?\s*(공휴일|빨간\s*날)\s*(이|은|는)?\s*(언제|며칠|뭐)\S*\s*\??\s*", t)
+    if m_:   # '오늘 음력 며칠', '다음 공휴일 언제야': 네이버 검색으로 (자비스는 음력·공휴일 표가 없음. 전에는 그냥 대화이거나 내 일정에서 찾았음)
+        out.update(intent="search_web", args={"query": re.sub(r"\s*\?\s*$", "", t.strip()), "site": "네이버"})
         return out
     if re.search(r"(티비|tv|텔레비전|텔레비)\s*(의)?\s*채널", t, re.I) and re.search(r"(올려|내려|바꿔|돌려|넘겨|틀어|\d+\s*번)", t):
         out.update(intent="notyet", args={"say": "티비 채널 바꾸기는 아직 못 해요 (기기마다 방법이 달라요). 리모컨으로 바꿔 주세요. 아무것도 바꾸지 않았어요."})

@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 147
+   "minutes": 107
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9802,6 +9802,34 @@
     "pdf"
    ],
    "days": 1
+  }
+ },
+ "오늘 음력 며칠": {
+  "intent": "search_web",
+  "args": {
+   "query": "오늘 음력 며칠",
+   "site": "네이버"
+  }
+ },
+ "다음 공휴일 언제야": {
+  "intent": "search_web",
+  "args": {
+   "query": "다음 공휴일 언제야",
+   "site": "네이버"
+  }
+ },
+ "나에 대해 뭐 알아": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
+  }
+ },
+ "내가 기억하라고 한 거 다 보여줘": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
   }
  },
  "자비스": {
