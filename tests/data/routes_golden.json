@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 260
+   "minutes": 223
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9596,6 +9596,75 @@
   "intent": "notyet",
   "args": {
    "say": "반복 일정은 자비스가 캘린더에 넣지 못해요. 캘린더 앱에서 반복으로 만들어 주세요. 대신 '매주 월요일 9시 회의 알려줘'라고 하시면 그때마다 알려 드려요. 아무것도 넣지 않았어요."
+  }
+ },
+ "씬 게임으로 바꿔": {
+  "intent": "obs",
+  "args": {
+   "op": "scene",
+   "name": "게임"
+  }
+ },
+ "게임 씬으로": {
+  "intent": "obs",
+  "args": {
+   "op": "scene",
+   "name": "게임"
+  }
+ },
+ "잠깐 자리 비움 화면": {
+  "intent": "obs",
+  "args": {
+   "op": "scene",
+   "name": "자리 비움"
+  }
+ },
+ "데스크톱 소리 꺼": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "데스크톱 오디오",
+   "want": "off"
+  }
+ },
+ "하이라이트 저장": {
+  "intent": "highlight",
+  "args": {
+   "op": "mark",
+   "note": ""
+  }
+ },
+ "steve 크리로 바꿔": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamemode creative steve"
+  }
+ },
+ "steve 서바로": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamemode survival steve"
+  }
+ },
+ "마크 공지 오늘 이벤트 있어요": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "say 오늘 이벤트 있어요"
+  }
+ },
+ "마크 몇 명 접속해 있어": {
+  "intent": "minecraft",
+  "args": {
+   "op": "players"
+  }
+ },
+ "steve 나한테 tp": {
+  "intent": "notyet",
+  "args": {
+   "say": "마크에서 '나'가 누구인지 몰라요. 'steve alex한테 tp'처럼 닉네임으로 말씀해 주세요. 아무것도 하지 않았어요."
   }
  },
  "자비스": {
