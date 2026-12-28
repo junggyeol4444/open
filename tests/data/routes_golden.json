@@ -2298,7 +2298,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798495200,
+   "at_ts": 1798538400,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2309,7 +2309,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798495200,
+   "at_ts": 1798581600,
    "command": "거실 불 꺼줘"
   }
  },
@@ -3163,7 +3163,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798495200,
+   "at_ts": 1798538400,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 107
+   "minutes": 58
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5743,7 +5743,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798492500,
+   "at_ts": 1798578900,
    "command": "거실 불 꺼줘"
   }
  },
@@ -9830,6 +9830,43 @@
   "args": {
    "query": "",
    "fixed": false
+  }
+ },
+ "야 불 꺼 제발": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "저기 더우니까 에어컨 켜 빨리": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "불 끄지 마 제발": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "저기 에어컨 켜지 마 제발": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "불 꺼야 하나?!!": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "불"
   }
  },
  "자비스": {
