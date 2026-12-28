@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 388
+   "minutes": 330
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9390,6 +9390,54 @@
   "args": {
    "op": "quiet",
    "minutes": 60
+  }
+ },
+ "더우니까 에어컨 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "시끄러우니까 볼륨 줄여": {
+  "intent": "system",
+  "args": {
+   "op": "volume_down",
+   "amount": 10
+  }
+ },
+ "불 꺼 제발": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "에어컨 켜 빨리": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "메모장 열어요": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "메모장"
+  }
+ },
+ "크롬 닫아!!": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "크롬"
   }
  },
  "자비스": {
