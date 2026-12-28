@@ -42,6 +42,7 @@ class FakeObs:
         self.scenes = ["잡담", "게임 화면", "쉬는 시간"]
         self.streaming = self.recording = False
         self.muted = {"Mic/Aux": False, "Desktop Audio": False}
+        self.vol_db = {"Mic/Aux": 0.0, "Desktop Audio": -6.0}
         self.replay = False   # 리플레이 버퍼가 켜져 있는지
         self.saved_replays = 0
         self.requests = []
@@ -93,6 +94,20 @@ class FakeObs:
                 resp = {"inputMuted": self.muted[data["inputName"]]}
             elif rt == "SetInputMute":
                 self.muted[data["inputName"]] = bool(data["inputMuted"])
+            elif rt == "GetInputVolume":
+                db = self.vol_db[data["inputName"]]
+                resp = {"inputVolumeDb": db, "inputVolumeMul": 10 ** (db / 20)}
+            elif rt == "SetInputVolume":   # protocol.md: inputVolumeMul 0~20 또는 inputVolumeDb -100~26
+                import math
+
+                if "inputVolumeDb" in data:
+                    ok = -100 <= data["inputVolumeDb"] <= 26
+                    if ok:
+                        self.vol_db[data["inputName"]] = float(data["inputVolumeDb"])
+                else:
+                    ok = 0 <= data["inputVolumeMul"] <= 20
+                    if ok:
+                        self.vol_db[data["inputName"]] = -100.0 if data["inputVolumeMul"] == 0 else 20 * math.log10(data["inputVolumeMul"])
             elif rt == "SaveReplayBuffer":
                 ok = self.replay   # 꺼져 있으면 실패 (OutputNotRunning)
                 if ok:

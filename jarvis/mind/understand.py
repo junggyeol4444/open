@@ -36,7 +36,7 @@ _VOL = re.compile(r"(소리|볼륨|음량)")
 _MEDIA = re.compile(r"(노래|음악|곡|영상|재생|플레이)")
 
 _TODO = re.compile(r"(할\s*일|해야\s*할\s*(것|거|일)|투두|todo|체크\s*리스트)", re.I)
-_OBS = re.compile(r"(리플레이\s*(버퍼)?\s*(를|을)?\s*(저장|따|남겨)|obs|OBS|오비에스|방송\s*(켜|꺼|시작|종료|끝|상태|중이|그만|중지|중단)|(송출|스트리밍|스트림)\s*(을|를|좀)?\s*(켜|꺼|시작|종료|끝|중지|중단|그만|멈춰)|녹화|장면|씬\s*(바꿔|전환|목록)|마이크\s*(꺼|켜|음소거))")
+_OBS = re.compile(r"((마이크|데스크톱\s*오디오|게임\s*소리|게임\s*사운드|브금|bgm|BGM)\s*(볼륨|소리|음량)?\s*(을|를|좀)?\s*(\d{1,3}\s*(%|퍼센트)?\s*(으로|로)|줄여|낮춰|작게|내려|키워|올려|크게|높여)|^\s*(대기|시작|종료|엔딩|오프닝|휴식|쉬는\s*시간|잡담|게임|브레이크|잠시만)\s*화면\s*(으로|로)?\s*(좀\s*)?(바꿔|전환|넘겨|띄워|틀어|돌려)?\S*\s*$|리플레이\s*(버퍼)?\s*(를|을)?\s*(저장|따|남겨)|obs|OBS|오비에스|방송\s*(켜|꺼|시작|종료|끝|상태|중이|그만|중지|중단)|(송출|스트리밍|스트림)\s*(을|를|좀)?\s*(켜|꺼|시작|종료|끝|중지|중단|그만|멈춰)|녹화|장면|씬\s*(바꿔|전환|목록)|마이크\s*(꺼|켜|음소거))")
 _NEWS = re.compile(r"(뉴스|소식|헤드라인|기사)")
 _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)?(페이지|사이트|글|기사|문서|화면\s*글)\s*(을|를)?\s*(요약|번역|정리|읽어|설명)")
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
@@ -69,7 +69,7 @@ _LIVESET = re.compile(r"(방송|라이브|치지직)\s*(의\s*)?(제목|타이�
 _WOL = re.compile(r"(원격\s*(으로)?\s*(켜|부팅)|wol|웨이크\s*온\s*랜|(PC|피씨|컴퓨터|컴|서버)\s*(좀\s*)?(원격으로\s*)?켜\s*줘)", re.I)
 _CHAT_SEND = re.compile(r"(채팅\s*(창|방)?\s*(에|으로|에다)\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|쳐|올려|써)\s*줘?)")
 _CHAT_NOTICE = re.compile(r"(채팅\s*(창\s*)?공지|공지\s*(채팅|로\s*고정))\S*\s*(?:올려|등록|걸어|고정|해)\S*\s*(?:줘)?\s*[:：]?\s*(.*)$")
-_CHAT_SET = re.compile(r"(슬로우\s*모드|저속\s*모드|팔로워\s*(만|전용)|구독자\s*(만|전용)|매니저\s*(만|전용)|이모(티콘|지)\s*(만|모드)|채팅\s*설정|본인\s*인증)")
+_CHAT_SET = re.compile(r"(채팅\s*(창\s*)?(을|좀)?\s*(얼려|얼리|녹여)|슬로우\s*모드|저속\s*모드|팔로워\s*(만|전용)|구독자\s*(만|전용)|매니저\s*(만|전용)|이모(티콘|지)\s*(만|모드)|채팅\s*설정|본인\s*인증)")
 _DISCORD_POST = re.compile(r"디스코드\S*\s*(공지\S*\s*)?(채널\S*\s*)?(에|에다|으로|로)?\s*")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
@@ -150,11 +150,11 @@ def find_path(t: str, file: bool = False):
 _ORGANIZE = re.compile(r"(다운로드|내려받은|받은\s*파일)\S*\s*(폴더\S*)?\s*(정리|치워|분류)|정리\s*되돌려|정리한\s*거\s*되돌")
 _EVENING = re.compile(r"(하루\s*(정리|마무리|요약|결산)|오늘\s*하루\s*어땠)")
 _FOCUS = re.compile(r"(뽀모도로|집중\s*(모드|시간|타이머|시작|그만|끝|몇|남)|\d+\s*분\s*(동안\s*)?집중)")
-_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트|통계)|(오늘\s*)?방송\s*(어땠|몇\s*시간|몇\s*분|얼마나)|방송\s*(을|은)?\s*(몇\s*시간|몇\s*분|얼마나\s*오래)\s*(했|켰)|방송\s*(켠\s*지|시작한\s*지)\s*(얼마|몇))")
+_SREPORT = re.compile(r"(방송\s*(요약|정리|보고|결산|리포트|통계)|(오늘\s*)?방송\s*(어땠|몇\s*시간|몇\s*분|얼마나)|방송\s*(을|은)?\s*(몇\s*시간|몇\s*분|얼마나\s*오래)\s*(했|켰)|방송\s*(켠\s*지|시작한\s*지)\s*(얼마|몇)|방송\s*(시간|한\s*지)\s*(이|은)?\s*(얼마|몇)|방송\s*몇\s*(시간|분)\s*째)")
 _MC = re.compile(r"((마크|마인크래프트)\s*서버|rcon)", re.I)
 _GAME = re.compile(r"(게임\s*모드|이건\s*게임|이거\s*게임|게임\s*(중|하는\s*중)\s*(아니|이야|이에요))")
 _OVERLAY = re.compile(r"(구석\s*(자비스\s*)?표시|화면\s*위\s*(자비스\s*)?표시|자비스\s*표시|오버레이)")
-_HL = re.compile(r"(세로\s*클립|쇼츠\s*(만들|잘라|뽑)|숏츠\s*(만들|잘라|뽑)|하이라이트|명장면|여기\s*(클립|표시|체크)|클립\s*(따|표시|남겨)|^(방금|지금|이거|이\s*장면)\s*(거|것|장면)?\s*(클립|표시)\s*(해\s*줘|해줘|해|좀)?\s*$)")
+_HL = re.compile(r"(세로\s*클립|쇼츠\s*(만들|잘라|뽑)|숏츠\s*(만들|잘라|뽑)|하이라이트|명장면|여기\s*(클립|표시|체크)|클립\s*(따|표시|남겨)|^\s*클립\s*(하나\s*)?(좀\s*)?(만들어|따|떠|남겨)|^(방금|지금|이거|이\s*장면)\s*(거|것|장면)?\s*(클립|표시)\s*(해\s*줘|해줘|해|좀)?\s*$)")
 _YT = re.compile(r"(유튜브|유튭|youtube)\s*(라이브|채팅|챗|방송)|슈퍼\s*챗|슈챗", re.I)
 _DISCORD = re.compile(r"(디스코드|디코)")
 _SNAP = re.compile(r"(화면|스크린\s*샷|스샷|캡처|캡쳐)\s*(을|를)?\s*(저장|찍어|남겨|기록|캡처|캡쳐)|"
@@ -496,6 +496,23 @@ def todo_args(t: str) -> dict:
 def obs_args(t: str) -> dict | None:
     if re.search(r"(방송|스트림|송출|스트리밍|녹화)", t) and re.search(r"(끝났|꺼졌|켜졌|시작했|시작됐|종료했|종료됐|껐|켰|켜져\s*있|꺼져\s*있|되고\s*있|나가고\s*있)", t):
         return {"op": "status"}   # '방송 끝났어?': 상태만 봄 (전에는 방송을 끄려 했음)
+    m = re.search(r"(마이크|데스크톱\s*오디오|게임\s*소리|게임\s*사운드|브금|bgm|BGM)\s*(볼륨|소리|음량)?\s*(을|를|좀)?\s*(?:(\d{1,3})\s*(%|퍼센트)?\s*(?:으로|로)|(줄여|낮춰|작게|내려|키워|올려|크게|높여))", t)
+    if m and not re.search(r"(꺼|켜|음소거)", t):   # '마이크 볼륨 줄여': OBS 그 소리만 (전에는 컴퓨터 전체 볼륨을 줄였음)
+        name = re.sub(r"\s+", " ", m.group(1))
+        name = {"게임 사운드": "게임 소리", "bgm": "브금", "BGM": "브금"}.get(name, name)
+        if m.group(4):
+            return {"op": "volume", "input": name, "percent": max(0, min(100, int(m.group(4))))}
+        return {"op": "volume", "input": name, "step_db": -3.0 if re.match(r"(줄여|낮춰|작게|내려)", m.group(6)) else 3.0}
+    if "녹화" in t:   # '방송 녹화 시작'은 녹화 (전에는 방송을 시작하려 했음)
+        if re.search(r"(중이|하고\s*있|되고\s*있|상태)", t):
+            return {"op": "status"}
+        if re.search(r"(시작|켜|해줘|해)", t) and not re.search(r"(꺼|끄|종료|끝|멈춰|중지|그만)", t):
+            return {"op": "start_record"}
+        if re.search(r"(꺼|끄|종료|끝|멈춰|중지|그만)", t):
+            return {"op": "stop_record"}
+    m = re.search(r"^\s*(대기|시작|종료|엔딩|오프닝|휴식|쉬는\s*시간|잡담|게임|브레이크|잠시만)\s*화면\s*(?:으로|로)?\s*(?:좀\s*)?(바꿔|전환|넘겨|띄워|틀어|돌려)?\S*\s*$", t)
+    if m and (m.group(2) or re.search(r"(으로|로)\s*$", t)):   # '대기 화면 띄워', '게임 화면으로': OBS 장면 (전에는 프로그램을 열거나 화면을 읽었음)
+        return {"op": "scene", "name": m.group(1)}
     if re.search(r"(방송|스트림|송출|스트리밍)", t):
         if re.search(r"(켜|시작|틀어)", t) and not re.search(r"(그만|중지|중단)", t):
             return {"op": "start_stream"}
@@ -1579,6 +1596,17 @@ def _english(t: str) -> str:
     return t
 
 
+_STREAM_SUBJ = r"(방송|녹화|스트림|스트리밍|송출|뱅온|라이브)"
+
+
+def stream_when(t: str) -> bool:
+    """'방송 끝나면 …', '방송 종료 5분 전에 …', '방송 끝나고 10분 뒤에 …': 방송이 언제 끝날지 몰라 그때 할 일은 못 함 (방송을 켜거나 끄지 않음)."""
+    if re.search(r"\d{1,2}\s*시(?!간)|\d{1,2}:\d{2}", t):
+        return False
+    return bool(re.search(_STREAM_SUBJ + r"\s*(을|를|이|가)?\s*(종료|끝|끄|꺼지|켜|켜지|시작|마치|마무리)\S*?\s*(\d+\s*(분|시간)\s*)?(전에?|직전|후에?|뒤에?|면|때)(?=\s|$)", t)
+                or re.search(_STREAM_SUBJ + r"\s*(이|가)?\s*(끝나|종료되|꺼지|켜지|시작되|마치)고\s", t))
+
+
 _LEAVE = r"(?:나\s*)?(?:이제\s*)?(?:잘게요?|잘래|잔다|자러\s*갈게요?|나갈게요?|나간다|나갈래|출근할게요?|외출할게요?|씻을게요?)\s*[.!~]*\s*$"
 
 
@@ -2288,6 +2316,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             return out
     if _CHAT_SET.search(t) and re.search(r"(채팅|슬로우|저속|팔로워|구독자|매니저|이모)", t):
         a = {"op": "settings"}
+        if re.search(r"채팅\s*(창\s*)?(을|좀)?\s*(얼려|얼리|녹여)", t):   # '채팅 얼려': 매니저만 채팅 (바꾸기 전에 물음)
+            out.update(intent="chzzk_chat", args={"op": "set", "chatAvailableGroup": "ALL" if re.search(r"(풀|녹|해제|그만)", t) else "MANAGER"})
+            return out
         if re.search(r"(켜|걸어|해\s*줘|바꿔|로\s*해|설정해|만\s*하게|만\s*쓰게)", t) and not re.search(r"(보여|뭐|어때|알려)", t):
             off = bool(re.search(r"(꺼|풀어|해제|없애)", t))
             if re.search(r"(슬로우|저속)", t):
@@ -2313,7 +2344,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="chzzk_chat", args=a)
         return out
     if _LIVESET.search(t) and not re.search(r"(일정|공지|요약)", t) and (not re.search(r"채팅", t) or re.search(r"카테고리", t)):   # 카테고리 저스트 채팅
-        m = re.search(r"(제목|타이틀|카테고리|태그)\S*\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|변경|설정|해\s*줘|정해)", t)
+        m = re.search(r"(제목|타이틀|카테고리|태그)\S*\s*[\"'“‘]?(.+?)[\"'”’]?\s*(?:으로|로)\s*(?:좀\s*)?(?:(?:바꿔|변경|설정|해\s*줘|정해)|$)", t)   # '방송 카테고리 마인크래프트로'도 바꾸기 (바꾸기 전에 물음)
         what = re.search(r"(제목|타이틀|카테고리|태그)", t).group(1)
         key = {"제목": "title", "타이틀": "title", "카테고리": "category", "태그": "tags"}[what]
         m2 = re.search(r"(제목|타이틀|카테고리|태그)\s*(을|를)?\s*(좀\s*)?(바꿔\s*줘|바꿔줘|바꿔|변경해\s*줘|변경해줘)\s*[:：]?\s*[\"'“‘]?(.+?)[\"'”’]?\s*(으로|로)?$", t)
@@ -2762,7 +2793,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(지금\s*바로\s*|당장\s*)?(시스템\s*종료|컴퓨터\s*종료|종료)\s*(해\s*줘|해줘|해)?", s) and not re.search(r"(프로그램|창|앱)", s):
         out.update(intent="system", args={"op": "shutdown", "minutes": 1})   # '시스템 종료': 늘 먼저 물음
         return out
-    if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(몇\s*명|얼마|몇)", t):
+    if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(몇\s*명|얼마|몇)|^\s*(지금|현재|방송에)?\s*몇\s*명\s*(이나|이|정도)?\s*(보고|시청|들어와|와\s*있)", t):
         out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
         return out
     if _MC.search(t) or re.match(r"^(마크|마인크래프트)\s*(서버\s*)?(의\s*)?(날씨|시간)", t) \
@@ -2897,6 +2928,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _TODO.search(t) and not re.search(r"(일정|캘린더)", t):
         out.update(intent="todo", args=todo_args(t))
         return out
+    if stream_when(t):
+        out.update(intent="notyet", args={"say": "방송이 언제 시작하고 끝날지는 제가 미리 알 수 없어서, 그때에 맞춰 하는 건 아직 못 해요. 지금은 아무것도 하지 않았어요. "
+                                                 "'10시 50분에 알려줘'처럼 시각으로 말씀해 주시면 그때 알려 드려요."})
+        return out   # '방송 종료 5분 전에 알려줘', '방송 끝나면 공지 올려': 전에는 방송을 끄려 했음
     ob = obs_args(t) if _OBS.search(t) else None
     if ob is not None:
         out.update(intent="obs", args=ob)

@@ -5983,12 +5983,14 @@ class Thinker:
         gate = {"scene": ("obs_scene", f"OBS 장면을 '{a.get('name', '')}'(으)로 바꿀게요"),
                 "start_record": ("obs_record", "OBS 녹화 시작"), "stop_record": ("obs_record", "OBS 녹화 끝내기"),
                 "mute": ("obs_mute", f"OBS '{a.get('input', '')}' 소리 {'켜기' if a.get('want') == 'on' else '끄기' if a.get('want') == 'off' else '켜기/끄기'}"),
+                "volume": ("obs_mute", f"OBS '{a.get('input', '')}' 소리를 " + (f"{a['percent']}%로" if a.get("percent") is not None else ("줄일게요" if (a.get("step_db") or 0) < 0 else "키울게요"))),
                 "start_stream": ("obs_stream", "OBS 방송을 시작할까요? 시청자에게 바로 보여요."),
                 "stop_stream": ("obs_stream", "OBS 방송을 끝낼까요?")}.get(op)
         if gate and not self.gate.allow(*gate):
             return Outcome(False, "알겠어요, OBS 는 그대로 둘게요.")
         try:
-            r = obs.call(op=op, name=a.get("name", ""), input=a.get("input", ""), **({"want": a["want"]} if a.get("want") else {}))
+            r = obs.call(op=op, name=a.get("name", ""), input=a.get("input", ""), **({"want": a["want"]} if a.get("want") else {}),
+                         **({"percent": a["percent"]} if a.get("percent") is not None else {}), **({"step_db": a["step_db"]} if a.get("step_db") else {}))
         except Exception as e:
             if op == "save_replay":
                 return Outcome(False, f"리플레이를 저장하지 못했어요. OBS 에서 리플레이 버퍼가 켜져 있어야 해요 (설정 > 출력 > 리플레이 버퍼): {e}")
@@ -6008,6 +6010,12 @@ class Thinker:
             return Outcome(True, f"장면을 '{r['scene']}'(으)로 바꿨어요.")
         if op == "mute":
             return Outcome(True, f"'{r['input']}' 소리를 {'껐어요' if r['muted'] else '켰어요'}.")
+        if op == "volume":
+            if "percent" in r:
+                return Outcome(True, f"OBS '{r['input']}' 소리를 {r['percent']}%로 맞췄어요.")
+            if r["db"] == r["was"]:
+                return Outcome(True, f"OBS '{r['input']}' 소리는 이미 {'가장 커요 (0 dB)' if r['db'] >= 0 else '가장 작아요'}. 그대로 뒀어요.")
+            return Outcome(True, f"OBS '{r['input']}' 소리를 {r['was']} dB에서 {r['db']} dB로 {'줄였어요' if r['db'] < r['was'] else '키웠어요'}.")
         done = {"start_stream": "방송을 시작했어요.", "stop_stream": "방송을 끝냈어요.", "start_record": "녹화를 시작했어요.",
                 "stop_record": "녹화를 끝냈어요." + (f" 파일: {r['outputPath']}" if r.get("outputPath") else "")}
         return Outcome(True, done.get(op, "했어요."))

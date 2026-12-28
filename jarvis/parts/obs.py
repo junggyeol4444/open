@@ -4,7 +4,8 @@
 - 인증: 서버 Hello 의 salt·challenge 로 base64(sha256(base64(sha256(비밀번호+salt)) + challenge)) (protocol.md)
 - 메시지: Identify(op 1, rpcVersion 1) -> Identified(op 2), Request(op 6) -> RequestResponse(op 7)
 - 쓰는 요청: GetSceneList, SetCurrentProgramScene, GetStreamStatus, StartStream, StopStream,
-  GetRecordStatus, StartRecord, StopRecord, GetInputList, ToggleInputMute
+  GetRecordStatus, StartRecord, StopRecord, GetInputList, ToggleInputMute, SetInputMute, SaveReplayBuffer,
+  GetInputVolume·SetInputVolume (inputVolumeDb -100~26, inputVolumeMul 0~20 — protocol.md. 여기서는 0 dB·100% 를 넘기지 않음)
 - 비밀번호는 SecretStore("obs:password") 에만 둔다.
 웹소켓 라이브러리: websocket-client (Apache-2.0)
 """
@@ -128,7 +129,7 @@ class ObsControl(Part):
     def client(self) -> ObsClient:
         return ObsClient(self.config.connect.obs_url, self._password(), connect=self._connect)
 
-    def _call(self, op: str = "status", name: str = "", input: str = "", want: str = "") -> dict:
+    def _call(self, op: str = "status", name: str = "", input: str = "", want: str = "", percent=None, step_db=None) -> dict:
         c = self.client()
         try:
             if op == "status":
@@ -164,13 +165,23 @@ class ObsControl(Part):
                 rtype = {"start_stream": "StartStream", "stop_stream": "StopStream",
                          "start_record": "StartRecord", "stop_record": "StopRecord"}[op]
                 return {"done": op, **c.request(rtype)}
-            if op == "mute":
+            if op in ("mute", "volume"):
                 inputs = [i.get("inputName", "") for i in c.request("GetInputList").get("inputs", [])]
-                alias = {"마이크": ["mic", "마이크", "Mic/Aux"], "데스크톱 오디오": ["desktop", "데스크톱"], "게임 소리": ["game", "게임"]}
+                alias = {"마이크": ["mic", "마이크", "Mic/Aux"], "데스크톱 오디오": ["desktop", "데스크톱"], "게임 소리": ["game", "게임"],
+                         "브금": ["bgm", "브금", "music", "음악"]}
                 keys = alias.get(input.replace("  ", " "), [input])
                 got = next((n for n in inputs for k in keys if k.lower() in n.lower()), None)
                 if got is None:
                     return {"error": f"'{input}' 소리를 못 찾았어요. 소리: {', '.join(inputs)}"}
+                if op == "volume":   # '마이크 볼륨 줄여': 그 소리만 (전에는 컴퓨터 전체 소리를 줄였음)
+                    if percent is not None:
+                        mul = max(0.0, min(1.0, float(percent) / 100))
+                        c.request("SetInputVolume", {"inputName": got, "inputVolumeMul": mul})
+                        return {"input": got, "percent": round(mul * 100)}
+                    cur = float(c.request("GetInputVolume", {"inputName": got}).get("inputVolumeDb", 0.0))
+                    new = max(-100.0, min(0.0, cur + float(step_db or 0)))
+                    c.request("SetInputVolume", {"inputName": got, "inputVolumeDb": new})
+                    return {"input": got, "db": round(new, 1), "was": round(cur, 1)}
                 if want in ("on", "off"):   # SetInputMute: 켜기·끄기를 정해서 (obs-websocket 5 요청)
                     c.request("SetInputMute", {"inputName": got, "inputMuted": want == "off"})
                     return {"input": got, "muted": want == "off"}

@@ -117,6 +117,10 @@ def split_rules(text: str) -> list[str]:
     text = _space(text)
     if _TEACH.match(text.strip()):
         return []   # '퇴근이라고 하면 불 끄고 에어컨 꺼': 지금 할 여러 일이 아니라 가르치는 말 (전에는 바로 껐음)
+    from jarvis.mind.understand import stream_when
+
+    if stream_when(text):
+        return []   # '방송 끝나고 10분 뒤에 불 꺼줘': 방송이 끝나는 때에 할 일이라 나누지 않음 (전에는 방송부터 끄려 했음)
     pair = _info_pair(text)
     if pair and all(rule_understand(p)["intent"] not in ("chat", "feedback") for p in pair):
         return pair
@@ -188,6 +192,10 @@ def looks_multi(text: str) -> bool:
     text = _space(text)
     if re.search(r"루틴\S*\s*(만들|저장|등록|추가|정해)\S*(\s*[:：]|\s)", text):
         return False   # '아침 루틴 만들어줘: 불 켜고 날씨 알려줘'는 루틴 하나 (단계는 루틴이 나눔)
+    from jarvis.mind.understand import stream_when
+
+    if stream_when(text):
+        return False
     if _info_pair(text):
         return True   # '오늘 일정이랑 날씨 알려줘'
     if re.search(r"(열|켜)(고|어서|서)\s+[\d.,]+\s*(더하기|빼기|곱하기|나누기|[+\-*/x×÷])\s*[\d.,]+", text):
