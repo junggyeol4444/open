@@ -1391,6 +1391,9 @@ def home_args(t: str) -> dict | None:
         return {"op": "list", "on_only": True}   # '집에 켜진 거 뭐야', '지금 켜져 있는 기기 뭐 있어'
     if re.search(r"(기기|스마트홈|집\s*안)\s*(목록|상태|뭐|어때)", t):
         return {"op": "list"}
+    mb_ = re.fullmatch(r"((거실|안방|큰방|작은방|부엌|주방|화장실|욕실|현관|침실|서재|베란다|아이방)\s*)?(불|조명|전등|스탠드|무드등|에어컨|선풍기|가습기|제습기|공기\s*청정기|보일러|히터|커튼|블라인드|창문|티비|tv|도어락|현관문)\s*(은|는|좀)?\s*\??", t.strip().rstrip(".!~ "), re.I)
+    if mb_:   # '에어컨', '거실 불'만 말하면 상태만 봄 (켜거나 끄지 않음, 전에는 그냥 대화)
+        return {"op": "state", "device": re.sub(r"\s*(은|는|좀)$", "", t.strip().rstrip(".!~? ")).strip()}
     ms_ = re.fullmatch(r"(.{1,12}?)\s*(은|는|이|가)?\s*(지금\s*)?(돌아가|작동\s*중|작동해|돌고\s*있어|무슨\s*모드|어떤\s*모드|모드\s*뭐|상태\s*어때|상태\s*뭐)\S*\s*\??", t.strip().rstrip(".!"))
     if ms_ and any(w in ms_.group(1).lower() for ws in KIND_WORDS.values() for w in ws):   # '선풍기 돌아가?', '에어컨 무슨 모드야': 상태만 봄
         return {"op": "state", "device": ms_.group(1).strip()}

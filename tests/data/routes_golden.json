@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 802
+   "minutes": 785
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8915,6 +8915,35 @@
   "intent": "notyet",
   "args": {
    "say": "'다음 주 월요일 오전 10시 팀 회의 1시간' 일정을 넣을까요? 넣으려면 '다음 주 월요일 오전 10시 팀 회의 1시간 일정 추가해'라고 말씀해 주세요. 아직 넣지 않았어요."
+  }
+ },
+ "에어컨": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "에어컨"
+  }
+ },
+ "거실 불": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "거실 불"
+  }
+ },
+ "현관문": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "현관문"
+  }
+ },
+ "타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "타이머"
   }
  },
  "자비스": {

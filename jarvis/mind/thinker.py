@@ -5762,6 +5762,8 @@ class Thinker:
         if op == "add_at":
             w = parse_when(a.get("text") or text, dt_.now())
             if w is None or w.start is None:
+                if re.fullmatch(r"\s*타이머\s*(좀|하나)?\s*[?!.]?\s*", text):   # '타이머'만: 몇 분인지 물음
+                    return Outcome(False, "몇 분 타이머를 맞출까요? 예: '5분 타이머'. 맞춰 둔 것은 '타이머 목록'으로 볼 수 있어요.")
                 return Outcome(False, "몇 시에 울릴지 모르겠어요. 예: '내일 오전 7시 알람'")
             due = w.start.timestamp()
             if due <= now:
