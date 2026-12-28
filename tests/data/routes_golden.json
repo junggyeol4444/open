@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 295
+   "minutes": 260
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9533,6 +9533,69 @@
   "args": {
    "op": "hint",
    "say": "에어컨 바람 세기는 기기마다 달라서 바꾸지 못해요. '에어컨 온도 내려'처럼 온도로 말해 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "7시 10분 전에 깨워줘": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "오전 6시 50분에 깨워줘"
+  }
+ },
+ "주말 9시 알람": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekends:09:00",
+   "text": "알람이에요.",
+   "kind": "remind"
+  }
+ },
+ "7시 알람 꺼": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "7시",
+   "day": ""
+  }
+ },
+ "3분짜리 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 180,
+   "label": ""
+  }
+ },
+ "반 시간 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 1800,
+   "label": ""
+  }
+ },
+ "1분 타이머랑 2분 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "hint",
+   "say": "타이머는 한 번에 하나씩 맞춰요. '1분 타이머', '2분 타이머'처럼 따로 말씀해 주세요. 아무것도 맞추지 않았어요."
+  }
+ },
+ "내일 비어 있는 시간": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "내일 남는 시간": {
+  "intent": "free_time",
+  "args": {}
+ },
+ "매주 월요일 9시 회의 잡아": {
+  "intent": "notyet",
+  "args": {
+   "say": "반복 일정은 자비스가 캘린더에 넣지 못해요. 캘린더 앱에서 반복으로 만들어 주세요. 대신 '매주 월요일 9시 회의 알려줘'라고 하시면 그때마다 알려 드려요. 아무것도 넣지 않았어요."
   }
  },
  "자비스": {

@@ -73,7 +73,7 @@ _CHAT_SET = re.compile(r"(채팅\s*(창\s*)?(을|좀)?\s*(얼려|얼리|녹여)|
 _DISCORD_POST = re.compile(r"디스코드\S*\s*(공지\S*\s*)?(채널\S*\s*)?(에|에다|으로|로)?\s*")
 _QR = re.compile(r"(qr|큐알)\s*(코드)?\S*\s*(만들|뽑|생성|로\s*만)", re.I)
 _SCREEN_COPY = re.compile(r"화면\S*\s*(에\s*)?(있는\s*)?(글자|글|텍스트)\S*\s*(복사|따\s*줘|뽑아)")
-_FREE = re.compile(r"(빈\s*시간|비는\s*시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
+_FREE = re.compile(r"(빈\s*시간|비는\s*시간|비어\s*있는\s*시간|비어있는\s*시간|남는\s*시간|여유\s*(있는\s*)?시간|한가한\s*시간|시간\s*(비어|되는|돼|있어)|언제\s*(시간|비어))")
 _PWATCH = re.compile(r"(바뀌면|달라지면|업데이트\s*되면|새\s*글\s*올라오면|변경되면)\s*(알려|말해)|(페이지|사이트)\S*\s*(지켜|감시)\S*")
 _CONVERT = re.compile(r"(mp3|wav|m4a|jpg|jpeg|png|webp)\s*(파일)?\s*(으로|로)\s*(바꿔|변환|만들어|뽑아)", re.I)
 _BACKUP = re.compile(r"(프로젝트|폴더|플러그인|코드)\S*\s*(\S+\s*)?백업|백업\s*(해|떠|만들)")
@@ -867,12 +867,17 @@ def timer_args(t: str) -> dict:
             label = ""
         day = "tomorrow" if re.match(r"^내일", t.strip()) else ("today" if re.match(r"^오늘", t.strip()) else "")
         return {"op": "cancel", "number": int(m.group(1)) if m else 0, "all": bool(re.search(r"(다|전부|모두|모든)", t)), "label": label, "day": day}
+    if len(re.findall(r"타이머", t)) >= 2 or re.search(r"타이머\s*(두|세|네|\d+)\s*(개|번)", t):
+        return {"op": "hint", "say": "타이머는 한 번에 하나씩 맞춰요. '1분 타이머', '2분 타이머'처럼 따로 말씀해 주세요. 아무것도 맞추지 않았어요."}   # '1분 타이머랑 2분 타이머' (전에는 3분 하나를 맞췄음)
+    t = re.sub(r"(?<![가-힣])반\s*시간", "30분", t)   # '반 시간 타이머' = 30분
     secs = 0
     for n, unit in _DUR.findall(t):
         secs += int(n) * {"시간": 3600, "분": 60, "초": 1}[unit]
-    label = re.sub(r"(\d+\s*(시간|분|초)\s*(뒤|후)?\s*(에)?|타이머|알람|맞춰\S*|설정\S*|추가\S*|등록\S*|넣어\S*|잡아\S*|해\s*줘|켜\S*|깨워\S*|모닝콜|"
+    label = re.sub(r"(\d+\s*(시간|분|초)\s*(짜리|만|동안)?\s*(뒤|후)?\s*(에)?|타이머|알람|맞춰\S*|설정\S*|추가\S*|등록\S*|넣어\S*|잡아\S*|해\s*줘|켜\S*|깨워\S*|모닝콜|"
                    r"오전|오후|아침|저녁|밤|새벽|내일|오늘|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|에\s*$)", " ", t)
-    label = re.sub(r"\s*에$", "", re.sub(r"\s+", " ", label).strip(" .,")).strip(" .,")   # 끝의 '에'만 (전에는 '에어컨'의 '에'까지 뺐음)
+    label = re.sub(r"\s*에$", "", re.sub(r"\s+", " ", label).strip(" .,")).strip(" .,")
+    if re.fullmatch(r"(으로|로|전|까지|에|쯤|정도|주말|평일|에는|엔|반|짜리|만|동안|다시|하나|한\s*개)?", label):
+        label = ""   # '알람 7시로 맞춰줘'의 '로', '7시까지 깨워줘'의 '까지'는 이름이 아님   # 끝의 '에'만 (전에는 '에어컨'의 '에'까지 뺐음)
     if secs and re.search(r"(타이머|뒤|후)", t) and not re.search(r"\d{1,2}\s*시(?!간)", t):
         return {"op": "add", "seconds": secs, "label": label}
     return {"op": "add_at", "label": label, "text": t}
@@ -1771,6 +1776,8 @@ def _casual(t: str) -> str:
         t = re.sub(r"은은하게", "어둡게", t)   # '안방 불 은은하게' (전에는 대화로 갔음)   # 화면 색 (집 '라이트' 조명이 아님)
     t = re.sub(r"^(거기서|여기서|거기에서)\s+(?=\S+\s*(열어|들어가|켜|검색|찾아))", "", t)
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
+    t = re.sub(r"(?<!\d)(\d{1,2})\s*시\s*(\d{1,2})\s*분\s*전(에)?(?=\s*(까지\s*)?(\S*\s*)?(알람|깨워|모닝콜|알려|불러))",
+               lambda m: ("오전 " if int(m.group(1)) == 7 and not re.search(r"(오전|오후|아침|저녁|밤|새벽|낮)\s*$", m.string[:m.start()]) else "") + (lambda tot: f"{(tot // 60 - 1) % 12 + 1}시 {tot % 60}분{m.group(3) or ''}" if tot % 60 else f"{(tot // 60 - 1) % 12 + 1}시{m.group(3) or ''}")((int(m.group(1)) % 12 or 12) * 60 - int(m.group(2))) if 0 < int(m.group(2)) < 60 else m.group(0), t)   # '7시 10분 전에 깨워줘' = 6시 50분 (전에는 7시 10분에 맞췄음)
     t = re.sub(r"(?<![가-힣])평일\s*마다", "평일", t)   # '평일마다 7시 알람' (전에는 한 번만 맞췄음)
     if re.search(r"(알람|깨워|알려|모닝콜)", t):
         t = re.sub(r"(?<![가-힣])(주말\s*(빼고|제외하고|말고|은\s*빼고)|월요일\s*(부터|에서)\s*금요일\s*까지|월\s*~\s*금)\s*", "평일 ", t)
@@ -2294,6 +2301,12 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     from jarvis.mind.schedule import parse as parse_schedule
 
     sch = parse_schedule(t)
+    if sch and sch.get("kind") in ("remind", "task") and re.search(r"(잡아|넣어|추가해|추가\s*해|등록해|등록\s*해|만들어)\S*\s*[.!]?\s*$", t) \
+            and not re.search(r"(알려|알림|깨워|말해|불러|백업|할\s*일|메모|타이머|알람|장보기|목록|폴더|파일)", t) \
+            and (re.search(r"(일정|약속|회의|미팅|모임|면접|수업|스케줄|레슨|진료|예약)", t) or re.search(r"(잡아|넣어)\S*\s*[.!]?\s*$", t)):
+        what = re.sub(r"\s*(일정\s*)?(을|를)?\s*(좀\s*)?(잡아|넣어|추가해|추가\s*해|등록해|등록\s*해|만들어)\S*\s*[.!]?\s*$", "", sch["text"]).strip() or "일정"
+        out.update(intent="notyet", args={"say": f"반복 일정은 자비스가 캘린더에 넣지 못해요. 캘린더 앱에서 반복으로 만들어 주세요. 대신 '{(t[:t.find(sch['text'])] if t.find(sch['text']) > 0 else '').strip()} {what} 알려줘'라고 하시면 그때마다 알려 드려요. 아무것도 넣지 않았어요."})
+        return out   # '매주 월요일 9시 회의 잡아' (전에는 '회의 잡아'라는 말을 알림으로 맞췄음)
     if sch:
         if sch.get("kind") == "remind" and (_CAL.search(t) or _MAIL.search(t)) and re.search(r"알려\s*(줘|주세요|줄래)?\s*$", t) \
                 and re.match(r"^\s*(오늘|내일|그날|새|안\s*읽은)?\s*(일정|스케줄|메일|이메일)", sch["text"]):

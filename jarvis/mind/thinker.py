@@ -5727,6 +5727,8 @@ class Thinker:
         if not a.get("op"):
             a = timer_args(text)
         op, now = a["op"], time.time()
+        if op == "hint":   # '1분 타이머랑 2분 타이머': 맞추지 않고 말만
+            return Outcome(False, a["say"])
         if op == "device_timer_hint":
             dv_ = str(a.get("device") or "기기")
             ob_ = "을" if dv_ and "가" <= dv_[-1] <= "힣" and (ord(dv_[-1]) - 0xAC00) % 28 else "를"
@@ -5842,6 +5844,22 @@ class Thinker:
         if op == "cancel" and a.get("label"):   # '라면 타이머 꺼', '물 알림 그만': 그 이름이 든 것만 (전에는 다른 타이머를 껐음)
             lab = str(a["label"])
             hit = [r for r in rows if lab in r[2]]
+            tm_ = re.fullmatch(r"(오전|오후|아침|저녁|밤|새벽|낮)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?\s*(에|에\s*맞춘|짜리)?", lab.strip())
+            if not hit and tm_:   # '7시 알람 꺼': 이름이 아니라 울릴 시각으로 찾음 (전에는 '7시'라는 이름을 찾아 못 껐음)
+                h_, mi_ = int(tm_.group(2)) % 24, (30 if tm_.group(4) else int(tm_.group(3) or 0))
+                hs_ = {h_ + 12} if tm_.group(1) in ("오후", "저녁", "밤") and h_ < 12 else {h_} if tm_.group(1) else {h_ % 12, h_ % 12 + 12}
+                hit = [r for r in rows if dt_.fromtimestamp(r[1]).hour in hs_ and dt_.fromtimestamp(r[1]).minute == mi_]
+                if len({dt_.fromtimestamp(r[1]).hour for r in hit}) > 1:
+                    return Outcome(False, f"그 시각 알람이 오전·오후에 다 있어요. '오전 {h_ % 12}시 알람 꺼'처럼 말해 주세요. 아무것도 끄지 않았어요.")
+                if not hit:
+                    sch_ = [r for r in self.memory.schedules() if any(str(r[3]).endswith(f":{hh:02d}:{mi_:02d}") for hh in hs_)]
+                    if len(sch_) == 1:
+                        from jarvis.mind.schedule import describe
+
+                        self.memory.stop_schedule(sch_[0][0])
+                        return Outcome(True, f"{sch_[0][0]}번 반복 예약을 껐어요: {describe(sch_[0][3])} '{sch_[0][2]}'")
+                    if len(sch_) > 1:
+                        return Outcome(False, f"그 시각 반복 예약이 {len(sch_)}개예요. '예약 뭐 있어'로 보고 '1번 예약 취소'처럼 말해 주세요.")
             if hit:
                 for rid, _, _ in hit:
                     self.memory.cancel_reminder(rid)
