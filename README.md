@@ -527,6 +527,7 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 | "잠깐 불 꺼줘", "일단 에어컨 켜줘", "금방 불 꺼줘", "잠깐 음악 꺼", "창문 닫아" | 앞의 '잠깐·일단·우선·빨리'는 빼고 지금 함 (전에는 '잠깐 불'이라는 기기를 찾았고 '잠깐 음악' 프로그램을 닫으려 했음). '창문'은 집 기기이고 열고 닫기 전에 물음 ('창 닫아'는 지금 창). `python -m pytest tests/test_jarvis_more199.py` |
 | 집 기기 이름이 영어일 때 ("Living Room Light", "Bedroom Lamp", "Fan Plug") "거실 불 꺼", "안방 불 켜", "선풍기 꺼" | 영어 방 이름(living room·bedroom·kitchen·bathroom…)도 같은 방으로 보고 그 기기만 고름 (전에는 불 셋을 다 골라 되물었음). '선풍기'로 'Fan Plug'도 찾음. `python tests/tools/home_name_fuzz.py` (131개), `python -m pytest tests/test_jarvis_more199.py` |
 | "마크 접속자", "steve 킥해", "steve 밴해", "steve op 줘", "steve 게임모드 크리에이티브", "마크 난이도 하드", "마크 서버 저장해", "마크 로그 보여줘" | '마크 서버'라고 하지 않아도 마크 닉네임(영문·숫자·_ 3~16자)과 킥·밴·op·게임모드 말이면 마크 명령으로 알아들음 (전에는 그냥 대화, 게임모드는 자비스 게임 모드로 갔음). 서버를 바꾸는 명령(kick·ban·op·gamemode·difficulty·save-all)은 보내기 전에 늘 물음. `python -m pytest tests/test_jarvis_more200.py` |
+| "회의 장소 어디야", "치과 위치 어디야", "내일 3시 치과", "다음 주 월요일 오전 10시 팀 회의 1시간" | 장소를 물으면 그 일정을 찾아 장소를 보여 주고, 적혀 있지 않으면 그렇다고 말함 (전에는 '회의 장소'라는 일정을 찾았음). 날짜·시각·제목만 말하고 시키는 말이 없으면 넣지 않고 넣을지 물음 (전에는 그냥 대화). `python -m pytest tests/test_jarvis_more201.py` |
 | `python tests/tools/run_all.py` | 섞어 보기 도구를 모두 돌리고 틀린 것이 있는 도구만 표시함 (일부만 돌려서 다른 곳이 깨진 걸 놓친 적이 있어서 만듦) |
 | "자비스", "야", 빈 말, "ㅇㅇ", "ㅋㅋㅋ", "hello", "thanks" | 언어 부품 없이도 짧게 답함 (빈 말은 기록하지 않음) |
 | (음성) 대답 뒤 6초 안에 이어서 말하기 | "자비스" 없이 이어서 대화. 말하는 중 끼어들면 그 말을 다음 부탁으로. "그만", "고마워"면 끝 |

@@ -2329,7 +2329,8 @@ class Thinker:
                 mins = int((s - now).total_seconds() // 60)
                 left = "지금 진행 중이에요" if mins < 0 else (f"{mins}분 남았어요" if mins < 120 else (f"{mins // 60}시간 {mins % 60}분 남았어요" if mins < 2880 else f"{mins // 1440}일 남았어요"))
                 return Outcome(True, f"'{word}' 일정까지 {left}: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + err)
-            return Outcome(True, f"'{word}' 일정: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + more + err)
+            nowhere = " (장소는 일정에 적혀 있지 않아요)" if not e.get("location") and re.search(r"(어디|장소|위치)", text) else ""   # '회의 장소 어디야'
+            return Outcome(True, f"'{word}' 일정: {when} {e['title']}" + (f" @{e['location']}" if e.get("location") else "") + nowhere + more + err)
         if a["op"] == "next":
             from datetime import datetime as dt_, timedelta as td_
 

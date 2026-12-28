@@ -972,6 +972,7 @@ def find_word(t: str) -> str | None:
     if not m:
         return None
     word = re.sub(r"^((오늘|내일|낼|모레|글피|이번\s*주|다음\s*주|담주|이번\s*달|다음\s*달|[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(에|에는)?\s*)+", "", m.group(1).strip()).strip()
+    word = re.sub(r"(?:\s+의)?\s+(장소|위치|자리)$", "", word).strip()   # '회의 장소 어디야' -> '회의' (장소는 일정에 적힌 곳을 보여 줌)
     if not (m.group(2) or s.startswith("다음") or re.search(r"(회의|미팅|약속|진료|병원|치과|면접|수업|회식|송년회|신년회|모임|파티|결혼식|미용실|공연|콘서트|발표|세미나|강의)", word)):
         return None   # '생일 언제야' 같은 건 일정 찾기가 아님
     if not word or re.fullmatch(_FIND_STOP, word) or re.search(r"(끝나|시작|마감|추석|설날|크리스마스|성탄)", word) or len(word) > 15:
@@ -3204,6 +3205,12 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             and re.search(r"(회의|미팅|약속|면접|수업|진료|치과|병원|상담|일정|점심|저녁)", t) and not re.search(r"\d+\s*(분|시간)", t):
         out.update(intent="calendar", args=calendar_args(t))   # '회의 다음에 뭐 있어': 그 일정 바로 다음 일정 (전에는 대화로 갔음)
         return out
+    _day = r"(오늘|내일|낼|모레|글피|(이번\s*주|다음\s*주|담주)?\s*[월화수목금토일]요일|\d{1,2}\s*월\s*\d{1,2}\s*일)"
+    _hm = r"((오전|오후|아침|저녁|밤|점심|낮)\s*)?\d{1,2}\s*시(\s*\d{1,2}\s*분|\s*반)?"
+    _bare = re.fullmatch(_day + r"\s+(" + _hm + r"\s+([가-힣A-Za-z][가-힣A-Za-z ]{0,14}?)|([가-힣A-Za-z][가-힣A-Za-z ]{0,14}?)\s+" + _hm + r")(\s*\d{1,2}\s*시간)?", t.strip().rstrip(".!~ "))
+    if _bare and not re.search(r"(줘|해|야|어|지|까|나|니|요|다|알람|타이머|깨워|알려|날씨)$", t.strip().rstrip(".!~ ")) and "?" not in t:
+        out.update(intent="notyet", args={"say": f"'{t.strip()}' 일정을 넣을까요? 넣으려면 '{t.strip()} 일정 추가해'라고 말씀해 주세요. 아직 넣지 않았어요."})
+        return out   # '내일 3시 치과': 시키는 말이 없어서 넣지 않고 물음 (전에는 그냥 대화)
     if find_word(t) and not re.search(r"(메일|파일|택배|배송|기억)", t):   # '다음 치과 언제야'
         out.update(intent="calendar", args={"op": "find", "word": find_word(t), "text": t})
         return out
