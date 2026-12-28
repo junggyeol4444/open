@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 547
+   "minutes": 518
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9270,6 +9270,22 @@
    "action": "temperature",
    "value": 25.0
   }
+ },
+ "불 꺼 놨어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "에어컨 켜 뒀거든": {
+  "intent": "chat",
+  "args": {}
+ },
+ "알람 껐어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방송 껐는데": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",
