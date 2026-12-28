@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 726
+   "minutes": 706
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9034,6 +9034,52 @@
   "args": {
    "op": "drop_name",
    "name": "우유 사기"
+  }
+ },
+ "바람 불어?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "캠 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "캠 화면 켜고 끄기는 아직 못 해요. OBS 에서 캠 소스의 눈 모양을 눌러 주세요 (장면을 바꾸려면 '대기 화면으로'처럼 말씀해 주세요). 아무것도 바꾸지 않았어요."
+  }
+ },
+ "디코에 방송 시작 알려": {
+  "intent": "discord_post",
+  "args": {
+   "op": "announce"
+  }
+ },
+ "방송 끄자": {
+  "intent": "obs",
+  "args": {
+   "op": "stop_stream"
+  }
+ },
+ "steve 텔레포트 alex": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "tp steve alex"
+  }
+ },
+ "steve한테 다이아 5개 줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "give steve minecraft:diamond 5"
+  }
+ },
+ "마크 화이트리스트 추가 steve": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "whitelist add steve"
   }
  },
  "자비스": {

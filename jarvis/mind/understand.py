@@ -25,7 +25,7 @@ _HOME_OFF = re.compile(r"(꺼|끄|닫아|잠가|잠궈|멈춰|가동\s*(중지|�
 _HOME_VERB = re.compile(r"\s*(좀\s*)?(켜|꺼|끄|틀어|열어|닫아|잠가|잠궈|올려|내려|멈춰|맞춰|바꿔|돌려|실행|해|가동|작동)\S*(\s*(중지|그만|시켜))?(\s*(줄래|줘요|줘|주세요|줄\s*수\s*있(어|니|나|을까)|놔|둬|봐|놓아|두어)\S*)*\s*\??\s*$")
 
 
-_WEATHER = re.compile(r"((패딩|롱패딩|겉옷|외투|반팔|반바지|코트|목도리|장갑)\s*(입어야|입고|챙겨|필요|입을까|입어도)|옷\s*(뭐|어떻게|두껍게|얇게)\s*입|세차\s*(해도|할까|하기|괜찮)|빨래\s*(널어도|밖에|말려도|하기\s*좋)|날씨|기온|비\s*(와|오|올|내리)|눈\s*(와|오|올|내리)|우산|미세\s*먼지|초미세|황사|덥|추워|춥|체감\s*온도|습도|자외선|일몰|일출|해\s*(뜨|지)|해\s*(언제|몇\s*시\s*에?)\s*(져|지|떠|뜨)|해\s*질\s*녘|해\s*지는|해\s*뜨는|공기\s*(질|어때))")
+_WEATHER = re.compile(r"((패딩|롱패딩|겉옷|외투|반팔|반바지|코트|목도리|장갑)\s*(입어야|입고|챙겨|필요|입을까|입어도)|옷\s*(뭐|어떻게|두껍게|얇게)\s*입|세차\s*(해도|할까|하기|괜찮)|빨래\s*(널어도|밖에|말려도|하기\s*좋)|날씨|기온|비\s*(많이|좀|조금|계속|아직|또)?\s*(와|오|올|내리)|눈\s*(많이|좀|조금|계속|아직|또)?\s*(와|오|올|내리)|(밖에|오늘|내일|지금)?\s*바람\s*(많이|세게|좀|엄청)?\s*(불어|불까|불|세|강해|강하|어때)|(아침|저녁|밤|낮|내일|모레|오늘|밖|바깥)\S*\s*몇\s*도|우산|미세\s*먼지|초미세|황사|덥|추워|춥|체감\s*온도|습도|자외선|일몰|일출|해\s*(뜨|지)|해\s*(언제|몇\s*시\s*에?)\s*(져|지|떠|뜨)|해\s*질\s*녘|해\s*지는|해\s*뜨는|공기\s*(질|어때))")
 _BRIEF = re.compile(r"(오늘\s*(어때|어떻게\s*돼|뭐\s*있|브리핑|뭐\s*해\s*\??$|뭐\s*하지\s*\??$)|브리핑|상황\s*(보고|알려)|하루\s*정리|오늘\s*(뭐\s*해야\s*(돼|해|하지)|할\s*거\s*(정리|뭐|알려)|요약)|"
                     r"아침\s*보고|요약\s*보고|좋은\s*아침|굿모닝)")
 _CLIP = re.compile(r"(복사한|복사해\s*둔|클립보드|방금\s*복사|붙여넣은?\s*거)")
@@ -36,12 +36,12 @@ _VOL = re.compile(r"(소리|볼륨|음량)")
 _MEDIA = re.compile(r"(노래|음악|곡|영상|재생|플레이)")
 
 _TODO = re.compile(r"(할\s*일|해야\s*할\s*(것|거|일)|투두|todo|체크\s*리스트)", re.I)
-_OBS = re.compile(r"((마이크|데스크톱\s*오디오|게임\s*소리|게임\s*사운드|브금|bgm|BGM)\s*(볼륨|소리|음량)?\s*(을|를|좀)?\s*(\d{1,3}\s*(%|퍼센트)?\s*(으로|로)|줄여|낮춰|작게|내려|키워|올려|크게|높여)|^\s*(대기|시작|종료|엔딩|오프닝|휴식|쉬는\s*시간|잡담|게임|브레이크|잠시만)\s*화면\s*(으로|로)?\s*(좀\s*)?(바꿔|전환|넘겨|띄워|틀어|돌려)?\S*\s*$|리플레이\s*(버퍼)?\s*(를|을)?\s*(저장|따|남겨)|obs|OBS|오비에스|방송\s*(켜|꺼|시작|종료|끝|상태|중이|그만|중지|중단)|(송출|스트리밍|스트림)\s*(을|를|좀)?\s*(켜|꺼|시작|종료|끝|중지|중단|그만|멈춰)|녹화|장면|씬\s*(바꿔|전환|목록)|마이크\s*(꺼|켜|음소거))")
+_OBS = re.compile(r"((마이크|데스크톱\s*오디오|게임\s*소리|게임\s*사운드|브금|bgm|BGM)\s*(볼륨|소리|음량)?\s*(을|를|좀)?\s*(\d{1,3}\s*(%|퍼센트)?\s*(으로|로)|줄여|낮춰|작게|내려|키워|올려|크게|높여)|^\s*(대기|시작|종료|엔딩|오프닝|휴식|쉬는\s*시간|잡담|게임|브레이크|잠시만)\s*화면\s*(으로|로)?\s*(좀\s*)?(바꿔|전환|넘겨|띄워|틀어|돌려)?\S*\s*$|리플레이\s*(버퍼)?\s*(를|을)?\s*(저장|따|남겨)|obs|OBS|오비에스|방송\s*(켜|꺼|끄자|켜자|시작|종료|끝|상태|중이|그만|중지|중단)|(송출|스트리밍|스트림)\s*(을|를|좀)?\s*(켜|꺼|시작|종료|끝|중지|중단|그만|멈춰)|녹화|장면|씬\s*(바꿔|전환|목록)|마이크\s*(꺼|켜|음소거))")
 _NEWS = re.compile(r"(뉴스|소식|헤드라인|기사)")
 _PAGE = re.compile(r"(이|지금|보고\s*있는|열린|열어\s*둔)\s*(웹\s*)?(페이지|사이트|글|기사|문서|화면\s*글)\s*(을|를)?\s*(요약|번역|정리|읽어|설명)")
 _SELECT = re.compile(r"(선택한|고른|드래그한|블록\s*잡은|잡아\s*둔)\s*(글|거|부분|문장|내용)")
 
-_CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
+_CHZZK = re.compile(r"(후원|도네|치지직|방송\s*채팅|^\s*(최근|방금|새)\s*채팅\s*(뭐야|뭐\s*있어|없어)?\s*\??\s*$|채팅\s*질문|시청자\s*(채팅|질문|말)|채팅\s*(요약|정리|읽어|그만|몇|보여|뭐|와\s*있)|자주\s*(나오는|묻는|하는)\s*질문)")
 _NOTICE = re.compile(r"(방송|뱅온|커뮤니티|휴방|일정)\s*(공지|안내\s*글|공지글)\S*\s*(을|를|좀)?\s*(써|작성|만들|초안|올려)|공지\s*(초안|써\s*줘|작성)|^\s*공지\s*(글)?\s*(좀|하나)?\s*(올려|써|만들어)")   # '방송 공지 올려': 초안만 (어디에도 올리지 않음)
 _THUMB = re.compile(r"썸네일\S*\s*(크기|규격|비율|사이즈|용|으로|로)\S*\s*(맞춰|바꿔|만들|잘라)")
 _STEAM = re.compile(r"(스팀|steam)", re.I)
@@ -386,6 +386,8 @@ def system_args(t: str) -> dict | None:
             return {"op": "media_play_pause"}
     if re.search(r"(화면|컴퓨터|pc|PC)\s*(잠가|잠궈|잠금)", t):
         return {"op": "lock"}
+    if re.fullmatch(r"(웹\s*)?(캠|카메라|웹캠|얼굴\s*캠)\s*(좀\s*)?(꺼|꺼\s*줘|꺼줘|켜|켜\s*줘|켜줘|가려|가려\s*줘|숨겨|숨겨\s*줘)\S*", t.strip().rstrip(".! ")):
+        return {"op": "notyet", "say": "캠 화면 켜고 끄기는 아직 못 해요. OBS 에서 캠 소스의 눈 모양을 눌러 주세요 (장면을 바꾸려면 '대기 화면으로'처럼 말씀해 주세요). 아무것도 바꾸지 않았어요."}   # 전에는 '캠'이라는 프로그램을 닫으려 했음
     m = re.search(r"^(.+?)\s*(?:꺼|닫아|종료해|끝내)\s*(?:줘|주세요)?\s*$", t)
     from jarvis.parts.home import KIND_WORDS as _KW
 
@@ -563,6 +565,8 @@ def obs_args(t: str) -> dict | None:
             re.search(r"(?:장면|씬)\s*(?:을|를)?\s*(?:좀\s*)?(?:바꿔|전환|넘겨|변경)\S*\s+(.+?)\s*(?:으로|로)?$", t)
         if m:
             return {"op": "scene", "name": m.group(1).strip(" .,")}
+        if re.fullmatch(r"(obs\s*)?(장면|씬)\s*(좀\s*)?(바꿔|전환|넘겨|변경)\S*\s*", t.strip(), re.I):
+            return {"op": "scenes"}   # '씬 바꿔'만: 어느 장면인지 몰라서 목록만 보여 줌 (전에는 그냥 대화)
     if re.search(r"(리플레이|리플레이\s*버퍼|다시\s*보기\s*버퍼)\s*(를|을)?\s*(저장|따|남겨|떠)", t, re.I):
         return {"op": "save_replay"}   # '리플레이 저장': OBS 리플레이 버퍼를 파일로 (obs-websocket SaveReplayBuffer)
     m = re.search(r"(마이크|데스크톱\s*오디오|게임\s*소리)\s*(을|를|좀)?\s*(음소거\s*(를|을)?\s*(풀어|해제|꺼)|꺼|켜|음소거)", t)
@@ -666,6 +670,12 @@ def focus_args(t: str) -> dict:
             "cycles": int(cyc.group(1)) if cyc else 4}
 
 
+_MC_ITEM_IDS = {r"다이아(몬드)?": "diamond", r"철(괴)?": "iron_ingot", r"금(괴)?": "gold_ingot", r"에메랄드": "emerald", r"빵": "bread",
+                r"스테이크|구운\s*소고기": "cooked_beef", r"횃불": "torch", r"엔더\s*진주": "ender_pearl", r"석탄": "coal", r"나무|원목": "oak_log",
+                r"황금\s*사과": "golden_apple", r"사과": "apple", r"화살": "arrow", r"활": "bow", r"양동이": "bucket", r"네더라이트(\s*주괴)?": "netherite_ingot"}
+_MC_ITEMS = r"(다이아몬드|다이아|철괴|철|금괴|금|에메랄드|빵|스테이크|구운\s*소고기|횃불|엔더\s*진주|석탄|원목|나무|황금\s*사과|사과|화살|활|양동이|네더라이트\s*주괴|네더라이트)"
+
+
 def minecraft_args(t: str) -> dict:
     m = re.search(r"(?<![\w:])/([a-zA-Z][^\n]*?)\s*(?:보내|실행|쳐|입력|해\s*줘|$)", t)
     if m:
@@ -699,6 +709,19 @@ def minecraft_args(t: str) -> dict:
     m = re.search(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(밴|차단)\s*(을|를)?\s*(풀어|해제)|" + _nm + r"\s*(을|를)?\s*언밴", t)
     if m:
         return {"op": "command", "cmd": "pardon " + (m.group(1) or m.group(6))}
+    m = re.search(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(?:" + r"([A-Za-z0-9_]{3,16})\s*(?:한테|에게|로|으로)\s*)?(?:텔레포트|텔포|tp|순간\s*이동)(?:\s*(?:시켜|해))?\S*(?:\s+([A-Za-z0-9_]{3,16}))?", t, re.I)
+    if m and (m.group(4) or m.group(5)) and m.group(1).lower() != "tp":   # 'steve 텔레포트 alex', 'steve alex한테 텔포': /tp (먼저 물음)
+        return {"op": "command", "cmd": f"tp {m.group(1)} {m.group(4) or m.group(5)}"}
+    m = re.search(_nm + r"\s*(한테|에게|님한테)?\s*" + _MC_ITEMS + r"\s*(?:(\d{1,4})\s*개)?\s*(좀\s*)?(줘|주세요|지급)", t, re.I)
+    if m:   # 'steve 다이아 5개 줘': /give (먼저 물음). 아는 아이템 이름만 (모르는 건 하지 않음)
+        item = next(v for k, v in _MC_ITEM_IDS.items() if re.fullmatch(k, m.group(3)))
+        n = max(1, min(64, int(m.group(4)))) if m.group(4) else 1
+        return {"op": "command", "cmd": f"give {m.group(1)} minecraft:{item} {n}"}
+    if re.fullmatch(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(텔레포트|텔포|tp|순간\s*이동)\s*(시켜|해)?\S*", t.strip(), re.I):
+        return {"op": "notyet", "say": "누구 옆으로 보낼지도 말씀해 주세요. 예: 'Steve 텔레포트 Alex'. 아무것도 하지 않았어요."}
+    m = re.search(r"화이트\s*리스트\s*(에|에서)?\s*()(추가|넣어|등록|빼|제거|삭제)\S*\s+" + _nm, t)
+    if m:   # '화이트리스트 추가 steve'
+        return {"op": "command", "cmd": ("whitelist remove " if re.search(r"(빼|제거|삭제)", m.group(3)) else "whitelist add ") + m.group(4)}
     m = re.search(r"화이트\s*리스트\s*(에|에서)?\s*" + _nm + r"\s*(을|를|님)?\s*(추가|넣어|등록|빼|제거|삭제)", t) or \
         re.search(_nm + r"\s*(을|를|님)?\s*화이트\s*리스트\s*(에|에서)?\s*()(추가|넣어|등록|빼|제거|삭제)", t)
     if m:
@@ -2362,16 +2385,16 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         op = "subscribers" if "구독자" in t else ("followers" if re.search(r"(누구|최근|새로\s*팔로)", t) else "count")
         out.update(intent="chzzk_channel", args={"op": op})
         return out
-    if re.search(r"디스코드", t) and re.search(r"(보내|올려|알려|공지해|써)\s*줘?", t) and not re.search(r"(읽어|보여|확인|새\s*메시지|뭐\s*왔)", t):
-        if re.search(r"방송\s*(시작|켰|켠)\S*\s*(알림|공지)", t):
+    if re.search(r"(디스코드|디코)", t) and re.search(r"(보내|올려|알려|공지해|써)\s*줘?", t) and not re.search(r"(읽어|보여|확인|새\s*메시지|뭐\s*왔)", t):
+        if re.search(r"방송\s*(시작|켰|켠)\S*\s*(알림|공지)|방송\s*(시작|켰|켠)\S*\s*(좀\s*)?(알려|공지해)", t):
             out.update(intent="discord_post", args={"op": "announce"})
             return out
         q = re.search(r"[\"'“‘](.+?)[\"'”’]", text)
-        m = q or re.search(r"디스코드\S*\s*(?:공지\S*\s*)?(?:채널\S*\s*)?(?:에|에다|으로|로)\s*(.+?)\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|올려|써)", t)
+        m = q or re.search(r"(?:디스코드|디코)\S*\s*(?:공지\S*\s*)?(?:채널\S*\s*)?(?:에|에다|으로|로)\s*(.+?)\s*(?:이?라고\s*)?(?:좀\s*)?(?:보내|올려|써)", t)
         if not q and re.search(r"(스샷|스크린\s*샷|캡처|캡쳐|사진|이미지|그림|파일|영상|클립|움짤)\S*\s*(좀\s*)?(보내|올려)", t):
             out.update(intent="notyet", args={"say": "디스코드에 사진·파일 올리기는 아직 못 해요. 글은 '디스코드에 \"오늘 8시 방송\" 올려줘'처럼 말씀하시면 올려요 (아무것도 올리지 않았어요)."})
             return out   # 전에는 '스샷'이라는 글자를 올리려 했음
-        if not q and not (m and m.group(1).strip()) and re.search(r"디스코드\S*\s*(?:에|에다|으로|로)?\s*(?:좀\s*)?(?:보내|올려|써)\S*\s*$", t):
+        if not q and not (m and m.group(1).strip()) and re.search(r"(?:디스코드|디코)\S*\s*(?:에|에다|으로|로)?\s*(?:좀\s*)?(?:보내|올려|써)\S*\s*$", t):
             out.update(intent="notyet", args={"say": "디스코드에 무엇을 올릴지 말씀해 주세요. 글은 '디스코드에 \"오늘 8시 방송\" 올려줘'처럼 말하면 올려요. 사진·파일 올리기는 아직 못 해요 (아무것도 올리지 않았어요)."})
             return out   # '디스코드에 올려줘'만: 전에는 최근 메시지를 읽었음
         if m and m.group(1).strip():
@@ -2894,7 +2917,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             or re.fullmatch(r"시간\s*(을|를|좀)?\s*(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)\s*(해\s*줘|해줘|해|바꿔\S*|맞춰\S*)?", t.strip()) \
             or re.fullmatch(r"(서버\s*(에|에는)?\s*)?(누구\s*(있어|들어와\s*있어|접속했어)|접속자\s*(몇\s*명|누구|있어)?\S*)\s*\??", t.strip()) \
             or re.match(r"^플러그인\s*(을|를)?\s*(다시\s*불러|리로드)", t) \
-            or re.match(r"^(마크|마인크래프트)\s+(접속자|누구|플레이어|난이도|게임\s*모드|월드\s*저장|저장|로그|에러|오류|tps|화이트)", t, re.I) \
+            or re.match(r"^(마크|마인크래프트)\s+(접속자|누구|플레이어|난이도|게임\s*모드|월드\s*저장|저장|로그|에러|오류|tps|화이트|공지|메시지|채팅\s*으로)", t, re.I) \
+            or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨)?\s*(좀\s*)?([A-Za-z0-9_]{3,16}\s*(한테|에게|로|으로)\s*)?(텔레포트|텔포|tp|순간\s*이동)", t, re.I) \
+            or re.match(r"^[A-Za-z0-9_]{3,16}\s*(한테|에게|님한테)?\s*" + _MC_ITEMS + r"\s*(\d{1,4}\s*개)?\s*(좀\s*)?(줘|주세요|지급)", t, re.I) \
             or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨|의|한테)?\s*(좀\s*)?(킥|밴|추방|강퇴|(오피|op)\s*(줘|주세요|줄래|줄\s*수|주실|주시|주라|해|빼|뺏)|(게임\s*모드|겜모)\s*(크리|서바|모험|어드벤처|관전|스펙))", t, re.I):
         ma = minecraft_args(t)
         if ma.get("op") == "notyet":
@@ -3155,7 +3180,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _NEWS.search(t) and not _MAIL.search(t) and (re.search(r"(알려|보여|정리|요약|뭐|있어|읽어|찾아)", t) or re.search(r"(뉴스|헤드라인)\s*\d{1,2}\s*(개|건|가지)\s*$", t.strip())):
         out.update(intent="news", args=news_args(t))
         return out
-    if _WEATHER.search(t) and not _CAL.search(t) and not (re.search(r"(습도|온도)", t) and re.search(r"(에어컨|방|안방|거실|실내|집|가습기|제습기|침실|센서)", t)) \
+    if _WEATHER.search(t) and not _CAL.search(t) and not (re.search(r"(바람|몇\s*도)", t) and re.search(r"(선풍기|에어컨|서큘|히터|온풍기|드라이기|보일러|냉장고|방|거실|실내|집)", t) and not re.search(r"(날씨|기온|비|눈|밖)", t)) and not (re.search(r"(습도|온도)", t) and re.search(r"(에어컨|방|안방|거실|실내|집|가습기|제습기|침실|센서)", t)) \
             and not (re.search(r"(추워|춥|더워|덥)", t) and re.search(r"(에어컨|냉난방기|히터|보일러|난방)", t)) and not re.fullmatch(r"(아\s*)?(너무\s*)?(추워|춥다|더워|덥다)[.!~]*", t.strip()) and not t.startswith("화면에서") and not re.search(r"(직접|대신)\s*해", t):
         out.update(intent="weather", args=weather_args(t))
         return out
