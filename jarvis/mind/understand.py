@@ -2193,6 +2193,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if op:
             out.update(intent="window_layout", args={"op": op, "name": nm})
             return out
+    if re.fullmatch(r"(내|네|너의|니)?\s*기억\s*(들)?\s*(을|를)?\s*(다|전부|모두)?\s*(좀\s*)?(보여\s*줘|보여줘|알려\s*줘|알려줘|보여|목록)\s*\??", t.strip()):
+        out.update(intent="memory_view", args={"query": "", "fixed": False})   # '내 기억 다 보여줘' (전에는 그냥 대화)
+        return out
     if re.fullmatch(r"(너\s*)?(지금\s*)?(나\s*에\s*대해서?\s*|나에\s*대해서?\s*)?(뭐|뭘|무엇|어떤\s*거|어떤\s*걸|뭐뭐)\s*(을|를)?\s*(좀\s*)?기억\s*(하고\s*있어|하고\s*있니|하고\s*있는데|해|하니|하나|하는데|하고\s*있어요)\s*\??", t.strip()) \
             or re.fullmatch(r"(너\s*)?(나|저|정결)\s*(에\s*대해서?|에\s*관해서?)\s*(뭐|뭘|무엇|얼마나)\s*(알아|아니|알고\s*있어|아는데)\s*\??", t.strip()):
         out.update(intent="memory_view", args={"query": "", "fixed": False})   # '뭐 기억하고 있어' (전에는 언어 모델이 없으면 답을 못 했음)
@@ -2221,6 +2224,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if re.fullmatch(r"(줘|둬|놔|줘요|둬요|줄래|주세요|좀|꼭|잘)*", fact.replace(" ", "")):
             fact = ""   # '기억해 줘'만 말하면 기억할 게 없음 (전에는 '기억해줘'를 기억했음)   # '... 기억해 둬' (전에는 '... 둬'까지 기억했음)
         fact = re.sub(r"^(내|제)\s*이름\s+(\S+?)(이야|야|예요|에요|입니다)$", r"\1 이름은 \2", fact)
+        fact = re.sub(r"(?<=[가-힣A-Za-z0-9])(이라고|라고)$", "", fact)   # '주차 3층 B구역이라고 기억해' -> '주차 3층 B구역' (전에는 '이라고'까지 남겼음)
+        fact = re.sub(r"(?<=[가-힣])(다)고$", r"\1", fact)   # '열쇠 서랍에 뒀다고' -> '열쇠 서랍에 뒀다'
         out.update(intent="remember", args={"fact": fact})
         return out
     if _STEAM.search(t) and re.search(r"(켜|실행|틀어|시작|하자|돌려|목록|뭐|무슨|어떤|깔려|설치)", t):
@@ -3302,6 +3307,14 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     fb = 1 if any(w in pos_t for w in _POS) else (-1 if any(w in t for w in _NEG) else 0)
     if fb and len(t) <= 20 and not is_q:
         out.update(intent="feedback", feedback=fb)
+        return out
+    mpk = re.fullmatch(r"(오늘\s*)?(차\s*|주차\s*)?(를|는)?\s*(.{1,20}?)\s*(에|에다)\s*(주차\s*)?(했어|해\s*놨어|했다|댔어|대\s*놨어|세웠어|세워\s*놨어)", t.strip().rstrip(".!~ "))
+    if mpk and (mpk.group(2) or mpk.group(6) or re.search(r"(층|구역|주차장|열|번)", mpk.group(4))):
+        out.update(intent="remember_offer", args={"text": f"주차: {mpk.group(4).strip()}", "subject": "주차"})   # '주차 3층 B구역에 했어': 기억할지 물음
+        return out
+    mput = re.fullmatch(r"(내\s*)?(열쇠|키|차\s*키|지갑|여권|카드|안경|이어폰|충전기|리모컨|우산|도장)\s*(를|을|는|은)?\s*(.{1,20}?)\s*(에|에다|안에|위에|밑에)\s*(뒀어|둬\s*놨어|놨어|놓았어|넣어\s*놨어|넣어\s*뒀어|넣었어|뒀다|놨다)", t.strip().rstrip(".!~ "))
+    if mput:   # '열쇠 서랍에 뒀어': 기억할지 물음 (전에는 그냥 대화)
+        out.update(intent="remember_offer", args={"text": f"{mput.group(2)}: {mput.group(4).strip()}{mput.group(5)}", "subject": mput.group(2)})
         return out
     fs = fact_statement(t)
     if fs is not None:   # '내 차는 소나타야': 기억할지 물음 (같은 주제 기억이 있으면 생각 부품이 '바꿀까요?'로 바꿈)

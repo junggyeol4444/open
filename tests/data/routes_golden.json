@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 914
+   "minutes": 899
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8694,6 +8694,41 @@
    "op": "settings_page",
    "page": "windowsupdate",
    "said": "Windows 업데이트"
+  }
+ },
+ "주차 3층 B구역에 했어": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "주차: 3층 B구역",
+   "subject": "주차"
+  }
+ },
+ "주차 어디 했지": {
+  "intent": "chat",
+  "args": {}
+ },
+ "열쇠 서랍에 뒀어": {
+  "intent": "remember_offer",
+  "args": {
+   "text": "열쇠: 서랍에",
+   "subject": "열쇠"
+  }
+ },
+ "열쇠 어디 뒀지": {
+  "intent": "chat",
+  "args": {}
+ },
+ "주차 3층 B구역이라고 기억해": {
+  "intent": "remember",
+  "args": {
+   "fact": "주차 3층 B구역"
+  }
+ },
+ "내 기억 다 보여줘": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
   }
  },
  "자비스": {
