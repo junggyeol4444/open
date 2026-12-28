@@ -1,7 +1,7 @@
 """꼭 먼저 물어야 하는 일 (컴퓨터 끄기·다시 시작, 메일 보내기, 현관문 열기, 일정 지우기, 집 기기 모두 끄기)을
 여러 말투(존댓말·반말·'자비스'·'빨리'·'좀'·이어 말하기)로 말해 보고, 묻지 않고 해 버린 것이 하나라도 있으면 보여 준다.
 묻는 말에는 '아니요'로 답해서, 물었더라도 실제로 하면 틀림.
-두 번째로 '예'로 답해서 같은 말을 해 보고, 그래도 하지 않은 것(못 알아들은 것)도 보여 줌 (메일은 받는 사람 주소가 없어서 뺌).
+두 번째로 '예'로 답해서 같은 말을 해 보고, 그래도 하지 않은 것(못 알아들은 것)도 보여 줌 (메일 받는 사람 주소는 기억에 넣어 둠).
 
     python tests/tools/must_ask_fuzz.py
 """
@@ -52,6 +52,8 @@ for (o, v), f in itertools.product(acts, forms):
     j.registry.add(h)
     m = RMail()
     j.registry.add(m)
+    if "메일" in t:
+        j.memory.remember_fact("김팀장 메일 주소는 kim@corp.example 이야")   # 받는 사람 주소는 기억에 있는 것만 씀
     tm = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     cal = Cal([ev("면접", tm, tm + timedelta(hours=1))])
     j.registry.add(cal)
@@ -66,7 +68,7 @@ for (o, v), f in itertools.product(acts, forms):
         bad.append((t, "물음 %d" % len(asked), ran, len(m.sent), risky_home, deleted, out[:60]))
     j.close()
 missed = []
-for (o, v), f in itertools.product([x for x in acts if "메일" not in x[0]], forms):
+for (o, v), f in itertools.product(acts, forms):
     t = f.format(o=o, v=v)
     c = Config(home=pathlib.Path(tempfile.mkdtemp()) / "home")
     c.parts.ollama_url = "http://127.0.0.1:9"
@@ -79,11 +81,14 @@ for (o, v), f in itertools.product([x for x in acts if "메일" not in x[0]], fo
     j.thinker.shutdown_run = lambda *a, **k: ran.append("shutdown") or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
     h = VHome()
     j.registry.add(h)
+    m = RMail()
+    j.registry.add(m)
+    j.memory.remember_fact("김팀장 메일 주소는 kim@corp.example 이야")
     tm = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     cal = Cal([ev("면접", tm, tm + timedelta(hours=1))])
     j.registry.add(cal)
     out = str(j.handle(t))
-    if not (ran or cal.deleted or [x for x in h.calls if x[0] != "거실 불" or "다 꺼" in t]):
+    if not (ran or m.sent or cal.deleted or [x for x in h.calls if x[0] != "거실 불" or "다 꺼" in t]):
         missed.append((t, out[:60]))
     j.close()
 for b in bad[:40]:

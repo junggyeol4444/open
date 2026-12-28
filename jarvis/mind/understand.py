@@ -1773,9 +1773,14 @@ def _later_guard(s: str):
         _later_act = re.search(r"(메일|답장|문자|방송|녹화|스트림|송출|공지)", s) if re.search(r"(보내|답장|켜|꺼|끄|시작|종료|끝내|멈춰|올려|써)\S*$",
                                                                                                   re.sub(r"\s+((오늘|내일|낼|모레|밤|새벽|아침|저녁|오후|오전|낮)\s+)*(\S*\d\S*\s*)+(뒤에|후에|뒤|후|있다가|시에|시\s*반에)$|\s+(자정|정오)에$", "", s)) else None
         _when = _DELAY.search(s) or (re.search(r"\d\s*시", s) and _AT.search(s)) or re.search(r"(자정|정오)에", s)
+        _am = re.search(r"(메일|이메일|답장)\s*(을|를|좀)?\s*(좀\s*)?(보내|써)\S*\s+\S", s)
+        if not _later_act and _am and _when and _when.start() < _am.start():
+            _later_act = _am   # '10분 뒤에 김팀장한테 메일 보내 회의 3시': 때가 앞에 있으면 보내 뒤에 내용이 와도 정한 때에 보내기
         if _when and _later_act and _when.start() < _later_act.start() and re.search(
                 r"(자고|라고|다고|냐고|하고|까지|부터|대해|관련|회의|일정|약속|만나|보자|오라)", s[_when.end():_later_act.start()]):
             _when = None   # '김팀장한테 내일 3시에 회의하자고 메일 보내': 시각은 메일 내용이라 보내는 때가 아님
+        if _when and _later_act and _when.start() > _later_act.start() and re.search(r"(라고|이라고|다고|자고|냐고)\s*(\S+\s*)?$", s[_when.end():]):
+            _when = None   # '김팀장한테 메일로 회의 3시로 바꿔요 라고 보내': '라고' 앞은 메일 내용 (전에는 정한 때에 보내기로 봤음)
         if _later_act and _when:
             return ("정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. 그때 알려 드릴 수는 있어요. 예: '" + (_DELAY.search(s).group(0).strip() if _DELAY.search(s) else "밤 11시에") + " 메일 보내라고 알려줘'"
             )  # 전에는 '10분 뒤에 메일 보내', '10분 뒤에 방송 꺼'가 시간을 버리고 바로 하려 했음
