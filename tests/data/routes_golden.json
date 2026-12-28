@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 12
+   "minutes": 1410
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7200,7 +7200,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798498800,
+   "at_ts": 1798585200,
    "command": "불 꺼줘"
   }
  },
@@ -8233,7 +8233,7 @@
   "intent": "home",
   "args": {
    "op": "act",
-   "device": "거실 불 50으로 해, 안방 불",
+   "device": "거실 불  해, 안방 불",
    "action": "brightness",
    "value": 50
   }
@@ -9923,6 +9923,47 @@
    "op": "add",
    "seconds": 600,
    "label": ""
+  }
+ },
+ "밝기 70%": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 70
+  }
+ },
+ "밝기 칠십 퍼센트": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 70
+  }
+ },
+ "불 밝기 삼십": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "brightness",
+   "value": 30
+  }
+ },
+ "에어컨 온도 24": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temperature",
+   "value": 24.0
+  }
+ },
+ "야 현관문 열어 제발": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "현관문",
+   "action": "on",
+   "value": null
   }
  },
  "자비스": {

@@ -1590,8 +1590,8 @@ def home_args(t: str) -> dict | None:
     level = re.search(r"밝기\s*\d{1,3}\s*(%|퍼센트|프로)", t)
     if re.match(r"^(현관\s*)?문\s*(좀\s*)?(잠가|잠궈|잠가\s*줘|잠가\s*둬|잠궈\s*줘|잠가줘)", t.strip()):
         return {"op": "act", "device": "현관문" if "현관" in t else "도어락", "action": "off", "value": None}   # '문 잠가 둬': 도어락 잠그기
-    if not level and not any(w in low for ws in KIND_WORDS.values() for w in ws):
-        return None
+    if not any(w in low for ws in KIND_WORDS.values() for w in ws):
+        return None   # '밝기 70%'처럼 기기 이름이 없으면 화면 밝기 (전에는 이름 없는 집 기기를 찾았음)
     m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로)", t) or re.search(r"밝기\s*(\d{1,3})\s*(으로|로)?", t)
     if m and ("밝" in t or is_light):   # '거실 불 50%로', '거실 불 밝기 50으로'도 밝기
         action, value = "brightness", int(m.group(1))
@@ -1606,7 +1606,7 @@ def home_args(t: str) -> dict | None:
         else:
             return None
     dev = re.sub(r"(\d{1,3}(?:\.\d)?)\s*(%|퍼센트|프로|도)\s*(로|으로)?", "", t)
-    dev = re.sub(r"(밝기|온도)\s*(를|을)?", "", dev)
+    dev = re.sub(r"(밝기|온도)\s*(를|을)?(\s*\d{1,3}(?:\.\d)?\s*(로|으로)?(?=\s|$))?", "", dev)   # '불 밝기 30': 기기는 '불' (전에는 '불 30'을 찾았음)
     dev = _HOME_VERB.sub("", dev).strip(" .,을를")
     return {"op": "act", "device": dev, "action": action, "value": value}
 
@@ -1810,6 +1810,8 @@ def _casual(t: str) -> str:
     t = re.sub(r"(?<!\d)(\d{1,2})\s*시\s*(\d{1,2})\s*분\s*전(에)?(?=\s*(까지\s*)?(\S*\s*)?(알람|깨워|모닝콜|알려|불러))",
                lambda m: ("오전 " if int(m.group(1)) == 7 and not re.search(r"(오전|오후|아침|저녁|밤|새벽|낮)\s*$", m.string[:m.start()]) else "") + (lambda tot: f"{(tot // 60 - 1) % 12 + 1}시 {tot % 60}분{m.group(3) or ''}" if tot % 60 else f"{(tot // 60 - 1) % 12 + 1}시{m.group(3) or ''}")((int(m.group(1)) % 12 or 12) * 60 - int(m.group(2))) if 0 < int(m.group(2)) < 60 else m.group(0), t)   # '7시 10분 전에 깨워줘' = 6시 50분 (전에는 7시 10분에 맞췄음)
     t = re.sub(r"(에어\s*플레인|에어플레인|airplane)\s*모드", "비행기 모드", t, flags=re.I)
+    if re.search(r"(에어컨|에어콘|보일러|난방|히터|냉방)", t):
+        t = re.sub(r"(온도)\s*(를|을)?\s*(\d{1,2}(?:\.\d)?)(?![\d.]|\s*(도|%|퍼센트|분|시|초|번))", r"\1 \3도", t)   # '에어컨 온도 24' = 24도 (전에는 그냥 대화)
     t = re.sub(r"^\s*((?:어제|오늘|최근|이번\s*주|그저께|아까)\s*(?:저장한|받은|다운\s*받은|내려\s*받은|찍은|만든)\s*(?:사진|이미지|그림|pdf|PDF|파일|문서|영상|동영상))\s*(?:좀)?\s*[?]?\s*$", r"\1 찾아줘", t)   # '어제 받은 사진' = 찾기 (전에는 그냥 대화)   # '에어플레인 모드 켜' (전에는 '에어플레인'이라는 루틴을 찾았음)
     t = re.sub(r"(?<![가-힣])평일\s*마다", "평일", t)   # '평일마다 7시 알람' (전에는 한 번만 맞췄음)
     if re.search(r"(알람|깨워|알려|모닝콜)", t):
