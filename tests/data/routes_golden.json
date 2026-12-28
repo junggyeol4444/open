@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 875
+   "minutes": 859
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8785,6 +8785,48 @@
   "intent": "notyet",
   "args": {
    "say": "언제 알려 드릴지 시각으로 말씀해 주세요. 예: '저녁 7시에 빨래 알려줘', '30분 뒤에 알려줘'. 아직 아무것도 맞추지 않았어요."
+  }
+ },
+ "잠깐 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "일단 에어컨 켜줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "금방 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "잠깐 음악 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "media_stop"
+  }
+ },
+ "창문 닫아": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "창문",
+   "action": "off",
+   "value": null
   }
  },
  "자비스": {
