@@ -3972,12 +3972,10 @@
   }
  },
  "방금 거 취소": {
-  "intent": "act",
+  "intent": "home",
   "args": {
-   "op": "shortcut",
-   "key": "ctrl+z",
-   "label": "실행 취소",
-   "app": ""
+   "op": "undo",
+   "expect": ""
   }
  },
  "선풍기 세게": {
@@ -5678,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 655
+   "minutes": 631
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9171,15 +9169,22 @@
   "intent": "chat",
   "args": {}
  },
+ "조용히 해": {
+  "intent": "focus",
+  "args": {
+   "op": "quiet",
+   "minutes": 60
+  }
+ },
+ ", ": {
+  "intent": "chat",
+  "args": {}
+ },
  "자비스": {
   "intent": "chat",
   "args": {}
  },
  ", 빈 말, ": {
-  "intent": "chat",
-  "args": {}
- },
- ", ": {
   "intent": "chat",
   "args": {}
  }

@@ -2632,7 +2632,16 @@ class Thinker:
         from dataclasses import asdict
         from jarvis.mind.understand import home_args
 
+        lt_ = getattr(self, "_last_timer", None)
+        if a.get("op") == "undo" and not a.get("expect") and not a.get("device") and self.last_action_name == "timer" and lt_ and time.time() - lt_[1] <= 1800:
+            if self.memory.cancel_reminder(int(lt_[0])):   # '방금 거 취소': 바로 앞에 맞춘 타이머 (전에는 앞 창에 Ctrl+Z 를 눌렀음)
+                self._last_timer = None
+                return Outcome(True, f"방금 맞춘 {lt_[2]}를 껐어요.")
+            return Outcome(False, f"방금 맞춘 {lt_[2]}는 이미 울렸거나 꺼져 있어요.")
         hub = self._part(Kind.HOME)
+        if hub is None and a.get("op") == "undo" and not a.get("device"):
+            return Outcome(False, "되돌릴 게 없어요. 되돌리기는 자비스가 방금 맞춘 타이머나 30분 안에 켜거나 끈 집 기기 하나만 할 수 있어요. "
+                                  "앞 창에서 방금 한 걸 되돌리려면 '실행 취소'라고 해 주세요 (Ctrl+Z).")
         if hub is None:
             return Outcome(False, "연결된 스마트홈이 없어요. `연결.bat`(jarvis 연결)에서 Home Assistant, SmartThings, 휴, 투야 중 하나를 추가해 주세요.")
         if not a.get("op"):
@@ -5712,6 +5721,10 @@ class Thinker:
         if not a.get("op"):
             a = timer_args(text)
         op, now = a["op"], time.time()
+        if op == "device_timer_hint":
+            dv_ = str(a.get("device") or "기기")
+            ob_ = "을" if dv_ and "가" <= dv_[-1] <= "힣" and (ord(dv_[-1]) - 0xAC00) % 28 else "를"
+            return Outcome(False, f"{dv_}{ob_} 몇 분 뒤에 끌까요? 예: '{dv_} 1시간 뒤에 꺼'. 아무것도 맞추지 않았어요.")
         if op == "stopwatch":   # 자비스를 끄면 사라짐 (울리지 않고 지난 시간만 셈)
             sw = getattr(self, "_stopwatch", None)
 
@@ -5734,7 +5747,8 @@ class Thinker:
             if secs <= 0:
                 return Outcome(False, "몇 분 타이머인지 말씀해 주세요. 예: '5분 타이머'")
             label = a.get("label") or ""
-            self.memory.add_reminder(now + secs, (f"{label} " if label else "") + f"{left_text(secs)} 타이머가 끝났어요.")
+            rid_ = self.memory.add_reminder(now + secs, (f"{label} " if label else "") + f"{left_text(secs)} 타이머가 끝났어요.")
+            self._last_timer = (rid_, now, f"{left_text(secs)} 타이머" + (f" ({label})" if label else ""))   # '방금 거 취소'로 끌 수 있게
             return Outcome(True, f"{left_text(secs)} 타이머를 맞췄어요" + (f" ({label})" if label else "") + f". {dt_.fromtimestamp(now + secs):%H:%M:%S}에 울려요.")
         if op == "extend":   # '타이머 10분 더': 가장 먼저 울릴 타이머를 늘림 (그 타이머는 '끔'으로 남기고 새로 맞춤)
             tl = [r for r in self.memory.pending_reminders() if "타이머" in r[2]]

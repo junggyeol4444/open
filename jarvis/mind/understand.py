@@ -850,6 +850,8 @@ def timer_args(t: str) -> dict:
         return {"op": "extend", "seconds": int(m.group(2)) * {"시간": 3600, "분": 60, "초": 1}[m.group(3)]}
     if re.search(r"(타이머|알람)\S*\s*(일시\s*정지|잠깐\s*멈춰|멈춰\s*놔|다시\s*시작|이어서)", t):
         return {"op": "pause_refuse"}
+    if re.fullmatch(r"(에어컨|선풍기|히터|온풍기|보일러|전기장판|티비|tv|TV|가습기|제습기)\s*(꺼짐\s*)?(타이머|예약)\s*(좀\s*)?(맞춰\s*줘|맞춰줘|맞춰|해\s*줘|해줘|걸어\s*줘|걸어줘)?", t.strip()):
+        return {"op": "device_timer_hint", "device": re.match(r"\S+", t.strip()).group(0)}   # '에어컨 타이머': 몇 분 뒤에 끌지 물음 (전에는 '어컨'이라는 타이머)
     if re.search(r"(꺼|끄|취소|지워|멈춰|그만|없애)", t):
         m = re.search(r"(\d+)\s*번", t)
         lm = re.match(r"^(.{1,10}?)\s*(타이머|알람|알림)", t.strip())
@@ -863,7 +865,7 @@ def timer_args(t: str) -> dict:
         secs += int(n) * {"시간": 3600, "분": 60, "초": 1}[unit]
     label = re.sub(r"(\d+\s*(시간|분|초)\s*(뒤|후)?\s*(에)?|타이머|알람|맞춰\S*|설정\S*|추가\S*|등록\S*|넣어\S*|잡아\S*|해\s*줘|켜\S*|깨워\S*|모닝콜|"
                    r"오전|오후|아침|저녁|밤|새벽|내일|오늘|\d{1,2}\s*시(?!간)\s*(\d{1,2}\s*분|반)?|에\s*$)", " ", t)
-    label = re.sub(r"\s+", " ", label).strip(" .,에")
+    label = re.sub(r"\s*에$", "", re.sub(r"\s+", " ", label).strip(" .,")).strip(" .,")   # 끝의 '에'만 (전에는 '에어컨'의 '에'까지 뺐음)
     if secs and re.search(r"(타이머|뒤|후)", t) and not re.search(r"\d{1,2}\s*시(?!간)", t):
         return {"op": "add", "seconds": secs, "label": label}
     return {"op": "add_at", "label": label, "text": t}
@@ -1494,7 +1496,7 @@ def home_args(t: str) -> dict | None:
 
     is_light = any(w in low for w in _KW2["light"])
     if is_light and not re.search(r"(화면|모니터|노트북)", t):
-        cm = re.search(r"(빨간|빨강|파란|파랑|초록|녹색|노란|노랑|보라|주황|분홍|핑크|하얀|흰|하양)\s*(색|빛)?\s*(으로|로)", t)
+        cm = re.search(r"(빨간|빨강|파란|파랑|초록|녹색|노란|노랑|보라|주황|분홍|핑크|하얀|흰|하양)\s*(색|빛)?\s*(으로|로|(?<=[색빛])(?=\s*(으로\s*)?(해\s*줘|해줘|바꿔\S*|켜\S*)?\s*$))", t)   # '거실 불 빨간색' ('로' 없이도)
         tm = re.search(r"(따뜻한|따듯한|전구|주광|차가운|시원한|밝은\s*흰)\s*(색|빛)\s*(으로|로|(?=\s*(으로\s*)?(해\s*줘|해줘|바꿔\S*)?\s*$))", t)   # '거실 불 따뜻한 색' (전에는 '로'가 있어야 했음)
         mx = re.search(r"\s*(을|를)?\s*(밝기\s*)?(최대|최고|제일\s*밝게|가장\s*밝게|최소|최저|제일\s*어둡게|가장\s*어둡게)\s*(로|으로)?\s*(해\s*줘|해줘|켜\S*|맞춰\S*)?\s*$", t)
         if mx and not cm and not tm:   # '거실 불 최대로' 100%, '거실 불 최소로' 1% (전에는 대화로 갔음)
@@ -1578,7 +1580,7 @@ def topic_of(text: str) -> str:
 
 
 SHORTCUTS = [  # (말, 키, 이름) — 앞에 떠 있는 창에 누름
-    (r"저장", "ctrl+s", "저장"), (r"(실행\s*취소|되돌리기|방금\s*거\s*취소)", "ctrl+z", "실행 취소"),
+    (r"저장", "ctrl+s", "저장"), (r"(실행\s*취소|되돌리기)", "ctrl+z", "실행 취소"),
     (r"다시\s*실행", "ctrl+y", "다시 실행"), (r"((텍스트|글자|글)\s*)?(전체|모두|전부|다)\s*선택", "ctrl+a", "전체 선택"),
     (r"복사", "ctrl+c", "복사"), (r"붙여\s*넣기|붙여\s*넣어", "ctrl+v", "붙여넣기"), (r"잘라\s*내기|잘라\s*내", "ctrl+x", "잘라내기"),
     (r"새\s*탭", "ctrl+t", "새 탭"), (r"탭\s*닫(기|아)?", "ctrl+w", "탭 닫기"), (r"새로\s*고침", "f5", "새로 고침"),
@@ -2737,6 +2739,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     if _EVENING.search(t):
         out.update(intent="evening", args={})
+        return out
+    if re.fullmatch(r"(좀\s*|잠깐\s*|제발\s*)?(조용히\s*(해|해\s*줘|해줘|있어|있어\s*줘|좀)|말\s*(좀\s*)?그만\s*(해|해\s*줘|해줘|하자)?|그만\s*말해\S*|쉿+|닥쳐)\s*[.!~]*", t.strip()):
+        out.update(intent="focus", args={"op": "quiet", "minutes": 60})   # '조용히 해': 한 시간 동안 먼저 말 걸지 않음 (전에는 그냥 대화)
         return out
     if _FOCUS.search(t) or re.search(r"(방해\s*금지|잠깐\s*조용히\s*있어|\d+\s*(분|시간)\s*(동안\s*)?(말\s*(좀\s*)?걸지\s*마|조용히))", t):
         out.update(intent="focus", args=focus_args(t))
