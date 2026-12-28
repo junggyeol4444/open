@@ -845,6 +845,13 @@ def mail_args(t: str) -> dict:
     if re.search(r"(보낸\s*(메일|이메일|편지)|메일\S*\s*보낸\s*(거|것|기록|내역)|보낸\s*메일함|보낸편지함)", t) and not re.search(r"(답장|다시\s*보내|써\s*줘)", t) \
             and not re.search(r"(한테서|에게서|에서)\s*(온|보낸)", t):
         return {"op": "sent", "days": 1 if re.search(r"오늘", t) else (2 if re.search(r"어제", t) else 7)}
+    if re.search(r"(별표|중요|깃발)\s*(한|된|표시한|표시된|단|친)\s*(메일|이메일|거)", t) and not re.search(r"\d+\s*번", t):
+        return {"op": "flagged"}   # '별표한 메일 보여줘' (전에는 '별표한'이라는 사람 메일을 찾았음)
+    if re.search(r"(별표|중요\s*(표시|메일로|로\s*표시)|깃발|스타)", t) and not re.search(r"(만\s*(보여|알려|읽어)|^\s*(별표|중요)\S*\s*(메일|이메일)\S*\s*(만|뭐|보여|있))", t):
+        m = re.search(r"(\d+)\s*번", t)   # '2번 메일 별표 해줘': IMAP \Flagged (전에는 메일 목록만 보여 줬음)
+        return {"op": "mark", "flag": "flagged", "on": not re.search(r"(빼|해제|풀어|없애|지워|취소)", t), "number": int(m.group(1)) if m else 0}
+    if re.search(r"(보관|아카이브|archive|폴더로|편지함으로)\S*\s*(해|옮겨|넣어|이동)?", t, re.I) and re.search(r"(메일|\d+\s*번)", t) and not re.search(r"(보관한|보관된|보관함\s*(보여|열어|확인))", t):
+        return {"op": "archive_refuse"}
     if re.search(r"(읽음|안\s*읽음|읽지\s*않음)\s*(으로|처리|표시|상태)", t):
         m = re.search(r"(\d+)\s*번", t)
         unseen = bool(re.search(r"(안\s*읽음|읽지\s*않음)", t))
@@ -880,7 +887,7 @@ def mail_args(t: str) -> dict:
     m = re.search(r"^(.+?)\s*(이|가)?\s*(들어간|들어\s*있는|들어있는|관련된?|에\s*관한|얘기\s*있는)\s*(메일|이메일)", t)
     if m:
         return {"op": "search", "query": m.group(1).strip(" ,.'\"")}
-    if re.search(r"(중요한?|별표|깃발|플래그)\s*(표시한|친|단|된)?\s*(메일|이메일)", t) and not re.search(r"(보낸\s*사람|알려\s*줘\s*$.*오면)", t):
+    if re.search(r"(중요한?|별표|깃발|플래그)\s*(표시한|표시된|친|단|된|한)?\s*(메일|이메일)", t) and not re.search(r"(보낸\s*사람|알려\s*줘\s*$.*오면)", t):
         return {"op": "flagged"}
     m = re.match(r"^(.+?)\s*(한테서|에게서|에서|으로부터)\s*(온|보낸)\s*(메일|이메일)\s*(좀\s*)?(보여|알려|찾아|목록)?\S*\s*\??$", t.strip()) \
         or re.match(r"^(.+?)\s*(한테|에게)\s*(온)\s*(메일|이메일)\s*(좀\s*)?(보여|알려|찾아|목록)?\S*\s*\??$", t.strip())   # '엄마한테 온 메일' (전에는 안 읽은 메일 목록)
@@ -2544,7 +2551,19 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _SCREEN_TR.search(t):
         out.update(intent="screen_translate", args={})
         return out
-    m = re.fullmatch(r"(오늘|어제|최근에?|방금)\s*(내가\s*)?(만든|저장한|고친|수정한|작업한|바꾼|받은|다운\s*받은|다운로드한|내려\s*받은)\s*(파일|문서|거)\s*(뭐야|뭐\s*있어|보여\s*줘|보여줘|찾아\s*줘|찾아줘|목록)?", t.strip().rstrip("? "))
+    if re.fullmatch(r"(최근|방금|마지막)\s*(에\s*)?(다운로드|다운|내려\s*받은)\s*(한\s*)?(파일|거)\s*(좀\s*)?(열어\s*줘|열어줘|열어)", t.strip().rstrip("? ")):
+        out.update(intent="files", args={"op": "recent_downloads", "open": True})   # '최근 다운로드 파일 열어줘' (전에는 그런 이름의 프로그램을 찾았음)
+        return out
+    if re.fullmatch(r"(최근|방금|마지막|오늘)\s*(찍은\s*)?(스크린샷|스샷|캡처|캡쳐)\s*(한\s*거|한\s*것|파일|사진)?\s*(좀\s*)?(보여\s*줘|보여줘|열어\s*줘|열어줘|보여|열어)?", t.strip().rstrip("? ")):
+        out.update(intent="snapshot", args={"op": "find", "query": "", "days": 1 if t.strip().startswith("오늘") else 7})   # 저장해 둔 화면 목록 (전에는 그냥 대화)
+        return out
+    if re.fullmatch(r"(사진|이미지|그림)\s*(을|를|좀)?\s*(jpg|jpeg|png|webp|gif|bmp)\s*(로|으로)\s*(바꿔|변환)\S*", t.strip(), re.I):
+        out.update(intent="notyet", args={"say": "어느 사진인지 파일 이름을 말씀해 주세요. 예: '썸네일.png jpg로 바꿔줘' (아무것도 바꾸지 않았어요)."})
+        return out
+    if re.fullmatch(r"(용량|크기)\s*(이|가)?\s*큰\s*(파일|거)\s*(뭐야|뭐\s*있어|좀|보여\s*줘|보여줘)?", t.strip().rstrip("? ")):
+        out.update(intent="files", args={"op": "big", "path": ""})
+        return out
+    m = re.fullmatch(r"(오늘|어제|최근에?|방금)\s*(내가\s*)?(만든|저장한|고친|수정한|작업한|바꾼|받은|다운\s*받은|다운로드한|내려\s*받은)\s*(파일|문서|거)\s*(좀\s*)?(뭐야|뭐\s*있어|보여\s*줘|보여줘|찾아\s*줘|찾아줘|목록|열어\s*줘|열어줘|열어)?", t.strip().rstrip("? "))
     if m and re.search(r"(받은|다운)", m.group(3)) and (m.group(1) not in ("오늘", "어제") or re.search(r"찾아", t)):
         m = None   # '최근에 받은 파일'은 다운로드 폴더, '오늘 다운받은 파일 찾아줘'는 파일 찾기 그대로
     if m:   # '어제 만든 파일': 바탕 화면·문서·다운로드 폴더에서 그날 바뀐 파일 (보기만)

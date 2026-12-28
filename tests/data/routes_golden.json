@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 1356
+   "minutes": 1341
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8443,6 +8443,71 @@
  "방송 시간 얼마나 됐어": {
   "intent": "stream_report",
   "args": {}
+ },
+ "2번 메일 별표 해줘": {
+  "intent": "mail",
+  "args": {
+   "op": "mark",
+   "flag": "flagged",
+   "on": true,
+   "number": 2
+  }
+ },
+ "1번 메일 별표 빼줘": {
+  "intent": "mail",
+  "args": {
+   "op": "mark",
+   "flag": "flagged",
+   "on": false,
+   "number": 1
+  }
+ },
+ "별표한 메일 보여줘": {
+  "intent": "mail",
+  "args": {
+   "op": "flagged"
+  }
+ },
+ "메일 보관해": {
+  "intent": "mail",
+  "args": {
+   "op": "archive_refuse"
+  }
+ },
+ "최근 다운로드 파일 열어줘": {
+  "intent": "files",
+  "args": {
+   "op": "recent_downloads",
+   "open": true
+  }
+ },
+ "최근 스크린샷 보여줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "find",
+   "query": "",
+   "days": 7
+  }
+ },
+ "스크린샷 폴더 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "스크린샷 폴더"
+  }
+ },
+ "사진 jpg로 바꿔": {
+  "intent": "notyet",
+  "args": {
+   "say": "어느 사진인지 파일 이름을 말씀해 주세요. 예: '썸네일.png jpg로 바꿔줘' (아무것도 바꾸지 않았어요)."
+  }
+ },
+ "용량 큰 파일": {
+  "intent": "files",
+  "args": {
+   "op": "big",
+   "path": ""
+  }
  },
  "자비스": {
   "intent": "chat",

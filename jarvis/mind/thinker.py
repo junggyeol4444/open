@@ -1580,14 +1580,15 @@ class Thinker:
 
     def _mail_mark(self, hub, a) -> Outcome:
         """'2번 메일 읽음으로 해줘', '안 읽은 메일 다 읽음 표시해줘'. 여러 통은 먼저 물음. 메일은 지우거나 옮기지 않음."""
-        seen = bool(a.get("seen", True))
-        word = "읽음" if seen else "안 읽음"
+        flag = a.get("flag") == "flagged"
+        seen = bool(a.get("on", True)) if flag else bool(a.get("seen", True))
+        word = ("별표" if seen else "별표 뺌") if flag else ("읽음" if seen else "안 읽음")
         if a.get("number"):
             m = self._mail_pick(int(a["number"]))
             if m is None:
                 return Outcome(False, "몇 번 메일인지 모르겠어요. 먼저 '메일 확인해줘'라고 해 주세요.")
             targets = [m]
-        elif a.get("all") and seen:
+        elif a.get("all") and seen and not flag:
             r = hub.call(op="recent", limit=50, unread_only=True)
             targets = r["items"]
             if not targets:
@@ -1604,9 +1605,12 @@ class Thinker:
             by_acc.setdefault(t["account"], []).append(str(t["uid"]))
         for acc, uids in by_acc.items():
             try:
-                n += hub.call(op="set_seen", account=acc, uids=uids, seen=seen)
+                n += hub.call(op="set_flagged", account=acc, uids=uids, on=seen) if flag else hub.call(op="set_seen", account=acc, uids=uids, seen=seen)
             except Exception as e:
                 errs.append(f"{acc}: {e}")
+        if flag:
+            out = f"메일 {n}통에 별표를 {'달았어요' if seen else '뺐어요'} (지우거나 옮기지 않았어요)." + (" '별표 메일만 보여줘'로 모아 볼 수 있어요." if seen and n else "")
+            return Outcome(n > 0, out + (("\n못 한 계정: " + "; ".join(errs)) if errs else ""))
         out = f"메일 {n}통을 {word}(으)로 표시했어요 (지우거나 옮기지 않았어요)."
         if seen and n:
             out += " 되돌리려면 '2번 메일 안 읽음으로 해줘'처럼 말씀해 주세요."
@@ -1758,6 +1762,8 @@ class Thinker:
             return self._mail_attach_save(hub, a)
         if op == "mark":
             return self._mail_mark(hub, a)
+        if op == "archive_refuse":
+            return Outcome(False, "메일을 보관함이나 다른 편지함으로 옮기기는 아직 못 해요 (메일은 옮기거나 지우지 않아요). 별표는 할 수 있어요: '2번 메일 별표 해줘'.")
         if op == "sent":
             days = int(a.get("days", 7))
             r = hub.call(op="sent", days=days, limit=10)

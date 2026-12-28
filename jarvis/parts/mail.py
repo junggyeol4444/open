@@ -382,15 +382,24 @@ class Mailbox:
 
     def set_seen(self, uids: list[str], seen: bool = True) -> int:
         """읽음/안 읽음 표시 (IMAP UID STORE +FLAGS/-FLAGS (\\Seen)). 메일은 지우거나 옮기지 않음."""
+        return self._store_flag(uids, "\\Seen", seen)
+
+    def set_flagged(self, uids: list[str], on: bool = True) -> int:
+        """별표(중요) 표시 (IMAP 시스템 플래그 \\Flagged, RFC 3501 2.3.2). 메일은 지우거나 옮기지 않음."""
+        return self._store_flag(uids, "\\Flagged", on)
+
+    def _store_flag(self, uids: list[str], flag: str, on: bool) -> int:
+        if flag not in ("\\Seen", "\\Flagged"):   # \\Deleted 같은 것은 절대 안 붙임
+            raise ValueError(flag)
         uids = [u for u in uids if str(u).isdigit()]
         if not uids:
             return 0
         m = self._imap()
         try:
             m.select("INBOX")   # 읽기 전용이 아니게 열어야 표시를 바꿀 수 있음
-            typ, _ = m.uid("STORE", ",".join(uids).encode(), "+FLAGS" if seen else "-FLAGS", "(\\Seen)")
+            typ, _ = m.uid("STORE", ",".join(uids).encode(), "+FLAGS" if on else "-FLAGS", f"({flag})")
             if typ != "OK":
-                raise RuntimeError(f"{self.name}: 읽음 표시를 못 바꿨어요 ({typ})")
+                raise RuntimeError(f"{self.name}: 메일 표시를 못 바꿨어요 ({typ})")
             return len(uids)
         finally:
             try:
@@ -555,6 +564,8 @@ class MailHub(Part):
             return {"items": [asdict(i) for i in items], "errors": errors}
         if op == "set_seen":
             return self.box(account).set_seen([str(u) for u in kw["uids"]], bool(kw.get("seen", True)))
+        if op == "set_flagged":
+            return self.box(account).set_flagged([str(u) for u in kw["uids"]], bool(kw.get("on", True)))
         if op == "send":
             return self.box(account).send(kw["to"], kw.get("subject", ""), kw.get("body", ""), kw.get("in_reply_to", ""))
         if op == "new_since_last":

@@ -44,6 +44,9 @@ class RMail(Part):
             m = next(x for x in self.mails if x["uid"] == str(kw["uid"]))
             return {"from": m["sender"], "subject": m["subject"], "text": m["text"], "reply_to": m["reply_to"], "message_id": f"<{m['uid']}@x>",
                     "attachments": [], "date": m["date"]}
+        if op == "set_flagged":
+            self.flag_calls = getattr(self, "flag_calls", []) + [(tuple(kw["uids"]), kw.get("on", True))]
+            return sum(1 for m in self.mails if m["uid"] in kw["uids"])
         if op == "set_seen":
             self.seen_calls.append((tuple(kw["uids"]), kw.get("seen", True)))
             n = 0

@@ -54,7 +54,8 @@ _KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", 
 
 # 사용자 폴더 ('다운로드 폴더 열어'): 프로그램 이름이 아니라 폴더 경로로 열어야 탐색기가 뜸
 _FOLDERS = {"다운로드": "Downloads", "문서": "Documents", "내문서": "Documents", "바탕화면": "Desktop", "데스크톱": "Desktop",
-            "사진": "Pictures", "그림": "Pictures", "음악": "Music", "동영상": "Videos", "비디오": "Videos"}
+            "사진": "Pictures", "그림": "Pictures", "음악": "Music", "동영상": "Videos", "비디오": "Videos",
+            "스크린샷": "Pictures/Screenshots", "캡처": "Pictures/Screenshots"}   # 윈도우 Win+PrtScn·캡처 도구가 저장하는 곳
 
 
 def resolve_folder(name: str) -> str | None:
