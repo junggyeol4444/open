@@ -175,7 +175,7 @@ def test_pc_and_talk_batch(cfg):
 
     assert rule_understand("음소거")["args"] == {"op": "mute"}
     assert rule_understand("컴퓨터 절전")["args"] == {"op": "sleep"}
-    assert rule_understand("유튜브 틀어줘")["args"] == {"op": "open_app", "target": "유튜브"}
+    assert rule_understand("유튜브 틀어줘")["args"] == {"op": "open_url", "url": "https://www.youtube.com"}   # 166묶음: 시작 메뉴에 '유튜브'가 없으면 열리지 않아서 누리집으로
     assert "자비스예요" in j.handle("너 이름 뭐야")
     assert "안녕히 주무세요" in j.handle("자비스 잘 자")
     j.close()

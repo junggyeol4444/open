@@ -714,7 +714,7 @@ def minecraft_args(t: str) -> dict:
     m = re.search(_nm + r"\s*(을|를|님|씨)?\s*(좀\s*)?(?:" + r"([A-Za-z0-9_]{3,16})\s*(?:한테|에게|로|으로)\s*)?(?:텔레포트|텔포|tp|순간\s*이동)(?:\s*(?:시켜|해))?\S*(?:\s+([A-Za-z0-9_]{3,16}))?", t, re.I)
     if m and (m.group(4) or m.group(5)) and m.group(1).lower() != "tp":   # 'steve 텔레포트 alex', 'steve alex한테 텔포': /tp (먼저 물음)
         return {"op": "command", "cmd": f"tp {m.group(1)} {m.group(4) or m.group(5)}"}
-    m = re.search(_nm + r"\s*(한테|에게|님한테)?\s*" + _MC_ITEMS + r"\s*(?:(\d{1,4})\s*개)?\s*(좀\s*)?(줘|주세요|지급)", t, re.I)
+    m = re.search(_nm + r"\s*(한테|에게|님한테)?\s*" + _MC_ITEMS + r"\s*(?:(\d{1,4})\s*개)?\s*(좀\s*)?(줘|주세요|지급|줄래|줄\s*수|주실|주시|주라)", t, re.I)
     if m:   # 'steve 다이아 5개 줘': /give (먼저 물음). 아는 아이템 이름만 (모르는 건 하지 않음)
         item = next(v for k, v in _MC_ITEM_IDS.items() if re.fullmatch(k, m.group(3)))
         n = max(1, min(64, int(m.group(4)))) if m.group(4) else 1
@@ -1195,12 +1195,15 @@ def key_args(t: str) -> dict | None:
             r"새\s*탭(\s*(열어|열어줘|띄워|띄워줘|만들어|만들어줘))?": ("ctrl+t", "새 탭"), r"(찾기|찾기\s*창)\s*(열어|열어줘|띄워|띄워줘)": ("ctrl+f", "찾기"),
             r"(인쇄|프린트)\s*(해|해줘|창\s*열어|창\s*열어줘)?": ("ctrl+p", "인쇄 창 열기"), r"(이전|전|아까)\s*창(으로)?": ("alt+tab", "창 전환"),
             r"(시계|시간)\s*(보여|보여줘|띄워|띄워줘)": ("__clock__", ""),
+            r"(부분|영역|일부)\s*(캡처|캡쳐|스크린\s*샷|스샷)\s*(해|해줘|해\s*줘|할래|좀)?|캡처\s*도구\s*(열어|열어줘|띄워|띄워줘)?": ("win+shift+s", "부분 캡처 (끌어서 고르면 클립보드에 담겨요)"),   # Microsoft 'Windows 바로 가기 키' 문서
+            r"(크롬|엣지|웨일|브라우저)\s*(의)?\s*탭\s*(하나)?\s*(좀\s*)?(닫아|닫아줘|닫아\s*줘|꺼|꺼줘|꺼\s*줘)": ("ctrl+w", "탭 닫기"),
             r"일시\s*정지|멈춤": ("__media__", "")}
     for pat, (key, label) in bare.items():
         if re.fullmatch(pat, s.rstrip(".! ").lower()):
             if key in ("__media__", "__clock__"):
                 return None
-            return {"op": "shortcut", "key": key, "label": label, "app": ""}
+            br_ = re.match(r"(크롬|엣지|웨일)", s) if key == "ctrl+w" else None
+            return {"op": "shortcut", "key": key, "label": label, "app": br_.group(1) if br_ else ""}   # '크롬 탭 닫아': 크롬 창을 앞으로 한 뒤 (전에는 크롬 전체를 닫으려 했음)
     bare = {"엔터": ("enter", "엔터"), "enter": ("enter", "엔터"), "esc": ("esc", "Esc"), "이에스씨": ("esc", "Esc"), "탭": ("tab", "탭"),
             "뒤로": ("alt+left", "뒤로 가기"), "앞으로": ("alt+right", "앞으로 가기"), "스페이스": ("space", "스페이스"), "백스페이스": ("backspace", "백스페이스")}
     k = s.rstrip(".! ").lower()
@@ -2092,6 +2095,22 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
 
         if not all(x in APP_ALIASES or x.lower() in APP_ALIASES for x in (mp_.group(1), mp_.group(2))):
             mp_ = None   # '엄마랑 아빠 반반'은 창 말이 아님
+    if not mp_:   # '크롬 왼쪽 디코 오른쪽', '크롬은 왼쪽에 메모장은 오른쪽에' (아는 프로그램 이름일 때만)
+        lr_ = re.fullmatch(r"(\S{1,12}?)\s*(?:창)?\s*(?:은|는|을|를)?\s*(왼쪽|오른쪽)\s*(?:으로|에|에다)?\s*(?:,|그리고|하고)?\s*(\S{1,12}?)\s*(?:창)?\s*(?:은|는|을|를)?\s*(왼쪽|오른쪽)\s*(?:으로|에|에다)?\s*(?:좀\s*)?(?:놔|놓아|띄워|붙여|옮겨|해|배치)?\S*", t.strip().rstrip(".!? "))
+        if lr_ and lr_.group(2) != lr_.group(4):
+            from jarvis.parts.control import APP_ALIASES
+
+            if all(x in APP_ALIASES or x.lower() in APP_ALIASES for x in (lr_.group(1), lr_.group(3))):
+                left, right = (lr_.group(1), lr_.group(3)) if lr_.group(2) == "왼쪽" else (lr_.group(3), lr_.group(1))
+                out.update(intent="window_snap", args={"how": "left", "name": left, "pair": right})
+                return out
+        one_ = re.fullmatch(r"(\S{1,12}?)\s*(?:을|를|은|는)?\s*(?:좀\s*)?(왼쪽|오른쪽)\s*(?:반)?\s*(?:으로|에)\s*(?:좀\s*)?(?:놔|놓아|붙여|옮겨|보내|해)?\S*", t.strip().rstrip(".!? "))
+        if one_:
+            from jarvis.parts.control import APP_ALIASES
+
+            if one_.group(1) in APP_ALIASES or one_.group(1).lower() in APP_ALIASES:
+                out.update(intent="window_snap", args={"how": "left" if one_.group(2) == "왼쪽" else "right", "name": one_.group(1)})
+                return out   # '크롬 왼쪽으로' (창이라는 말 없이, 전에는 그냥 대화)
     if mp_:   # '크롬이랑 메모장 반반': 앞은 왼쪽, 뒤는 오른쪽 (창을 닫지 않음)
         out.update(intent="window_snap", args={"how": "left", "name": mp_.group(1), "pair": mp_.group(2)})
         return out
@@ -2939,7 +2958,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             or re.match(r"^플러그인\s*(을|를)?\s*(다시\s*불러|리로드)", t) \
             or re.match(r"^(마크|마인크래프트)\s+(접속자|누구|플레이어|난이도|게임\s*모드|월드\s*저장|저장|로그|에러|오류|tps|화이트|공지|메시지|채팅\s*으로)", t, re.I) \
             or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨)?\s*(좀\s*)?([A-Za-z0-9_]{3,16}\s*(한테|에게|로|으로)\s*)?(텔레포트|텔포|tp|순간\s*이동)", t, re.I) \
-            or re.match(r"^[A-Za-z0-9_]{3,16}\s*(한테|에게|님한테)?\s*" + _MC_ITEMS + r"\s*(\d{1,4}\s*개)?\s*(좀\s*)?(줘|주세요|지급)", t, re.I) \
+            or re.match(r"^[A-Za-z0-9_]{3,16}\s*(한테|에게|님한테)?\s*" + _MC_ITEMS + r"\s*(\d{1,4}\s*개)?\s*(좀\s*)?(줘|주세요|지급|줄래|줄\s*수|주실|주시|주라)", t, re.I) \
             or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨|의|한테)?\s*(좀\s*)?(킥|밴|추방|강퇴|(오피|op)\s*(줘|주세요|줄래|줄\s*수|주실|주시|주라|해|빼|뺏)|(게임\s*모드|겜모)\s*(크리|서바|모험|어드벤처|관전|스펙))", t, re.I):
         ma = minecraft_args(t)
         if ma.get("op") == "notyet":
@@ -2978,6 +2997,12 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if _DISCORD.search(t):
         out.update(intent="discord", args={"op": "status" if re.search(r"(연결|상태)", t) else "recent"})
         return out
+    if re.fullmatch(r"(유튜브|유튭|youtube)\s*(좀)?\s*(틀어|켜|켜줘|틀어줘|틀어\s*줘|켜\s*줘)", t.strip(), re.I):
+        out.update(intent="act", args={"op": "open_url", "url": "https://www.youtube.com"})
+        return out   # '유튜브 틀어'만: 유튜브 누리집 (전에는 '유튜브' 프로그램을 찾았음)
+    if re.fullmatch(r"(치지직|트위치|숲|아프리카)\s*(을|를|좀)?\s*(열어|띄워)\S*", t.strip()):
+        out.update(intent="act", args={"op": "open_url", "url": {"치지직": "https://chzzk.naver.com", "트위치": "https://www.twitch.tv", "숲": "https://www.sooplive.co.kr", "아프리카": "https://www.sooplive.co.kr"}[re.match(r"\S+", t.strip()).group(0)]})
+        return out   # '치지직 열어': 누리집 (전에는 방송 채팅을 읽었음)
     if _CHZZK.search(t) and not re.search(r"채팅\s*창", t):
         out.update(intent="stream_chat", args=chzzk_args(t))
         return out
@@ -3122,7 +3147,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="calendar", args={"op": "first", "text": t})   # '내일 몇 시에 일어나야 돼': 그날 첫 일정
         return out
     m = re.match(r"^((?:크롬|엣지|웨일|브라우저|파이어폭스)\s*(?:에서|으로|로)\s*)?(네이버|유튜브|구글|다음|치지직|숲|아프리카|트위치|깃허브|지메일)\s*(을|를|좀)?\s*(열어|켜|띄워|들어가)\S*\s*$", t.strip())
-    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일") or m.group(4).startswith("들어가") or m.group(2) == "유튜브"):   # 누리집 이름 -> 주소 ('유튜브 열어'는 사이트) ('유튜브 들어가'는 사이트)
+    if m and (m.group(1) or m.group(2) in ("네이버", "구글", "다음", "깃허브", "지메일") or m.group(4).startswith("들어가") or m.group(2) == "유튜브"
+              or (m.group(2) in ("치지직", "트위치", "숲", "아프리카") and re.match(r"(열어|띄워)", m.group(4)))):   # '치지직 열어': 누리집 (전에는 채팅을 읽었음). '치지직 켜'는 방송 켜기와 헷갈려서 그대로   # 누리집 이름 -> 주소 ('유튜브 열어'는 사이트) ('유튜브 들어가'는 사이트)
         site = {"네이버": "https://www.naver.com", "유튜브": "https://www.youtube.com", "구글": "https://www.google.com", "다음": "https://www.daum.net",
                 "치지직": "https://chzzk.naver.com", "숲": "https://www.sooplive.co.kr", "아프리카": "https://www.sooplive.co.kr",
                 "트위치": "https://www.twitch.tv", "깃허브": "https://github.com", "지메일": "https://mail.google.com"}[m.group(2)]

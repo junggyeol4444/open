@@ -2597,8 +2597,8 @@
  "유튜브 틀어줘": {
   "intent": "act",
   "args": {
-   "op": "open_app",
-   "target": "유튜브"
+   "op": "open_url",
+   "url": "https://www.youtube.com"
   }
  },
  "창 전환": {
@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 681
+   "minutes": 655
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9133,6 +9133,43 @@
    "label": "",
    "text": "내일 6시 알람"
   }
+ },
+ "치지직 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://chzzk.naver.com"
+  }
+ },
+ "크롬 탭 닫아": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+w",
+   "label": "탭 닫기",
+   "app": "크롬"
+  }
+ },
+ "크롬 왼쪽 디코 오른쪽": {
+  "intent": "window_snap",
+  "args": {
+   "how": "left",
+   "name": "크롬",
+   "pair": "디코"
+  }
+ },
+ "부분 캡처": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+shift+s",
+   "label": "부분 캡처 (끌어서 고르면 클립보드에 담겨요)",
+   "app": ""
+  }
+ },
+ "크롬 켜고 유튜브 틀어": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",
