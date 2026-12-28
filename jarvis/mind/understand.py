@@ -382,9 +382,9 @@ def system_args(t: str) -> dict | None:
                 "notifications" if "알림" in w else "windowsupdate" if "업데이트" in w else "appsfeatures")
         return {"op": "settings_page", "page": page, "said": sp.group(1)}   # ms-settings: 화면만 열고 켜고 끄기는 직접
     if _MEDIA.search(t):
-        m = re.search(r"^(.+?)\s*(?:의\s*)?(노래|음악|곡|플레이리스트|브금|bgm)\s*(좀\s*)?(틀어|재생|들려|켜)", t, re.I) \
+        m = re.search(r"^(.+?)\s*(?:의\s*)?(노래|음악|곡|플레이리스트|브금|bgm|영상|동영상|뮤비|뮤직\s*비디오)\s*(좀\s*)?(틀어|재생|들려|켜)", t, re.I) \
             or re.fullmatch(r"(조용한|신나는|잔잔한|공부할\s*때\s*듣는|잘\s*때\s*듣는|운동할\s*때\s*듣는|로파이)\s*(노래|음악|곡)()()", t.strip())
-        if m and not re.search(r"^(다시|다음|이전|아무|그|이|저)$", m.group(1).strip()) and not re.search(r"(멈춰|정지)", t):
+        if m and not re.search(r"^(다시|다음|이전|아무|그|이|저|방금|아까|녹화한|찍은|방금\s*녹화한|아까\s*녹화한)$", m.group(1).strip()) and not re.search(r"(멈춰|정지)", t):   # '마크 건축 영상 틀어줘'도 (전에는 재생/멈춤 키를 눌렀음)
             q = re.sub(r"^(유튜브|youtube|유튭)\s*(에서|에|으로|로)\s*", "", m.group(1).strip(), flags=re.I)
             return {"op": "play_search", "query": (q + " " + m.group(2)).strip()}
         if re.search(r"(다음\s*(곡|노래|거))", t):
@@ -846,7 +846,8 @@ def snapshot_args(t: str) -> dict:
         q = re.sub(r"(저장한|찍은|남긴|캡처한|캡쳐한|화면|스크린\s*샷|스샷|캡처|캡쳐|찾아\S*|보여\S*|목록|좀|줘|어제|오늘|최근|이번\s*주)", " ", t)
         days = 1 if "오늘" in t else 2 if "어제" in t else 7 if re.search(r"(최근|이번\s*주)", t) else None
         return {"op": "find", "query": re.sub(r"\s+", " ", q).strip(" .,"), "days": days}
-    return {"op": "save", "note": re.sub(r"(지금|화면|스크린\s*샷|스샷|캡처|캡쳐|을|를|저장\S*|찍어\S*|남겨\S*|기록\S*|해\s*줘|줘)", " ", t).strip(" .,")}
+    note = re.sub(r"(지금|전체|(?<![가-힣])온(?![가-힣])|화면|스크린\s*샷|스샷|캡처해|캡쳐해|캡처|캡쳐|을|를|저장\S*|찍어\S*|남겨\S*|기록\S*|해\s*줘|줘|(?<![가-힣])해(?![가-힣])|해$)", " ", t)
+    return {"op": "save", "note": re.sub(r"\s+", " ", note).strip(" .,")}   # '전체 화면 캡처해'에 '전체 해' 같은 메모가 붙지 않음
 
 
 def timer_args(t: str) -> dict:
@@ -1798,6 +1799,8 @@ def _casual(t: str) -> str:
     t = re.sub(r"(^|\s)머\s*(해|야|하지|있어|있지|했어|할까)", lambda m: f"{m.group(1)}뭐 {m.group(2)}", t)
     t = re.sub(r"(?<!\d)(\d{1,2})\s*시\s*(\d{1,2})\s*분\s*전(에)?(?=\s*(까지\s*)?(\S*\s*)?(알람|깨워|모닝콜|알려|불러))",
                lambda m: ("오전 " if int(m.group(1)) == 7 and not re.search(r"(오전|오후|아침|저녁|밤|새벽|낮)\s*$", m.string[:m.start()]) else "") + (lambda tot: f"{(tot // 60 - 1) % 12 + 1}시 {tot % 60}분{m.group(3) or ''}" if tot % 60 else f"{(tot // 60 - 1) % 12 + 1}시{m.group(3) or ''}")((int(m.group(1)) % 12 or 12) * 60 - int(m.group(2))) if 0 < int(m.group(2)) < 60 else m.group(0), t)   # '7시 10분 전에 깨워줘' = 6시 50분 (전에는 7시 10분에 맞췄음)
+    t = re.sub(r"(에어\s*플레인|에어플레인|airplane)\s*모드", "비행기 모드", t, flags=re.I)
+    t = re.sub(r"^\s*((?:어제|오늘|최근|이번\s*주|그저께|아까)\s*(?:저장한|받은|다운\s*받은|내려\s*받은|찍은|만든)\s*(?:사진|이미지|그림|pdf|PDF|파일|문서|영상|동영상))\s*(?:좀)?\s*[?]?\s*$", r"\1 찾아줘", t)   # '어제 받은 사진' = 찾기 (전에는 그냥 대화)   # '에어플레인 모드 켜' (전에는 '에어플레인'이라는 루틴을 찾았음)
     t = re.sub(r"(?<![가-힣])평일\s*마다", "평일", t)   # '평일마다 7시 알람' (전에는 한 번만 맞췄음)
     if re.search(r"(알람|깨워|알려|모닝콜)", t):
         t = re.sub(r"(?<![가-힣])(주말\s*(빼고|제외하고|말고|은\s*빼고)|월요일\s*(부터|에서)\s*금요일\s*까지|월\s*~\s*금)\s*", "평일 ", t)
@@ -2772,7 +2775,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(최근|방금|마지막|오늘)\s*(찍은\s*)?(스크린샷|스샷|캡처|캡쳐)\s*(한\s*거|한\s*것|파일|사진)?\s*(좀\s*)?(보여\s*줘|보여줘|열어\s*줘|열어줘|보여|열어)?", t.strip().rstrip("? ")):
         out.update(intent="snapshot", args={"op": "find", "query": "", "days": 1 if t.strip().startswith("오늘") else 7})   # 저장해 둔 화면 목록 (전에는 그냥 대화)
         return out
-    if re.fullmatch(r"(사진|이미지|그림)\s*(을|를|좀)?\s*(jpg|jpeg|png|webp|gif|bmp)\s*(로|으로)\s*(바꿔|변환)\S*", t.strip(), re.I):
+    if re.fullmatch(r"(사진|이미지|그림|jpg|jpeg|png|webp|gif|bmp|heic)\s*(을|를|좀|파일을|파일)?\s*(jpg|jpeg|png|webp|gif|bmp)\s*(로|으로)\s*((바꿔|변환)\S*)?\s*", t.strip(), re.I):   # 'png를 jpg로'도 (전에는 그냥 대화)
         out.update(intent="notyet", args={"say": "어느 사진인지 파일 이름을 말씀해 주세요. 예: '썸네일.png jpg로 바꿔줘' (아무것도 바꾸지 않았어요)."})
         return out
     if re.fullmatch(r"(용량|크기)\s*(이|가)?\s*큰\s*(파일|거)\s*(뭐야|뭐\s*있어|좀|보여\s*줘|보여줘)?", t.strip().rstrip("? ")):
@@ -3102,6 +3105,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(유튜브|유튭|youtube)\s*(좀)?\s*(틀어|켜|켜줘|틀어줘|틀어\s*줘|켜\s*줘)", t.strip(), re.I):
         out.update(intent="act", args={"op": "open_url", "url": "https://www.youtube.com"})
         return out   # '유튜브 틀어'만: 유튜브 누리집 (전에는 '유튜브' 프로그램을 찾았음)
+    if re.fullmatch(r"(치지직|트위치|숲|아프리카)\s*(을|를|좀)?\s*(켜|켜\s*줘|켜줘|켜\s*주세요)\s*[.!~]*", t.strip()):   # '치지직 켜줘': 누리집인지 방송인지 몰라 묻기만 (전에는 방송 채팅을 봤음)
+        _sv = re.match(r"\s*(치지직|트위치|숲|아프리카)", t).group(1)
+        out.update(intent="notyet", args={"say": f"{_sv} 누리집을 열까요, 방송을 켤까요? '{_sv} 열어' 또는 '방송 켜'라고 말씀해 주세요. 아무것도 하지 않았어요."})
+        return out
     if re.fullmatch(r"(치지직|트위치|숲|아프리카)\s*(을|를|좀)?\s*(열어|띄워)\S*", t.strip()):
         out.update(intent="act", args={"op": "open_url", "url": {"치지직": "https://chzzk.naver.com", "트위치": "https://www.twitch.tv", "숲": "https://www.sooplive.co.kr", "아프리카": "https://www.sooplive.co.kr"}[re.match(r"\S+", t.strip()).group(0)]})
         return out   # '치지직 열어': 누리집 (전에는 방송 채팅을 읽었음)
@@ -3491,6 +3498,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if m and not re.search(r"(창|반으로|화면\s*반)", t):
         out.update(intent="act", args={"op": "hscroll", "amount": -5 if m.group(1) == "왼쪽" else 5})
         return out
+    if re.fullmatch(r"(이|지금|현재|앞|맨\s*앞)?\s*창\s*(하나)?\s*(만)?\s*(캡처|캡쳐|스샷|스크린\s*샷)\s*(을|를)?\s*(좀\s*)?(해|떠|찍어)?\s*(줘|주세요)?\s*[.!]?\s*", t.strip()):
+        out.update(intent="notyet", args={"say": "창 하나만 캡처하기는 아직 못 해요. '화면 캡처'는 화면 전체를 저장하고, '부분 캡처'는 캡처 도구를 열어 창이나 영역을 고를 수 있어요. 아무것도 저장하지 않았어요."})
+        return out   # '이 창만 캡처' (전에는 그냥 대화)
     if t.startswith("화면에서") or "직접 해줘" in t or "대신 해줘" in t:
         out.update(intent="computer_task", args={"goal": t})
         return out

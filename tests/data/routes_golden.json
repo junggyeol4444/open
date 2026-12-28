@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 185
+   "minutes": 147
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9722,6 +9722,86 @@
    "op": "open_type",
    "target": "메모장",
    "text": "안녕"
+  }
+ },
+ "마크 건축 영상 틀어줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "마크 건축 영상"
+  }
+ },
+ "고양이 동영상 재생해줘": {
+  "intent": "system",
+  "args": {
+   "op": "play_search",
+   "query": "고양이 동영상"
+  }
+ },
+ "치지직 켜줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "치지직 누리집을 열까요, 방송을 켤까요? '치지직 열어' 또는 '방송 켜'라고 말씀해 주세요. 아무것도 하지 않았어요."
+  }
+ },
+ "에어플레인 모드 켜": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "network-airplanemode",
+   "said": "비행기 모드"
+  }
+ },
+ "전체 화면 캡처해": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "화면 캡처해 보스전": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": "보스전"
+  }
+ },
+ "이 창만 캡처": {
+  "intent": "notyet",
+  "args": {
+   "say": "창 하나만 캡처하기는 아직 못 해요. '화면 캡처'는 화면 전체를 저장하고, '부분 캡처'는 캡처 도구를 열어 창이나 영역을 고를 수 있어요. 아무것도 저장하지 않았어요."
+  }
+ },
+ "png를 jpg로": {
+  "intent": "notyet",
+  "args": {
+   "say": "어느 사진인지 파일 이름을 말씀해 주세요. 예: '썸네일.png jpg로 바꿔줘' (아무것도 바꾸지 않았어요)."
+  }
+ },
+ "어제 받은 사진": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [
+    "jpg",
+    "jpeg",
+    "png",
+    "heic",
+    "webp"
+   ],
+   "days": 2
+  }
+ },
+ "오늘 저장한 pdf": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [
+    "pdf"
+   ],
+   "days": 1
   }
  },
  "자비스": {
