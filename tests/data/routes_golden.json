@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 576
+   "minutes": 547
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9240,6 +9240,35 @@
   "intent": "notyet",
   "args": {
    "say": "정한 때에 메일·방송·공지를 하는 건 아직 못 해요. 지금 하지는 않았어요. 그때 알려 드릴 수는 있어요. 예: '10분 뒤에 메일 보내라고 알려줘'"
+  }
+ },
+ "불 꺼진 거 같아": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "불"
+  }
+ },
+ "컴퓨터 꺼질 것 같아": {
+  "intent": "chat",
+  "args": {}
+ },
+ "에어컨 100도": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temperature",
+   "value": 100.0
+  }
+ },
+ "에어컨 스물다섯 도": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "temperature",
+   "value": 25.0
   }
  },
  "자비스": {

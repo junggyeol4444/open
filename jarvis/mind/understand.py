@@ -1555,7 +1555,7 @@ def home_args(t: str) -> dict | None:
     if m and ("밝" in t or is_light):   # '거실 불 50%로', '거실 불 밝기 50으로'도 밝기
         action, value = "brightness", int(m.group(1))
     else:
-        m = re.search(r"(\d{1,2}(?:\.\d)?)\s*도", t)
+        m = re.search(r"(?<![\d.])(\d{1,3}(?:\.\d)?)\s*도", t)   # '에어컨 100도'는 100도 (전에는 끝 두 자리 '00'만 읽어 0도라고 했음, 범위 밖이라 바꾸지 않음)
         if m and re.search(r"(에어컨|온도|난방|보일러|히터)", t):
             action, value = "temperature", float(m.group(1))
         elif _HOME_OFF.search(t):
@@ -1634,6 +1634,8 @@ def korean_numbers(t: str) -> str:
                lambda m: f"{_sino(m.group(1))}{m.group(2)}", t)
     if re.search(r"(에어컨|온도|난방|보일러|히터|기온|섭씨|화씨|냉방)", t):
         t = re.sub(rf"(?<![가-힣]){_SINO}\s*도(?=(로|으로|에|만|$|\s|[?.!]))", lambda m: f"{_sino(m.group(1))}도", t)
+        t = re.sub(r"(?<![가-힣])(열|스물|스무|서른)\s*(하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?\s*도(?=(로|으로|에|만|$|\s|[?.!]))",
+                   lambda m: f"{ {'열': 10, '스물': 20, '스무': 20, '서른': 30}[m.group(1)] + {'하나': 1, '한': 1, '둘': 2, '두': 2, '셋': 3, '세': 3, '넷': 4, '네': 4, '다섯': 5, '여섯': 6, '일곱': 7, '여덟': 8, '아홉': 9}.get(m.group(2) or '', 0)}도", t)   # '에어컨 스물다섯 도' (전에는 못 알아들었음)
     t = re.sub(rf"(?<![가-힣]){_SINO}\s*(퍼센트|프로)", lambda m: f"{_sino(m.group(1))}{m.group(2)}", t)
     t = re.sub(rf"((?:볼륨|밝기|소리|음량)\s*(?:을|를)?\s*){_SINO}(?=\s*(으로|로|에|$|퍼센트|프로|%))", lambda m: f"{m.group(1)}{_sino(m.group(2))}", t)
     t = re.sub(r"(\d+)\s*시간\s*반", r"\1시간 30분", t)   # '한 시간 반' -> '1시간 30분'
@@ -1884,6 +1886,15 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if not re.search(r"[?？]", text) and re.search(r"(방송|녹화|송출|스트리밍|메일|불|에어컨|선풍기|문|컴퓨터|크롬|창|마크|서버|공지)\S*\s*(을|를|이|가|은|는|도)?\s*(다\s*)?"
                                                   r"(끝났|껐|켰|꺼졌|켜졌|보냈|닫았|닫혔|시작했|잠갔|잠겼|열었|열렸|종료했|끝냈)(어|다|어요|습니다|네|지|거든)?\s*[.!~]*$", t):
         return {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}   # '방송 끝났어': 알려 주는 말이라 아무것도 하지 않음 (전에는 방송을 끄려 했음)
+    gs_ = re.search(r"\s*((인|한|ㄴ)\s*)?(것|거)\s*같(아|은데|다|네|어|애|아요|은데요|습니다)\s*[.?!~]*$|\s*(인\s*)?듯\s*(해|하다|함|하네|해요)?\s*[.!~]*$|\s*나\s*봐\s*[.!~]*$|\s*(는|ㄴ)\s*데\s*[.?!~]*$(?<=같은데)", t)
+    if gs_ and not re.search(r"(줘|주세요|해\s*줄래|해\s*봐)", t[:gs_.start()]) and not _WEATHER.search(t):   # '불 꺼진 거 같아', '컴퓨터 꺼질 것 같아': 짐작하는 말이라 하지 않음 (전에는 불을 끄고 컴퓨터를 끄려 했음)
+        head_ = t[:gs_.start()].strip()
+        dm_ = re.match(r"^(.{1,12}?)\s*(이|가|은|는)?\s*(다\s*)?(꺼진|켜진|켜져\s*있는|꺼져\s*있는|열린|닫힌|열려\s*있는|닫혀\s*있는|잠긴|안\s*잠긴|잠겨\s*있는)$", head_)
+        from jarvis.parts.home import KIND_WORDS as _KWg
+
+        if dm_ and any(w in dm_.group(1).lower() for ws in _KWg.values() for w in ws):
+            return {"intent": "home", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "state", "device": dm_.group(1).strip()}}   # 상태만 보여 줌
+        return {"intent": "chat", "goal": t, "topic": topic_of(t), "args": {}, "feedback": 0}
     _lg = _later_guard(t.strip().rstrip(".!? "))
     if _lg:
         return _ny(_lg)
