@@ -295,7 +295,7 @@ def _norm(s: str) -> str:
 _TYPE_WORDS = {   # 같은 종류(climate 등) 안에서도 서로 다른 기기
     "에어컨": ("에어컨", "에어콘", "aircon", "airconditioner"), "보일러": ("보일러", "boiler"), "히터": ("히터", "난로", "heater"),
     "가습기": ("가습기", "humidifier"), "제습기": ("제습기", "dehumidifier"), "공기청정기": ("공기청정기", "청정기", "purifier"),
-    "선풍기": ("선풍기", "서큘레이터", "circulator"), "청소기": ("청소기", "vacuum"), "티비": ("티비", "tv", "텔레비전"),
+    "선풍기": ("선풍기", "서큘레이터", "circulator", "fan"), "청소기": ("청소기", "vacuum"), "티비": ("티비", "tv", "텔레비전"),
     "스피커": ("스피커", "speaker"), "커튼": ("커튼", "curtain"), "블라인드": ("블라인드", "blind"), "가스": ("가스", "gas"),
     "전기장판": ("전기장판", "전기매트", "온수매트", "장판", "매트"), "전기포트": ("전기포트", "포트", "kettle"), "커피머신": ("커피머신", "커피", "coffee"),
     "온풍기": ("온풍기", "라디에이터", "radiator"),
@@ -303,9 +303,20 @@ _TYPE_WORDS = {   # 같은 종류(climate 등) 안에서도 서로 다른 기기
 _ROOMS = ("드레스룸", "아이방", "작은방", "큰방", "안방", "거실", "부엌", "주방", "화장실", "욕실", "현관", "침실", "서재", "베란다", "다용도실", "공부방", "옷방")
 
 
+_ROOMS_EN = (("masterbedroom", ("안방",)), ("livingroom", ("거실",)), ("bedroom", ("안방", "침실")), ("kitchen", ("부엌",)),
+              ("bathroom", ("화장실",)), ("restroom", ("화장실",)), ("toilet", ("화장실",)), ("entrance", ("현관",)), ("hallway", ("현관",)),
+              ("frontdoor", ("현관",)), ("study", ("서재",)), ("office", ("서재",)), ("balcony", ("베란다",)), ("veranda", ("베란다",)),
+              ("kidsroom", ("아이방", "작은방")), ("nursery", ("아이방",)), ("dressroom", ("드레스룸",)), ("laundry", ("다용도실",)), ("living", ("거실",)), ("lounge", ("거실",)))
+
+
 def _rooms(s: str) -> set[str]:
-    """이름 속 방 이름 ('작은방'을 '방'으로 보지 않게 긴 것부터)."""
+    """이름 속 방 이름 ('작은방'을 '방'으로 보지 않게 긴 것부터). 영어 이름(Living Room Light)도 같은 방으로 봄."""
     out = set()
+    low = s.lower().replace(" ", "")
+    for en, ko in _ROOMS_EN:
+        if en in low:
+            out.update(ko)
+            low = low.replace(en, " ")
     for r in _ROOMS:
         if r in s:
             out.add({"주방": "부엌", "욕실": "화장실"}.get(r, r))
@@ -326,6 +337,7 @@ def match(devices: list[Device], said: str) -> list[Device]:
     if exact:
         return exact
     want_kind = next((k for k, ws in KIND_WORDS.items() if any(w in s for w in ws)), None)
+    syn = [w for ws in _TYPE_WORDS.values() if any(w0 in s for w0 in ws) for w in ws]   # '선풍기' -> fan, circulator (영어 이름 'Fan Plug'도)
     scored = []
     for d in devices:
         n = _norm(d.name)
@@ -335,6 +347,8 @@ def match(devices: list[Device], said: str) -> list[Device]:
         # 이름 글자 2개씩 겹치는 정도
         grams = {n[i:i + 2] for i in range(len(n) - 1)}
         score += sum(1 for i in range(len(s) - 1) if s[i:i + 2] in grams) * 0.5
+        if syn and any(w in n for w in syn):
+            score += 3
         if want_kind and d.kind == want_kind:
             score += 1.5
         elif want_kind and d.kind != want_kind:

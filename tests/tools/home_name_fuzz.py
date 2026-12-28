@@ -28,6 +28,14 @@ for r, w in itertools.product(rooms, things):
             bad.append((said, d.name, "다른 방"))
         if w in strict and not any(s in d.name for s in strict[w]):
             bad.append((said, d.name, "다른 기기"))
+en = [Device(f"e{i}", "x", nm, k, "off", {}) for i, (nm, k) in enumerate([("Living Room Light", "light"), ("Bedroom Lamp", "light"), ("Kitchen Light", "light"),
+                                                                         ("Air Conditioner", "climate"), ("Fan Plug", "switch"), ("Humidifier", "switch"), ("Front Door Lock", "lock")])]
+for said, want in [("거실 불", ["Living Room Light"]), ("안방 불", ["Bedroom Lamp"]), ("침실 불", ["Bedroom Lamp"]), ("부엌 불", ["Kitchen Light"]), ("주방 조명", ["Kitchen Light"]),
+                   ("화장실 불", []), ("에어컨", ["Air Conditioner"]), ("선풍기", ["Fan Plug"]), ("가습기", ["Humidifier"]), ("제습기", []), ("현관문", ["Front Door Lock"])]:
+    n += 1   # 영어 이름 (Home Assistant 에서 흔함)
+    got = [d.name for d in match(en, said)]
+    if got != want:
+        bad.append((said, got, "영어 이름"))
 print(f"기기 이름 {n}개, {len(bad)} wrong")
 for x in bad[:30]:
     print("  <--", x)

@@ -15,3 +15,13 @@ def test_window_is_home_and_risky():
     assert r("창문 닫아")["intent"] == "home"
     assert r("창 닫아")["intent"] == "window_snap"
     assert RISKY_WORDS.search("창문")
+
+
+def test_english_device_names():
+    from jarvis.parts.home import Device, match
+
+    devs = [Device(f"e{i}", "x", n, k, "off", {}) for i, (n, k) in enumerate([("Living Room Light", "light"), ("Bedroom Lamp", "light"), ("Kitchen Light", "light"), ("Fan Plug", "switch")])]
+    assert [d.name for d in match(devs, "거실 불")] == ["Living Room Light"]   # 전에는 불 세 개를 다 골라서 물었음
+    assert [d.name for d in match(devs, "안방 불")] == ["Bedroom Lamp"]
+    assert [d.name for d in match(devs, "선풍기")] == ["Fan Plug"]   # 전에는 못 찾았음
+    assert match(devs, "화장실 불") == []
