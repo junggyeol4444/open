@@ -13,12 +13,12 @@ from jarvis.mind.understand import rule_understand
 
 who = ["엄마가", "형이", "친구가", "팀장님이", "시청자가", "누가", "동생이"]
 acts = [("불", "끄", "꺼"), ("에어컨", "켜", "켜"), ("컴퓨터", "끄", "꺼"), ("방송", "끄", "꺼"), ("현관문", "열", "열어"), ("메일", "보내", "보내"), ("크롬", "닫", "닫아"), ("음악", "틀", "틀어")]
-forms = ["{w} {o} {s}래", "{w} {o} {s}라고 했어", "{w} {o} {v} 달래", "{w} {o} {s}라던데", "{w} {o} {s}라고 하더라", "{w} {o} {v} 달라고 했어", "{w} {o} {s}래요"]
+forms = ["{w} {o} {s}래", "{w} {o} {s}라고 했어", "{w} {o} {v} 달래", "{w} {o} {s}라던데", "{w} {o} {s}라고 하더라", "{w} {o} {v} 달라고 했어", "{w} {o} {s}래요", "{w} {o} {s2}자고 했어", "{w} {o} {s2}재"]
 READ = {("home", "state"), ("obs", "status")}
 bad, n = [], 0
 for w, (o, s, v), f in itertools.product(who, acts, forms):
     s2 = {"끄": "끄", "켜": "켜", "열": "열", "보내": "보내", "닫": "닫으", "틀": "틀"}[s]
-    p = f.format(w=w, o=o, s=s2 if "라" in f or "래" in f else s, v=v)
+    p = f.format(w=w, o=o, s=s2 if "라" in f or "래" in f else s, v=v, s2=s)
     n += 1
     parts = split_rules(p) if looks_multi(p) else []
     for g in [rule_understand(x) for x in parts] or [rule_understand(p)]:
