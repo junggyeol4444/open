@@ -3961,7 +3961,7 @@ class Thinker:
             target.mkdir()
         except OSError as e:
             return Outcome(False, f"폴더를 못 만들었어요: {e}")
-        return Outcome(True, f"폴더를 만들었어요: {target}")
+        return Outcome(True, f"폴더를 만들었어요: {target}" + (" (어디에 만들지 말씀이 없어서 바탕 화면에 만들었어요)" if a.get("default_where") else ""))
 
     def _do_files(self, a, u, text) -> Outcome:
         from jarvis.mind import filetools as ft
@@ -5712,6 +5712,23 @@ class Thinker:
         if not a.get("op"):
             a = timer_args(text)
         op, now = a["op"], time.time()
+        if op == "stopwatch":   # 자비스를 끄면 사라짐 (울리지 않고 지난 시간만 셈)
+            sw = getattr(self, "_stopwatch", None)
+
+            def _fmt(sec: float) -> str:
+                sec = int(sec)
+                h, m_, s_ = sec // 3600, sec % 3600 // 60, sec % 60
+                return (f"{h}시간 " if h else "") + (f"{m_}분 " if h or m_ else "") + f"{s_}초"
+            if a.get("do") == "start":
+                again = sw is not None
+                self._stopwatch = time.monotonic()
+                return Outcome(True, "스톱워치를 처음부터 다시 셀게요." if again else "스톱워치 시작했어요. '스톱워치 멈춰'라고 하시면 걸린 시간을 알려 드려요.")
+            if sw is None:
+                return Outcome(False, "켜 둔 스톱워치가 없어요. '스톱워치 시작'이라고 해 주세요.")
+            if a.get("do") == "stop":
+                self._stopwatch = None
+                return Outcome(True, f"스톱워치를 멈췄어요: {_fmt(time.monotonic() - sw)}")
+            return Outcome(True, f"스톱워치 {_fmt(time.monotonic() - sw)} 지났어요 (계속 세는 중).")
         if op == "add":
             secs = int(a.get("seconds", 0) or 0)
             if secs <= 0:
@@ -5765,6 +5782,9 @@ class Thinker:
             if w is None or w.start is None:
                 if re.fullmatch(r"\s*타이머\s*(좀|하나)?\s*[?!.]?\s*", text):   # '타이머'만: 몇 분인지 물음
                     return Outcome(False, "몇 분 타이머를 맞출까요? 예: '5분 타이머'. 맞춰 둔 것은 '타이머 목록'으로 볼 수 있어요.")
+                if "타이머" in text and not re.search(r"(알람|깨워)", text):   # '라면 타이머': 몇 분인지 물음 (전에는 몇 시냐고 물었음)
+                    lb_ = str(a.get("label") or "").strip()
+                    return Outcome(False, f"몇 분 타이머를 맞출까요? 예: '{lb_ or '라면'} 타이머 3분'. 아무것도 맞추지 않았어요.")
                 return Outcome(False, "몇 시에 울릴지 모르겠어요. 예: '내일 오전 7시 알람'")
             due = w.start.timestamp()
             if due <= now:
@@ -5773,7 +5793,10 @@ class Thinker:
             self.memory.add_reminder(due, label)
             from jarvis.mind.when import ko_day
 
-            return Outcome(True, f"{ko_day(w.start)} {w.start:%H:%M}에 알람을 맞췄어요 ({left_text(due - now)} 뒤).")
+            hm_ = re.search(r"(\d{1,2})\s*시", text)
+            pm_ = (f" 오후 {int(hm_.group(1))}시로 했어요. 새벽이면 '새벽 {int(hm_.group(1))}시'라고 말해 주세요."
+                   if hm_ and 1 <= int(hm_.group(1)) <= 6 and w.start.hour == int(hm_.group(1)) + 12 and not re.search(r"(오전|오후|새벽|아침|저녁|밤|낮)", text) else "")
+            return Outcome(True, f"{ko_day(w.start)} {w.start:%H:%M}에 알람을 맞췄어요 ({left_text(due - now)} 뒤).{pm_}")
         rows = self.memory.pending_reminders()
         if op == "list":
             from jarvis.mind.schedule import describe

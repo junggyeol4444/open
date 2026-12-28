@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 706
+   "minutes": 681
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9080,6 +9080,58 @@
   "args": {
    "op": "command",
    "cmd": "whitelist add steve"
+  }
+ },
+ "집에 다 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "all_off"
+  }
+ },
+ "다 끄고 자자": {
+  "intent": "home",
+  "args": {
+   "op": "all_off"
+  }
+ },
+ "방송자료 폴더 만들어줘": {
+  "intent": "files",
+  "args": {
+   "op": "mkdir",
+   "where": "바탕화면",
+   "name": "방송자료",
+   "default_where": true
+  }
+ },
+ "C드라이브 정리해줘": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "storagesense",
+   "said": "저장소(저장 공간 정리)"
+  }
+ },
+ "컵라면 3분": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 180,
+   "label": "컵라면"
+  }
+ },
+ "스톱워치 시작": {
+  "intent": "timer",
+  "args": {
+   "op": "stopwatch",
+   "do": "start"
+  }
+ },
+ "내일 6시 알람": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "내일 6시 알람"
   }
  },
  "자비스": {
