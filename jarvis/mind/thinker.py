@@ -2521,10 +2521,12 @@ class Thinker:
                     shown = "\n".join(f"- {e['start'][5:16].replace('T', ' ')} {e['title']} ({e['account']})" for e in picks)
                     if not self.gate.allow("calendar_delete", f"일정 {len(picks)}개를 지울까요?\n{shown}"):
                         return Outcome(False, "알겠어요, 지우지 않았어요.")
-                    gone = []
+                    gone, fail = [], []
                     for e in picks:
-                        hub.call(op="delete", account=e["account"], event_id=e["id"])
-                        gone.append(e["title"])
+                        rr_ = hub.call(op="delete", account=e["account"], event_id=e["id"])
+                        (fail if rr_ is False or (isinstance(rr_, dict) and rr_.get("ok") is False) else gone).append(e["title"])
+                    if fail:   # 캘린더가 지웠다고 하지 않으면 지웠다고 말하지 않음
+                        return Outcome(bool(gone), (f"일정 {len(gone)}개를 지웠어요: {', '.join(gone)}. " if gone else "") + f"{', '.join(fail)}은(는) 캘린더가 지우지 못했어요.")
                     return Outcome(True, f"일정 {len(gone)}개를 지웠어요: {', '.join(gone)}")
             if not cands:
                 return Outcome(False, f"{start:%m-%d}" + (f"~{end:%m-%d}" if (end - start).days > 1 else "") + f"에 '{title}' 일정을 못 찾았어요.")
@@ -2533,7 +2535,9 @@ class Thinker:
             e = cands[0]
             if not self.gate.allow("calendar_delete", f"일정을 지울까요? {e['start'][5:16].replace('T', ' ')} {e['title']} ({e['account']})"):
                 return Outcome(False, "알겠어요, 지우지 않았어요.")
-            hub.call(op="delete", account=e["account"], event_id=e["id"])
+            rr_ = hub.call(op="delete", account=e["account"], event_id=e["id"])
+            if rr_ is False or (isinstance(rr_, dict) and rr_.get("ok") is False):   # 캘린더가 지웠다고 하지 않으면 지웠다고 말하지 않음
+                return Outcome(False, f"'{e['title']}' 일정을 캘린더가 지우지 못했어요. 캘린더 앱에서 확인해 주세요.")
             return Outcome(True, f"'{e['title']}' 일정을 지웠어요.")
         return Outcome(False, "일정으로 무엇을 할지 모르겠어요.")
 

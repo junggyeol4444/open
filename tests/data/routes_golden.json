@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 631
+   "minutes": 603
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9179,6 +9179,38 @@
  ", ": {
   "intent": "chat",
   "args": {}
+ },
+ "컴퓨터 좀 꺼줘": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 1
+  }
+ },
+ "pc 당장 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 1
+  }
+ },
+ "현관문 잠금 풀어": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "현관문",
+   "action": "on",
+   "value": null
+  }
+ },
+ "거실 불 끄고 현관문 잠금 풀어": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 끄고 현관문",
+   "action": "off",
+   "value": null
+  }
  },
  "자비스": {
   "intent": "chat",
