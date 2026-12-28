@@ -3179,7 +3179,7 @@ class Thinker:
             if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures",
                             "nightlight", "privacy-microphone", "privacy-webcam", "powersleep", "defaultapps", "storagesense",
                             "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage",
-                            "network-airplanemode"):
+                            "network-airplanemode", "network-mobilehotspot", "lockscreen", "batterysaver"):
                 return Outcome(False, "어느 설정 화면인지 모르겠어요.")
             if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")
@@ -3192,7 +3192,8 @@ class Thinker:
                     return Outcome(False, "윈도우 설정 화면은 윈도우에서만 열 수 있어요.")
                 opener = os_.startfile
             opener(uri)
-            what = {"bluetooth": "켜고 끄기", "network-wifi": "켜고 끄기", "colors": "어두운/밝은 모드 고르기", "nightlight": "켜고 끄기"}.get(page, "바꾸기")
+            what = {"bluetooth": "켜고 끄기", "network-wifi": "켜고 끄기", "colors": "어두운/밝은 모드 고르기", "nightlight": "켜고 끄기",
+                    "network-mobilehotspot": "켜고 끄기", "batterysaver": "켜고 끄기", "lockscreen": "배경 바꾸기"}.get(page, "바꾸기")
             return Outcome(True, f"윈도우 '{a.get('said')}' 설정 화면을 열었어요. {what}는 그 화면에서 직접 눌러 주세요 (자비스가 대신 바꾸지는 않아요).")
         if op == "battery":
             try:
@@ -5964,6 +5965,18 @@ class Thinker:
                 return Outcome(False, f"'{a.get('text')}'는 이미 끝냈거나 뺀 일이에요.")
             self.last_todos = self.memory.todos()
             return Outcome(True, f"수고하셨어요. '{a.get('text')}' 끝낸 걸로 표시했어요.")
+        if op == "drop_name":   # 이름으로 빼기: 맞는 것이 하나일 때만, 지우지 않고 '뺀 일'로
+            key = str(a.get("name", "")).replace(" ", "")
+            w = str(a.get("word", ""))
+            pick = [r for r in self.memory.todos() if key and key in str(r[1]).replace(" ", "") and (not w or w in str(r[1]))]
+            if len(pick) != 1:
+                self.last_todos = self.memory.todos()
+                return Outcome(False, (f"'{a.get('name')}' 할 일이 없어요." if not pick else
+                                       "여러 개가 맞아요. 번호로 말해 주세요 (예: '2번 할 일 빼줘'): " + ", ".join(str(r[1]) for r in pick[:5])))
+            if not self.memory.set_todo(int(pick[0][0]), 2):
+                return Outcome(False, f"'{pick[0][1]}'는 이미 끝냈거나 뺀 일이에요.")
+            self.last_todos = self.memory.todos()
+            return Outcome(True, f"'{pick[0][1]}'를 할 일에서 뺐어요 (기록은 남겨 둬요).")
         if op in ("done", "drop"):
             rows = getattr(self, "last_todos", None) or self.memory.todos()
             n = int(a.get("number", 0) or 0)

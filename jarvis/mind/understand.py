@@ -225,9 +225,9 @@ def system_args(t: str) -> dict | None:
         return {"op": "brightness", "step": 20 if re.search(r"(올려|높여|밝게)", m.group(2)) else -20}
     if re.fullmatch(r"(재부팅|리부팅|재시작|다시\s*시작)\s*(해\s*줘|해줘|해|좀\s*해\s*줘)?", bare):
         return {"op": "restart", "minutes": 1}
-    if re.fullmatch(r"(화면\s*)?(잠금|잠가|잠궈|잠가\s*줘|잠궈\s*줘|잠금\s*해\s*줘|잠금해\s*줘)", bare):
+    if re.fullmatch(r"(화면\s*)?(잠금|잠가|잠궈|잠가\s*줘|잠궈\s*줘|잠금\s*해\s*줘|잠금해\s*줘)|잠금\s*화면\s*(으로|로)?\s*(해|해\s*줘|해줘|띄워|띄워\s*줘|켜|켜\s*줘|바꿔\s*줘|만들어\s*줘)?", bare):
         return {"op": "lock"}
-    if re.fullmatch(r"(절전|절전\s*모드|슬립|슬립\s*모드)", bare):
+    if re.fullmatch(r"(절전|절전\s*모드|슬립|슬립\s*모드|잠자기|잠자기\s*모드)\s*(로|으로)?\s*(해|해\s*줘|해줘|들어가|들어가\s*줘|전환해\s*줘)?", bare):
         return {"op": "sleep"}
     m = re.fullmatch(r"(소리|볼륨|음량)\s*(\d{1,3})\s*(%|퍼센트|프로)?", bare)
     if m and int(m.group(2)) <= 100:
@@ -309,7 +309,7 @@ def system_args(t: str) -> dict | None:
         return {"op": "display"}
     if re.search(r"(와이파이|wifi)\s*(이름|ssid)", t, re.I):
         return {"op": "wifi_name"}
-    if re.search(r"배터리\s*(얼마|몇|남았|상태|어때|잔량|충전)", t):
+    if re.search(r"배터리\s*(얼마|몇|남았|상태|어때|잔량|충전)|^(노트북|컴퓨터|컴|pc|PC|피씨)?\s*(은|는|이|가)?\s*충전\s*(중|되고|하고)\s*(있|이|야|이야|이니|돼|되)", t) and not re.search(r"(배터리\s*절약|절전)", t):
         return {"op": "battery"}
     if re.fullmatch(r"(소리\s*)?(음소거|뮤트)\s*(해\s*줘|해줘|해|좀)?\s*[.!]?", t.strip()):
         return {"op": "mute"}
@@ -358,10 +358,15 @@ def system_args(t: str) -> dict | None:
         return {"op": "notyet", "say": "'다른 이름으로 저장'은 프로그램마다 단축키가 달라서 아직 못 해요. 메뉴의 '파일 > 다른 이름으로 저장'을 눌러 주세요. 그냥 저장은 '저장해'라고 하시면 Ctrl+S 를 눌러요."}
     if re.search(r"(지금|방금)\s*(나오는|틀어진|재생\s*중인|흘러나오는)\s*(노래|음악|곡)|이\s*(노래|곡)\s*(제목|뭐야|누구)|^(노래|곡)\s*(제목|이름)\s*(이|은)?\s*(뭐|뭐야|뭐지|알려)", t):
         return {"op": "notyet", "say": "지금 나오는 노래 이름 알아보기는 아직 못 해요. 재생 중인 앱 화면에서 확인해 주세요."}
-    if re.search(r"비행기\s*모드", t) and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인|해\s*줘)", t):
+    if re.search(r"비행기\s*모드", t) and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인|해\s*줘|모드\s*(로|으로)?\s*$)", t):
         return {"op": "settings_page", "page": "network-airplanemode", "said": "비행기 모드"}   # Microsoft 문서의 ms-settings:network-airplanemode (전에는 '비행기 모드' 프로그램을 열려 했음)
+    hs = re.search(r"(모바일\s*)?(핫\s*스팟|핫스폿|테더링)|잠금\s*화면\s*(설정|배경|사진|바꿔|바꾸|꾸며)|배터리\s*(절약|세이버)", t)
+    if hs and re.search(r"(켜|꺼|끄|바꿔|바꾸|열어|설정|들어가|보여|확인|해\s*줘|꾸며|$)", t) and not re.search(r"(비밀번호|암호)", t):
+        page = ("lockscreen" if "잠금" in hs.group(0) else "batterysaver" if "배터리" in hs.group(0) else "network-mobilehotspot")
+        said = {"lockscreen": "잠금 화면", "batterysaver": "배터리 절약", "network-mobilehotspot": "모바일 핫스팟"}[page]
+        return {"op": "settings_page", "page": page, "said": said}   # Microsoft 'Launch the Windows Settings app' 문서의 ms-settings: 주소
     sp = re.search(r"(블루투스|와이파이|wi-?fi|와이\s*파이|다크\s*모드|라이트\s*모드|어두운\s*모드|밝은\s*모드|디스플레이\s*설정|소리\s*설정|알림\s*설정|윈도우\s*업데이트|업데이트\s*설정|앱\s*설정)", t, re.I)
-    if sp and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인)", t) and not re.search(r"(이어폰|스피커|기기\s*연결|비밀번호)", t):
+    if sp and re.search(r"(켜|꺼|끄|바꿔|열어|설정|들어가|보여|확인|연결해|연결\s*좀|연결\s*해)", t) and not re.search(r"(이어폰|스피커|기기\s*연결|비밀번호)", t):
         w = sp.group(1).lower().replace(" ", "")
         page = ("bluetooth" if "블루투스" in w else "network-wifi" if re.search(r"(와이파이|wi-?fi)", w) else
                 "colors" if "모드" in w else "display" if "디스플레이" in w else "sound" if "소리" in w else
@@ -456,10 +461,18 @@ def ordinals(t: str) -> str:
 
 def _shop_args(t: str) -> dict | None:
     """'장보기 목록에 계란 추가', '장보기 목록': 장보기는 '장보기: 계란' 할 일로 둠 ('계란 샀어'로 끝냄)."""
-    m = re.match(r"^(장보기|장\s*볼\s*거|살\s*거|쇼핑)\s*(목록|리스트)?\s*(에|에다|에다가)\s*(.+?)\s*(도\s*)?(추가|넣어|적어)\S*$", t.strip())
+    m = re.match(r"^(장보기|장\s*볼\s*거|살\s*거|쇼핑)\s*(목록|리스트)?\s*(에|에다|에다가)\s*(.+?)\s*(도\s*)?(추가|넣어|적어)\S*$", t.strip()) \
+        or re.match(r"^()()()(.+?)\s*(도\s*)?(?:을|를)?\s*(?:장보기|장\s*볼\s*거|살\s*거)\s*(?:목록|리스트)?\s*(?:에|에다|에다가)\s*(추가|넣어|적어)\S*$", t.strip()) \
+        or re.match(r"^(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*()(?:에\s*)?(?:추가|넣어|적어)\S*\s*[:：]?\s*(.+?)()()$", t.strip())
     if m:
         items = [p.strip() for p in re.split(r"\s*,\s*|(?<=\S)(?:이랑|랑|하고|와|과)\s+", m.group(4)) if p.strip()]
         return {"op": "add", "text": ", ".join("장보기: " + p for p in items)} if len(items) == 1 else {"op": "add", "text": ", ".join("장보기: " + p for p in items)}
+    m = re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(에서)\s*(.+?)\s*(은|는|을|를)?\s*(빼|지워|삭제해|없애)\S*", t.strip()) \
+        or re.fullmatch(r"(.+?)\s*(은|는|을|를)?\s*(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(에서)\s*(빼|지워|삭제해|없애)\S*", t.strip())
+    if m:   # '장보기 목록에서 계란 빼' (전에는 못 알아들었음): 그 이름 하나면 '뺀 일'로 (지우지 않음)
+        name = m.group(4) if m.group(1) in ("장보기",) or re.match(r"(장|살)", m.group(1)) else m.group(1)
+        if not re.search(r"^(다|전부|모두|싹)$", name.strip()):
+            return {"op": "drop_name", "name": name.strip(), "word": "장보기"}
     if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(뭐\s*있어|보여\s*줘|보여줘|알려\s*줘|뭐야)?\s*\??", t.strip()):
         return {"op": "list", "word": "장보기"}
     if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(은|는|을|를)?\s*(다|전부|모두|싹)?\s*(비워|지워|없애|빼|삭제해|초기화해?)\S*\s*", t.strip()):
@@ -477,6 +490,9 @@ def todo_args(t: str) -> dict:
         return {"op": "drop", "number": int(m.group(1))}
     if re.search(r"(다|전부|모두|싹)\s*(지워|빼|삭제|없애|비워)", t):
         return {"op": "drop_all"}
+    nm = re.fullmatch(r"할\s*일\s*(목록)?\s*에서\s*(.+?)\s*(을|를)?\s*(빼|지워|삭제해|없애)\S*|(.+?)\s*(을|를)?\s*할\s*일\s*(목록)?\s*에서\s*(빼|지워|삭제해|없애)\S*|(.+?)\s*할\s*일\s*(은|는|을|를)?\s*(빼|지워|삭제해|없애)\S*", t.strip())
+    if nm:   # '우유 사기 할 일 지워': 그 이름 하나면 '뺀 일'로 (지우지 않음, 전에는 목록만 보여 줬음)
+        return {"op": "drop_name", "name": (nm.group(2) or nm.group(5) or nm.group(9)).strip()}
     if re.search(r"(다|전부|모두)\s*(끝냈|끝났|했어|완료)", t):
         return {"op": "done_all"}
     if re.search(r"(기한\s*(지난|넘은|지나간)|밀린|늦은|못\s*한)", t):
@@ -3338,6 +3354,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     is_q = t.rstrip().endswith("?") or re.search(r"(뭐|뭘|누구|언제|어디|어떤|무슨|왜|몇|어때|인가|일까|나요$|니$)", t.rstrip())
     pos_t = re.sub(r"좋아(하|해|했|할)", "", t)
     fb = 1 if any(w in pos_t for w in _POS) else (-1 if any(w in t for w in _NEG) else 0)
+    if fb and re.search(r"(기분|컨디션|몸|머리|하루|날씨|잠을|입맛|배가)", t) and not re.search(r"(너|니|자비스|답|대답|말투)", t):
+        fb = 0   # '오늘 기분 별로야': 내 이야기이지 자비스 답 평가가 아님 (전에는 배움 점수를 깎았음)
     if fb and len(t) <= 20 and not is_q:
         out.update(intent="feedback", feedback=fb)
         return out

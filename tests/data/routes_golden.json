@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 747
+   "minutes": 726
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8989,6 +8989,51 @@
   "intent": "notyet",
   "args": {
    "say": "자비스한테 그냥 '에어컨 켜줘', '거실 불 꺼줘'처럼 말씀하시면 해요. 기기 이름은 '집 기기 목록 보여줘'로 볼 수 있어요."
+  }
+ },
+ "핫스팟 켜": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "network-mobilehotspot",
+   "said": "모바일 핫스팟"
+  }
+ },
+ "잠금 화면 배경 바꿔": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "lockscreen",
+   "said": "잠금 화면"
+  }
+ },
+ "배터리 절약 모드 켜": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "batterysaver",
+   "said": "배터리 절약"
+  }
+ },
+ "충전 중이야?": {
+  "intent": "system",
+  "args": {
+   "op": "battery"
+  }
+ },
+ "장보기 목록에서 계란 빼": {
+  "intent": "todo",
+  "args": {
+   "op": "drop_name",
+   "name": "계란",
+   "word": "장보기"
+  }
+ },
+ "우유 사기 할 일 지워": {
+  "intent": "todo",
+  "args": {
+   "op": "drop_name",
+   "name": "우유 사기"
   }
  },
  "자비스": {
