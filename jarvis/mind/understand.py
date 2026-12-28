@@ -1621,6 +1621,7 @@ def drop_leave(t: str) -> str:
     """'불 끄고 잘게' -> '불 꺼', '불 꺼 나 잘게' -> '불 꺼' (자러·나가는 말은 할 일이 아님. 전에는 '불 끄고 잘게'라는 기기를 찾았음)."""
     if re.search(r"(메모|기억|적어|써\s*줘|보내|문자|카톡|메일|디스코드|채팅|공지|라고|알려|말해|['\"“”‘’]|\?)", t):
         return t   # '메모해줘 불 끄고 잘게': 적을 말은 그대로
+    t = re.sub(r"^\s*(\S{1,8}(\s\S{1,8})?\s*)?(보면서|하면서|보게|하게|볼\s*거니까|볼\s*거라|할\s*거니까|할\s*거라|자게|잘\s*거니까|잘\s*거라)\s+(?=\S.*(꺼|켜|닫아|열어|잠가|줄여|낮춰|올려|맞춰|어둡게|밝게))", "", t)   # '영화 보게 불 꺼줘' -> '불 꺼줘'
     t = re.sub(r"(끄|켜|잠그|닫|열)고\s*,?\s*" + _LEAVE, lambda m: {"끄": "꺼", "켜": "켜", "잠그": "잠가", "닫": "닫아", "열": "열어"}[m.group(1)], t)
     return re.sub(r"(꺼|켜|잠가|닫아|열어)(\s*줘)?\s*,?\s+" + _LEAVE, r"\1\2", t)
 
@@ -1833,6 +1834,12 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         _c = ord(_w[-1]) - 0xAC00
         return _ny(f"'{_w}'{('이' if _c % 28 else '가') if 0 <= _c < 11172 else '이(가)'} 끝나는 때를 자비스가 알 수 없어서 그때 하는 건 못 해요. 지금 하지도 않았어요. "
                    f"'1시간 뒤에 ~'처럼 시간으로 말씀해 주세요.")   # 전에는 '게임 끝나면 컴퓨터 꺼'가 1분 뒤 끄기로 물었음
+    _ac = re.search(r"^\s*(밥|점심|저녁|아침|간식|라면|샤워|운동|공부|숙제|청소|산책|게임|영화|영상|드라마|유튜브|넷플릭스|빨래|설거지|목욕|낮잠|잠)\s*(을|를|좀)?\s*(다\s*)?"
+                    r"(먹고(\s*나서)?|먹으면|보고(\s*나서)?|보면|하고(\s*나서)?|하면|끝내고|끝내면|자고(\s*나서)?|자면|씻고|씻으면)\s+(.+)$", t)
+    if _ac and not _inner and re.search(r"(꺼|끄|켜|종료|닫|잠가|잠그|저장|보내|올려|시작|재시작|재부팅|틀어|열어|정리)", _ac.group(9) or "") \
+            and not re.search(r"(라고|알려|알람|깨워)", t):
+        return _ny(f"'{t[_ac.start(1):_ac.end(4)].strip()}' 다음이 언제인지 자비스가 알 수 없어서 그때 하는 건 못 해요. 지금 하지도 않았어요. "
+                   "'30분 뒤에 ~'처럼 시간으로 말씀해 주시거나, 그때 다시 말씀해 주세요.")   # 전에는 '밥 먹고 컴퓨터 꺼줘'가 바로 끄기로 물었음
     if re.search(r"(배터리|충전)\s*(이|가)?\s*\d{1,3}\s*(%|퍼센트|프로)\s*(되면|이하면|밑이면|아래면|남으면|넘으면)", t) and not _inner:
         return _ny("배터리가 몇 %가 되는 때를 지켜보는 건 아직 못 해요. '배터리 몇 퍼야'로 지금 남은 양은 볼 수 있어요.")
     if re.fullmatch(r"(방송\s*(중에|중엔|중에는|할\s*때|할\s*땐|할\s*때는|하는\s*동안)\s*(는)?\s*)(조용히\s*(해|있어|해\s*줘)|말\s*(걸지\s*마|하지\s*마))\S*", t.strip().rstrip(".!? ")):
@@ -2220,7 +2227,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="downloads", args={"op": "stop"})
         return out
     if _DLWATCH.search(t):
-        out.update(intent="downloads", args={"op": "start"})
+        rest = t[_DLWATCH.search(t).end():]
+        then = bool(re.search(r"(꺼|끄|종료|재시작|재부팅|잠가|잠그|절전|열어|실행|정리|옮겨)", rest))
+        out.update(intent="downloads", args={"op": "start", **({"then": rest.strip()} if then else {})})   # '다운로드 끝나면 컴퓨터 꺼줘': 알리기만 (끄지 않음)
         return out
     if _CLIPHIST.search(t) or re.search(r"복사\s*기록\S*\s*(켜|꺼|지워|비워)", t):
         if re.search(r"(켜)", t):

@@ -3867,6 +3867,8 @@ class Thinker:
             return Outcome(True, w.stop())
         folder = getattr(self.app.cfg.connect, "downloads_dir", "") or str(downloads_dir())
         msg = w.start(_Path(folder))
+        if a.get("then") and w.active:
+            msg += f" 다 받으면 알려만 드리고 '{a['then']}'은(는) 하지 않아요 (그때 직접 말씀해 주세요)."
         if w.active and getattr(self.app, "livewatch", None) is None:
             msg += " (자비스가 알아서 살피기가 꺼져 있어서 알림이 늦거나 안 올 수 있어요)"
         return Outcome(w.active, msg)
