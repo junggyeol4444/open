@@ -34,16 +34,16 @@ PROVIDERS = {
 # 말로 부르는 기기 종류 -> 표준 종류
 KIND_WORDS = {
     "light": ("불", "조명", "전등", "전구", "라이트", "램프", "스탠드", "무드등", "형광등"),
-    "switch": ("플러그", "콘센트", "스위치", "멀티탭", "가습기", "제습기"),
+    "switch": ("플러그", "콘센트", "스위치", "멀티탭", "가습기", "제습기", "전기장판", "전기매트", "온수매트", "전기포트", "커피머신"),
     "fan": ("선풍기", "환풍기", "팬", "서큘레이터", "공기청정기"),
-    "climate": ("에어컨", "에어콘", "냉방", "난방", "보일러", "히터", "온도"),
+    "climate": ("에어컨", "에어콘", "냉방", "난방", "보일러", "히터", "온풍기", "라디에이터", "온도"),
     "cover": ("커튼", "블라인드", "셔터", "차고"),
     "media": ("티비", "tv", "텔레비전", "스피커"),
     "vacuum": ("청소기", "로봇청소기"),
     "lock": ("도어락", "현관", "잠금", "자물쇠"),
     "valve": ("가스", "밸브", "수도"),
 }
-RISKY_WORDS = re.compile(r"(도어락|현관|잠금|자물쇠|가스|보일러|히터|난로|전기레인지|인덕션|오븐|차고|대문|경보|금고|lock|garage|gas|heater|oven|alarm)", re.I)
+RISKY_WORDS = re.compile(r"(도어락|현관|잠금|자물쇠|가스|보일러|히터|난로|전기\s*장판|전기\s*매트|온수\s*매트|온풍기|라디에이터|전기\s*포트|전기레인지|인덕션|오븐|차고|대문|경보|금고|lock|garage|gas|heater|oven|alarm)", re.I)
 RISKY_KINDS = {"lock", "alarm", "valve"}
 
 
@@ -297,7 +297,24 @@ _TYPE_WORDS = {   # 같은 종류(climate 등) 안에서도 서로 다른 기기
     "가습기": ("가습기", "humidifier"), "제습기": ("제습기", "dehumidifier"), "공기청정기": ("공기청정기", "청정기", "purifier"),
     "선풍기": ("선풍기", "서큘레이터", "circulator"), "청소기": ("청소기", "vacuum"), "티비": ("티비", "tv", "텔레비전"),
     "스피커": ("스피커", "speaker"), "커튼": ("커튼", "curtain"), "블라인드": ("블라인드", "blind"), "가스": ("가스", "gas"),
+    "전기장판": ("전기장판", "전기매트", "온수매트", "장판", "매트"), "전기포트": ("전기포트", "포트", "kettle"), "커피머신": ("커피머신", "커피", "coffee"),
+    "온풍기": ("온풍기", "라디에이터", "radiator"),
 }
+_ROOMS = ("드레스룸", "아이방", "작은방", "큰방", "안방", "거실", "부엌", "주방", "화장실", "욕실", "현관", "침실", "서재", "베란다", "다용도실", "공부방", "옷방")
+
+
+def _rooms(s: str) -> set[str]:
+    """이름 속 방 이름 ('작은방'을 '방'으로 보지 않게 긴 것부터)."""
+    out = set()
+    for r in _ROOMS:
+        if r in s:
+            out.add({"주방": "부엌", "욕실": "화장실"}.get(r, r))
+            s = s.replace(r, " ")
+    return out
+
+
+# 플러그에 꽂은 기기처럼 종류(switch)가 같은 것이 많은 말: 이름에 그 말이 없으면 다른 기기를 대신 켜고 끄지 않음
+_STRICT = {"가습기", "제습기", "전기장판", "전기포트", "커피머신", "온풍기"}
 
 
 def match(devices: list[Device], said: str) -> list[Device]:
@@ -326,6 +343,16 @@ def match(devices: list[Device], said: str) -> list[Device]:
             scored.append((score, d))
     if not scored:
         return []
+    said_rooms = _rooms(s)
+    if said_rooms:   # '화장실 불 켜': 다른 방 불(거실 불)을 켜지 않음 (전에는 '실' 한 글자가 겹쳐서 거실 불을 켰음). 방 이름 없는 기기는 그대로
+        scored = [(sc, d) for sc, d in scored if not _rooms(_norm(d.name)) or (_rooms(_norm(d.name)) & said_rooms)]
+        if not scored:
+            return []
+    strict = [ws for w0, ws in _TYPE_WORDS.items() if w0 in _STRICT and any(w in s for w in ws)]
+    if strict:   # '전기장판 꺼': 이름에 장판·매트가 없는 '선풍기 플러그'를 끄지 않음 (전에는 종류가 같아서 껐음)
+        scored = [(sc, d) for sc, d in scored if any(w in _norm(d.name) for ws in strict for w in ws)]
+        if not scored:
+            return []
     said_types = [ws for w0, ws in _TYPE_WORDS.items() if any(w in s for w in ws)]
     if said_types:   # '보일러 켜줘'가 에어컨을 켜지 않게: 이름에 다른 기기 종류 말이 있으면 뺌
         mine = set(w for ws in said_types for w in ws)

@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 955
+   "minutes": 930
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8548,6 +8548,101 @@
   "args": {
    "op": "act",
    "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "코스피 어때": {
+  "intent": "search_web",
+  "args": {
+   "query": "코스피 지수",
+   "site": "네이버"
+  }
+ },
+ "금값": {
+  "intent": "search_web",
+  "args": {
+   "query": "금 시세",
+   "site": "네이버"
+  }
+ },
+ "기름값": {
+  "intent": "search_web",
+  "args": {
+   "query": "휘발유 가격",
+   "site": "네이버"
+  }
+ },
+ "패딩 입어야 돼?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "오늘 세차해도 돼?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "코스피 사줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "주식·코인 사고팔기는 자비스가 하지 않아요. 시세는 '삼성전자 주가'처럼 물어보시면 네이버 검색을 열어 드려요."
+  }
+ },
+ "삼성전자 10주 사줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "주식·코인 사고팔기는 자비스가 하지 않아요. 시세는 '삼성전자 주가'처럼 물어보시면 네이버 검색을 열어 드려요."
+  }
+ },
+ "패딩 사줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "주문·결제는 자비스가 하지 않아요. 쇼핑몰 앱이나 사이트에서 직접 해 주세요."
+  }
+ },
+ "치킨 시켜줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "주문·결제는 자비스가 하지 않아요. 쇼핑몰 앱이나 사이트에서 직접 해 주세요."
+  }
+ },
+ "전기장판 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "전기장판",
+   "action": "off",
+   "value": null
+  }
+ },
+ "화장실 불 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "화장실 불",
+   "action": "on",
+   "value": null
+  }
+ },
+ "거실 조명 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 조명",
+   "action": "off",
+   "value": null
+  }
+ },
+ "제습기 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "제습기",
    "action": "off",
    "value": null
   }
