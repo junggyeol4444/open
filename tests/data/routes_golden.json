@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 223
+   "minutes": 185
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9665,6 +9665,63 @@
   "intent": "notyet",
   "args": {
    "say": "마크에서 '나'가 누구인지 몰라요. 'steve alex한테 tp'처럼 닉네임으로 말씀해 주세요. 아무것도 하지 않았어요."
+  }
+ },
+ "커튼 쳐줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "커튼",
+   "action": "off",
+   "value": null
+  }
+ },
+ "블라인드 내려": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "블라인드",
+   "action": "off",
+   "value": null
+  }
+ },
+ "커튼 걷어줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "커튼",
+   "action": "on",
+   "value": null
+  }
+ },
+ "청소기 충전기로 보내": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "청소기",
+   "action": "off",
+   "value": null
+  }
+ },
+ "티비 채널 올려": {
+  "intent": "notyet",
+  "args": {
+   "say": "티비 채널 바꾸기는 아직 못 해요 (기기마다 방법이 달라요). 리모컨으로 바꿔 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "안녕이라고 쳐줘": {
+  "intent": "act",
+  "args": {
+   "op": "type",
+   "text": "안녕"
+  }
+ },
+ "메모장에 안녕 쳐줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_type",
+   "target": "메모장",
+   "text": "안녕"
   }
  },
  "자비스": {

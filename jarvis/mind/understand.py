@@ -1763,6 +1763,9 @@ def _casual(t: str) -> str:
         t = re.sub(r"^\s*좀\s+(?!(있다|이따|이따가|있으면)\S*)(?=\S)", "", t)   # '좀 캡처해줘' ('좀 있다가'는 그대로)
     t = re.sub(r"\s+(부탁해요?|부탁할게요?|부탁합니다|부탁드려요|부탁드립니다|plz|please)\s*[.!~]*\s*$", "", t)   # '캡처해줘 부탁해'
     t = drop_leave(t)
+    t = re.sub(r"((?:거실|안방|침실|작은방|큰방|서재|아이방)?\s*(?:커튼|블라인드|셔터|롤\s*스크린))\s*(을|를|좀)?\s*(좀\s*)?(쳐|치|내려|가려)(\s*줘|줘|\s*주세요)?\s*[.!~]*$", r"\1 닫아\5", t)   # '커튼 쳐줘'·'블라인드 내려' = 닫기 (전에는 못 알아들었음)
+    t = re.sub(r"((?:거실|안방|침실|작은방|큰방|서재|아이방)?\s*(?:커튼|블라인드|셔터|롤\s*스크린))\s*(을|를|좀)?\s*(좀\s*)?(걷어|젖혀)(\s*줘|줘|\s*주세요)?\s*[.!~]*$", r"\1 열어\5", t)   # '커튼 걷어줘' = 열기
+    t = re.sub(r"((?:로봇\s*)?청소기)\s*(를|을|좀)?\s*(좀\s*)?((충전기|충전\s*스테이션|충전대|집|제자리|베이스|도크)\s*(로|으로|에)\s*(돌려\s*)?(보내|돌아가|복귀|가)\S*|(복귀|귀환)\S*)\s*[.!~]*$", r"\1 꺼", t)   # '청소기 충전기로 보내' = 멈추고 충전기로 (홈어시스턴트 vacuum.return_to_base)
     if re.search(r"['\"“”‘’]|(써|적어|입력해|쳐)\s*(줘|주세요)?\s*$", t):
         if not re.search(r"['\"“”‘’]", t):
             t = re.sub(r"(써|적어|입력해|쳐)\s*(주세요|줄래요?|줘요)\s*$", r"\1줘", t)   # '메모장에 장보기 목록 적어 주세요'
@@ -3039,6 +3042,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(지금\s*바로\s*|당장\s*)?(시스템\s*종료|컴퓨터\s*종료|종료)\s*(해\s*줘|해줘|해)?", s) and not re.search(r"(프로그램|창|앱)", s):
         out.update(intent="system", args={"op": "shutdown", "minutes": 1})   # '시스템 종료': 늘 먼저 물음
         return out
+    if re.search(r"(티비|tv|텔레비전|텔레비)\s*(의)?\s*채널", t, re.I) and re.search(r"(올려|내려|바꿔|돌려|넘겨|틀어|\d+\s*번)", t):
+        out.update(intent="notyet", args={"say": "티비 채널 바꾸기는 아직 못 해요 (기기마다 방법이 달라요). 리모컨으로 바꿔 주세요. 아무것도 바꾸지 않았어요."})
+        return out   # '티비 채널 올려' (전에는 '티비 채널'이라는 기기를 켜려 했음)
     if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(몇\s*명|얼마|몇)|^\s*(지금|현재|방송에)?\s*몇\s*명\s*(이나|이|정도)?\s*(보고|시청|들어와|와\s*있)", t):
         out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
         return out
@@ -3436,7 +3442,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         else:
             out.update(intent="system", args=sy)
         return out
-    m = re.match(r"^(메모장|노트패드|notepad|워드패드|워드|한글|엑셀)\s*(?:에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어)\S*$", t.strip(), re.I)
+    m = re.match(r"^(메모장|노트패드|notepad|워드패드|워드|한글|엑셀)\s*(?:에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어|쳐|타이핑)\S*$", t.strip(), re.I)
     if m:   # '메모장에 장보기 목록 적어줘': 열고(이미 열려 있으면 앞으로) 그 창에 씀
         out.update(intent="act", args={"op": "open_type", "target": m.group(1).strip(), "text": m.group(2).strip()})
         return out
@@ -3494,6 +3500,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     m = _CLICK.search(t)
     if m:
         out.update(intent="act", args={"op": "click", "number": int(m.group(1))})
+        return out
+    m = re.fullmatch(r"\s*['\"“‘]?(.+?)['\"”’]?\s*(?:(?:이?라고)\s*(?:쳐|타자\s*쳐|타이핑\s*해)|(?:이?라고\s*)?타이핑\s*해)\s*(?:줘|주세요|줄래)?\s*[.!]?\s*", t)
+    if m:   # '안녕이라고 쳐줘', '안녕 타이핑해줘': 앞 창에 글 입력 (전에는 그냥 대화). '박수 쳐줘'처럼 '라고'가 없는 '쳐'는 그대로
+        out.update(intent="act", args={"op": "type", "text": m.group(1).strip()})
         return out
     if t.startswith("입력해") or t.endswith("입력해줘"):
         out.update(intent="act", args={"op": "type", "text": t.replace("입력해줘", "").replace("입력해", "").strip(" :")})
