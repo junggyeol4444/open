@@ -2298,7 +2298,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798452000,
+   "at_ts": 1798495200,
    "command": "거실 불 꺼줘"
   }
  },
@@ -3163,7 +3163,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798452000,
+   "at_ts": 1798495200,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 785
+   "minutes": 765
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8944,6 +8944,33 @@
    "op": "add_at",
    "label": "",
    "text": "타이머"
+  }
+ },
+ "obs 녹화 어떻게 해": {
+  "intent": "search_web",
+  "args": {
+   "query": "obs 녹화 어떻게 해",
+   "site": "네이버"
+  }
+ },
+ "알람 어떻게 맞춰": {
+  "intent": "help",
+  "args": {
+   "topic": "알람"
+  }
+ },
+ "크롬 닫는 단축키": {
+  "intent": "search_web",
+  "args": {
+   "query": "크롬 닫는 단축키",
+   "site": "네이버"
+  }
+ },
+ "steve op 주세요": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "op steve"
   }
  },
  "자비스": {
