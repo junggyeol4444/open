@@ -73,8 +73,54 @@ def find_date(t: str, today: date, lunar=None) -> date | None:
     return None
 
 
+def _age(t: str, today: date) -> str | None:
+    """'1995년생 몇 살이야', '1995년 3월 5일생 만 나이' (2023-06-28부터 법·행정에서 쓰는 만 나이로 셈)."""
+    if not re.search(r"(몇\s*살|나이|살\s*이야|살이야)", t):
+        return None
+    m = re.search(r"((?:19|20)\d{2})\s*년\s*(?:(\d{1,2})\s*월\s*(\d{1,2})\s*일)?\s*(?:생|에\s*태어|출생)?", t)
+    if not m:
+        m2 = re.search(r"(?<!\d)(\d{2})\s*년생", t)   # '95년생'
+        if not m2:
+            return None
+        yy = int(m2.group(1))
+        y = 1900 + yy if 1900 + yy <= today.year and 2000 + yy > today.year else 2000 + yy
+        mo = d = None
+    else:
+        y = int(m.group(1))
+        mo = int(m.group(2)) if m.group(2) else None
+        d = int(m.group(3)) if m.group(3) else None
+    if y > today.year or y < 1900:
+        return None
+    base = today.year - y
+    if mo and d:
+        try:
+            bd = date(y, mo, d)
+        except ValueError:
+            return f"{y}년 {mo}월 {d}일은 없는 날짜예요."
+        if bd > today:
+            return None
+        age = base - (1 if (today.month, today.day) < (mo, d) else 0)
+        return f"{y}년 {mo}월 {d}일생은 오늘 기준 만 {age}살이에요."
+    if base == 0:
+        return f"{y}년생은 올해 태어나서 만 0살이에요."
+    return f"{y}년생은 올해 생일이 지났으면 만 {base}살, 아직이면 만 {base - 1}살이에요 (생일까지 말하면 정확히 셀게요)."
+
+
 def answer(t: str, today: date | None = None, lunar=None) -> str | None:
     today = today or date.today()
+    age = _age(t, today)
+    if age:
+        return age
+    m = re.search(r"(?:((?:19|20)\d{2})\s*년\s*|(올해|내년|작년)\s*)?(\d{1,2})\s*월\s*(은|는|이|도)?\s*(며칠|몇\s*일)\s*(까지|이\s*마지막)|(\d{1,2})\s*월\s*(의\s*)?마지막\s*날", t)
+    if m:   # '2월은 며칠까지야'
+        import calendar as _cal
+
+        y = int(m.group(1)) if m.group(1) else today.year + {"내년": 1, "작년": -1}.get(m.group(2) or "", 0)
+        mo = int(m.group(3) or m.group(7))
+        if 1 <= mo <= 12:
+            last = _cal.monthrange(y, mo)[1]
+            leap = f" ({y}년은 윤년)" if mo == 2 and _cal.isleap(y) else ""
+            return f"{y}년 {mo}월은 {last}일까지 있어요{leap}."
     if re.search(r"(올해|이번\s*해|금년)\s*(는|은|도)?\s*(며칠|몇\s*일)\s*(남|안\s*남)", t):   # '올해 며칠 남았어'
         end = date(today.year, 12, 31)
         n = (end - today).days

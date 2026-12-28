@@ -27,6 +27,14 @@ for (a, b), e, d in itertools.product(itertools.permutations(nouns, 2), ends, da
         got = [rule_understand(x)["intent"] for x in parts]
         if got != [nouns[a], nouns[b]] or (d and not all(x.startswith(d.strip()) for x in parts)):
             bad.append((p, parts, got))
+for (a, b, c), d in itertools.product(itertools.permutations(["일정", "날씨", "할 일", "미세먼지"], 3), days):   # 셋
+    for e in ("알려줘", "은?", ""):
+        p = f"{d}{a}{conj[a][0]} {b}{conj[b][0]} {c}{e if e != '은?' else ('은?' if c in ('일정', '할 일') else '는?')}" if e != "알려줘" else f"{d}{a}{conj[a][0]} {b}{conj[b][0]} {c} 알려줘"
+        n += 1
+        parts = split_rules(p) if looks_multi(p) else []
+        got = [rule_understand(x)["intent"] for x in parts]
+        if got != [nouns[a], nouns[b], nouns[c]] or (d and not all(x.startswith(d.strip()) for x in parts)):
+            bad.append((p, parts, got))
 for p in ("오늘 일정이랑 스케줄 알려줘", "일정하고 스케줄"):   # 같은 것 두 번: 나누지 않음
     n += 1
     if looks_multi(p) and split_rules(p):
