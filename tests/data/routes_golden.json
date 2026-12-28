@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 930
+   "minutes": 914
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8645,6 +8645,55 @@
    "device": "제습기",
    "action": "off",
    "value": null
+  }
+ },
+ "에어컨 온도 알려줘": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "에어컨"
+  }
+ },
+ "거실 불 밝기 알려줘": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "거실 불"
+  }
+ },
+ "컴퓨터 느려": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "both"
+  }
+ },
+ "크롬 왜 이렇게 무거워": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "both"
+  }
+ },
+ "핑 몇이야": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "c드라이브 꽉 찼어?": {
+  "intent": "system",
+  "args": {
+   "op": "disk",
+   "drive": "C"
+  }
+ },
+ "윈도우 업데이트 있어?": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "windowsupdate",
+   "said": "Windows 업데이트"
   }
  },
  "자비스": {

@@ -278,6 +278,16 @@ def system_args(t: str) -> dict | None:
         return {"op": "proc_mem", "name": m.group(1).strip()}
     if re.search(r"(제일|가장)\s*(무거운|많이\s*먹는|느린)\s*(프로그램|앱)", t):
         return {"op": "top", "by": "both"}
+    if re.search(r"(컴퓨터|pc|피시|노트북|크롬|게임|창|화면)?\S*\s*(왜\s*)?(이렇게\s*|너무\s*|좀\s*)?(느려|느리|버벅|렉\s*(걸려|걸리|이|심해)|랙\s*(걸려|걸리)|무거워|버벅거려)", t, re.I) \
+            and not re.search(r"(인터넷|와이파이|wifi|핑|네트워크|다운로드|업로드|메일|말|목소리|대답|자비스|너)", t, re.I):
+        return {"op": "top", "by": "both"}   # '컴퓨터 느려', '크롬 왜 이렇게 무거워': 많이 쓰는 프로그램을 보여 줌 (보기만, 전에는 그냥 대화)
+    if re.fullmatch(r"(지금\s*)?(핑|ping)\s*(이|은)?\s*(몇|얼마|어때|확인\S*|높아|낮아|괜찮아)\S*\s*\??", t.strip(), re.I):
+        return {"op": "net"}   # '핑 몇이야': 인터넷 연결 확인
+    mdf = re.search(r"([A-Za-z])\s*(드라이브|드)\s*(가|이)?\s*(꽉|가득|다)\s*(찼|차\s*있|찬)", t)
+    if mdf:   # 'c드라이브 꽉 찼어?' (전에는 대화로 갔음)
+        return {"op": "disk", "drive": mdf.group(1).upper()}
+    if re.search(r"(윈도우|windows)\s*(업데이트|update)", t, re.I) and not re.search(r"(끄|꺼|막아|중지|하지\s*마|미뤄)", t):
+        return {"op": "settings_page", "page": "windowsupdate", "said": "Windows 업데이트"}   # ms-settings:windowsupdate 화면만 엶 (설치는 직접)
     mp = re.search(r"((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})\s*(에|으로|로|까지)?\s*(핑|ping|연결\s*(돼|되|잘\s*돼|되나|되니)|접속\s*(돼|되)|살아\s*있|응답)", t, re.I) \
         or re.search(r"(핑|ping)\s*(을|좀)?\s*(쳐|해|보내)\S*\s*((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})", t, re.I)
     if mp and not re.search(r"(메일|@|http)", t):   # 'google.com 핑', '8.8.8.8 연결 돼?'
@@ -1374,6 +1384,9 @@ def home_args(t: str) -> dict | None:
     ms_ = re.fullmatch(r"(.{1,12}?)\s*(은|는|이|가)?\s*(지금\s*)?(돌아가|작동\s*중|작동해|돌고\s*있어|무슨\s*모드|어떤\s*모드|모드\s*뭐|상태\s*어때|상태\s*뭐)\S*\s*\??", t.strip().rstrip(".!"))
     if ms_ and any(w in ms_.group(1).lower() for ws in KIND_WORDS.values() for w in ws):   # '선풍기 돌아가?', '에어컨 무슨 모드야': 상태만 봄
         return {"op": "state", "device": ms_.group(1).strip()}
+    mt_ = re.fullmatch(r"(.{1,12}?)\s*(의\s*)?(온도|밝기|상태|모드)\s*(좀\s*)?(알려\s*줘|알려줘|보여\s*줘|보여줘|확인해\s*줘|확인해줘|말해\s*줘|말해줘)", t.strip().rstrip(".!? "))
+    if mt_ and any(w in mt_.group(1).lower() for ws in KIND_WORDS.values() for w in ws):   # '에어컨 온도 알려줘': 상태만 봄 (전에는 그냥 대화)
+        return {"op": "state", "device": mt_.group(1).strip()}
     if re.fullmatch(r"(집에\s*|지금\s*)?(켜진|켜져\s*있는)\s*(거|것|기기|기계|전자\s*제품)\s*(들)?\s*(을|를)?\s*(다|전부|모두|싹)\s*(꺼|꺼\s*줘|꺼줘|끄자|끄기)\S*", t.strip().rstrip(".! ")):
         return {"op": "all_off"}   # '집에 켜진 거 다 꺼' (전에는 '집에 켜진 거'라는 프로그램을 닫으려 했음): 먼저 묻고 끔
     if re.search(r"(켜져|꺼져|열려|닫혀|잠겨|풀려)\s*(있|있어|있나|있니|있는지)|(잠겼|켜졌|꺼졌|열렸|닫혔|잠갔|껐|켰|닫았|열었)(어|나|니|지|는지)\s*\??$|몇\s*도|밝기\s*(몇|얼마)|상태|어때|\?$", t) \
