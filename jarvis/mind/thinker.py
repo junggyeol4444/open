@@ -2777,6 +2777,7 @@ class Thinker:
                             "temp_step": (f"온도 {'+' if _n > 0 else ''}{value}도", f"온도를 {abs(_n)}도 {'올렸어요' if _n > 0 else '내렸어요'}"),
                             "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요"),
                             "volume_up": ("소리 키우기", "소리를 키웠어요"), "volume_down": ("소리 줄이기", "소리를 줄였어요"),
+                            "oscillate": ("회전 켜기" if value else "회전 멈추기", "회전을 켰어요" if value else "회전을 멈췄어요"),
                             "speed_up": ("바람 세게", "바람을 세게 했어요"), "speed_down": ("바람 약하게", "바람을 약하게 했어요"),
                             "hvac_mode": (f"{_MODE_KO.get(str(value), value)} 모드", f"{_MODE_KO.get(str(value), value)} 모드로 바꿨어요"),
                             "color": (f"색 {value}", f"색을 바꿨어요 ({value})"),

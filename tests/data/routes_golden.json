@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 330
+   "minutes": 295
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9438,6 +9438,101 @@
   "args": {
    "op": "close_app",
    "target": "크롬"
+  }
+ },
+ "야 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "저기 볼륨 줄여": {
+  "intent": "system",
+  "args": {
+   "op": "volume_down",
+   "amount": 10
+  }
+ },
+ "음... 5분 타이머": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 300,
+   "label": ""
+  }
+ },
+ "헤이 자비스 에어컨 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "볼륨 조금 올려": {
+  "intent": "system",
+  "args": {
+   "op": "volume_up",
+   "amount": 5
+  }
+ },
+ "볼륨 많이 줄여": {
+  "intent": "system",
+  "args": {
+   "op": "volume_down",
+   "amount": 20
+  }
+ },
+ "밝기 최대로": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 100
+  }
+ },
+ "밝기 조금 올려": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "step": 10
+  }
+ },
+ "거실 불 반만": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "brightness",
+   "value": 50
+  }
+ },
+ "선풍기 회전": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "oscillate",
+   "value": true
+  }
+ },
+ "선풍기 회전 멈춰": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "oscillate",
+   "value": false
+  }
+ },
+ "에어컨 세게": {
+  "intent": "home",
+  "args": {
+   "op": "hint",
+   "say": "에어컨 바람 세기는 기기마다 달라서 바꾸지 못해요. '에어컨 온도 내려'처럼 온도로 말해 주세요. 아무것도 바꾸지 않았어요."
   }
  },
  "자비스": {

@@ -145,6 +145,10 @@ class HomeAssistant(_Backend):
             if dom != "fan":
                 raise UnsupportedStep("이 기기는 켜고 끄기만 되는 플러그라 바람 세기를 바꿀 수 없어요")
             dom, svc = "fan", "increase_speed" if action == "speed_up" else "decrease_speed"
+        elif action == "oscillate":   # fan.oscillate, oscillating: true/false (홈어시스턴트 fan.oscillate 문서)
+            if dom != "fan":
+                raise UnsupportedStep("이 기기는 켜고 끄기만 되는 플러그라 회전을 바꿀 수 없어요")
+            dom, svc, data["oscillating"] = "fan", "oscillate", bool(value)
         elif action == "hvac_mode":   # climate.set_hvac_mode: off, heat, cool, heat_cool, auto, dry, fan_only
             if str(value) not in ("off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"):
                 raise UnsupportedStep(f"모르는 에어컨 모드: {value}")
