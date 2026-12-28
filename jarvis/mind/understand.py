@@ -694,6 +694,15 @@ def minecraft_args(t: str) -> dict:
     m = re.search(_nm + r"\s*(한테서|에게서)?\s*(오피|op|관리자\s*권한)\s*(을|를)?\s*(빼|뺏|해제|회수)", t, re.I)
     if m:
         return {"op": "command", "cmd": "deop " + m.group(1)}
+    m = re.search(_nm + r"\s*(의|한테|에게)?\s*(게임\s*모드|겜\s*모드|겜모)\s*(을|를)?\s*(크리에이티브|크리|서바이벌|서바|모험|어드벤처|관전|스펙테이터)", t, re.I)
+    if m:   # 'steve 게임모드 크리에이티브': /gamemode (먼저 물음, 전에는 게임 모드 켜기로 갔음)
+        mode = {"크리": "creative", "크리에이티브": "creative", "서바": "survival", "서바이벌": "survival", "모험": "adventure", "어드벤처": "adventure", "관전": "spectator", "스펙테이터": "spectator"}[m.group(5)]
+        return {"op": "command", "cmd": f"gamemode {mode} {m.group(1)}"}
+    m = re.search(r"난이도\s*(을|를)?\s*(좀\s*)?(평화|피스풀|쉬움|이지|보통|노멀|노말|어려움|하드)", t, re.I)
+    if m:   # '마크 난이도 하드': /difficulty (먼저 물음)
+        return {"op": "command", "cmd": "difficulty " + {"평화": "peaceful", "피스풀": "peaceful", "쉬움": "easy", "이지": "easy", "보통": "normal", "노멀": "normal", "노말": "normal", "어려움": "hard", "하드": "hard"}[m.group(3)]}
+    if re.search(r"(월드|맵|서버)?\s*(을|를)?\s*(저장|세이브)\s*(해|해줘|해\s*줘|좀)?\s*$", t) and not re.search(r"(백업|파일|어디)", t):
+        return {"op": "command", "cmd": "save-all"}   # '마크 서버 저장해': /save-all (먼저 물음, 전에는 상태만 봤음)
     if re.search(r"(재시작|재부팅|리부트|껐다\s*켜|다시\s*켜)", t):
         return {"op": "notyet", "say": "마크 서버 재시작은 아직 못 해요 (서버를 다시 켜는 실행 파일을 몰라요). 서버 창에서 직접 해 주세요."}
     if re.search(r"(서버)\s*(을|를|좀)?\s*(꺼|끄|종료|내려|stop)", t, re.I):
@@ -2863,7 +2872,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             or re.fullmatch(r"(날씨|비)\s*(을|를|좀)?\s*(맑게|비\s*오게|천둥\s*치게|그치게)\s*(해\s*줘|해줘|해|바꿔\S*|만들어\S*)?", t.strip()) \
             or re.fullmatch(r"시간\s*(을|를|좀)?\s*(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)\s*(해\s*줘|해줘|해|바꿔\S*|맞춰\S*)?", t.strip()) \
             or re.fullmatch(r"(서버\s*(에|에는)?\s*)?(누구\s*(있어|들어와\s*있어|접속했어)|접속자\s*(몇\s*명|누구|있어)?\S*)\s*\??", t.strip()) \
-            or re.match(r"^플러그인\s*(을|를)?\s*(다시\s*불러|리로드)", t):
+            or re.match(r"^플러그인\s*(을|를)?\s*(다시\s*불러|리로드)", t) \
+            or re.match(r"^(마크|마인크래프트)\s+(접속자|누구|플레이어|난이도|게임\s*모드|월드\s*저장|저장|로그|에러|오류|tps|화이트)", t, re.I) \
+            or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨|의|한테)?\s*(좀\s*)?(킥|밴|추방|강퇴|(오피|op)\s*(줘|해|빼|뺏)|(게임\s*모드|겜모)\s*(크리|서바|모험|어드벤처|관전|스펙))", t, re.I):
         ma = minecraft_args(t)
         if ma.get("op") == "notyet":
             out.update(intent="notyet", args={"say": ma["say"]})

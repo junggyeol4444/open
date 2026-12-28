@@ -5678,7 +5678,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 840
+   "minutes": 821
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6532,8 +6532,11 @@
   }
  },
  "steve 밴 풀어줘": {
-  "intent": "chat",
-  "args": {}
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "pardon steve"
+  }
  },
  "화이트리스트에 steve 추가해": {
   "intent": "minecraft",
@@ -6543,8 +6546,11 @@
   }
  },
  "steve 오피 줘": {
-  "intent": "chat",
-  "args": {}
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "op steve"
+  }
  },
  "카테고리를 저스트 채팅으로 바꿔줘": {
   "intent": "live_setting",
@@ -8827,6 +8833,60 @@
    "device": "창문",
    "action": "off",
    "value": null
+  }
+ },
+ "마크 접속자": {
+  "intent": "minecraft",
+  "args": {
+   "op": "players"
+  }
+ },
+ "steve 킥해": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "kick steve"
+  }
+ },
+ "steve 밴해": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "ban steve"
+  }
+ },
+ "steve op 줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "op steve"
+  }
+ },
+ "steve 게임모드 크리에이티브": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamemode creative steve"
+  }
+ },
+ "마크 난이도 하드": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "difficulty hard"
+  }
+ },
+ "마크 서버 저장해": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "save-all"
+  }
+ },
+ "마크 로그 보여줘": {
+  "intent": "minecraft",
+  "args": {
+   "op": "log"
   }
  },
  "자비스": {
