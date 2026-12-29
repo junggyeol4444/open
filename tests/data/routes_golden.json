@@ -2320,7 +2320,7 @@
    "device": "거실 불",
    "action": "on",
    "value": null,
-   "at_ts": 1798529400,
+   "at_ts": 1798615800,
    "command": "거실 불 켜줘"
   }
  },
@@ -4497,7 +4497,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798502400,
+   "at_ts": 1798588800,
    "command": "불 꺼줘"
   }
  },
@@ -5676,7 +5676,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 1410
+   "minutes": 1368
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6592,7 +6592,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798527600,
+   "at_ts": 1798614000,
    "text": "날씨 알려줘",
    "kind": "task"
   }
@@ -7619,10 +7619,10 @@
   "intent": "weather",
   "args": {
    "place": "",
-   "day": 5,
+   "day": 4,
    "days": [
-    5,
-    6
+    4,
+    5
    ]
   }
  },
@@ -7630,14 +7630,14 @@
   "intent": "weather",
   "args": {
    "place": "부산",
-   "day": 5
+   "day": 4
   }
  },
  "다음 주 토요일 날씨": {
   "intent": "weather",
   "args": {
    "place": "",
-   "day": 12
+   "day": 11
   }
  },
  "지난주 메일": {
@@ -9965,6 +9965,45 @@
    "action": "on",
    "value": null
   }
+ },
+ "불 꺼야 하나": {
+  "intent": "home",
+  "args": {
+   "op": "state",
+   "device": "불"
+  }
+ },
+ "에어컨 끌까 말까": {
+  "intent": "notyet",
+  "args": {
+   "say": "물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요."
+  }
+ },
+ "현관문 잠글까 생각 중": {
+  "intent": "notyet",
+  "args": {
+   "say": "지금은 하지 않았어요. 제가 하길 원하시면 '불 꺼줘', '메일 보내줘'처럼 '~해줘'로 말씀해 주세요."
+  }
+ },
+ "불 끌 수 있나 모르겠네": {
+  "intent": "notyet",
+  "args": {
+   "say": "물어보신 거라서 하지 않았어요. 하려면 '~해줘'처럼 말씀해 주세요."
+  }
+ },
+ "불 껐다니까": {
+  "intent": "chat",
+  "args": {}
+ },
+ "불 꺼야겠다": {
+  "intent": "notyet",
+  "args": {
+   "say": "지금은 하지 않았어요. 제가 하길 원하시면 '불 꺼줘', '메일 보내줘'처럼 '~해줘'로 말씀해 주세요."
+  }
+ },
+ "아까 타이머 껐어": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",
