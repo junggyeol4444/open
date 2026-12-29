@@ -13,7 +13,7 @@ def test_stream_words():
     assert r("방송 끄자")["args"] == {"op": "stop_stream"}   # 묻고 끔 (전에는 그냥 대화)
     assert r("방송 끄면 알려줘")["intent"] == "notyet"
     assert r("씬 바꿔")["args"] == {"op": "scenes"}   # 어느 장면인지 모르니 목록만
-    assert r("캠 꺼")["intent"] == "notyet"   # 전에는 '캠'이라는 프로그램을 닫으려 했음
+    assert r("캠 꺼")["args"] == {"op": "source", "name": "캠", "want": "off"}   # 214묶음부터 OBS 캠 소스 숨기기 (전에는 못 한다고 했고, 그 전에는 '캠'이라는 프로그램을 닫으려 했음)
     assert r("디코에 방송 시작 알려")["args"] == {"op": "announce"}   # 전에는 디스코드 메시지를 읽었음 (올릴 때는 늘 물음)
     assert r("디코에 \"8시 방송\" 올려줘")["args"] == {"op": "say", "message": "8시 방송"}
     assert r("디코 켜")["args"] == {"op": "open_app", "target": "디스코드"}

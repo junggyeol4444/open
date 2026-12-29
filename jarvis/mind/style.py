@@ -30,7 +30,7 @@ def parse(t: str) -> dict | None:
         out["speech"] = "banmal"
     elif re.search(r"(존댓말|높임말|존대)\s*(로|해|써|하자)|반말\s*(하지\s*마|그만)", t):
         out["speech"] = "jondae"
-    keep = re.search(_KEEP, t) or "말투" in t or re.fullmatch(r"(좀\s*)?(더\s*)?(짧게|간단히|간단하게|자세히|자세하게|길게)\s*(말해|대답해|얘기해)\s*(줘|줄래|주세요)?[.!]?", t)
+    keep = re.search(_KEEP, t) or "말투" in t or re.fullmatch(r"(대답|답|답변|말)\s*(을|은|는)?\s*(좀\s*)?(더\s*)?(짧게|간단히|간단하게|자세히|자세하게|길게)\s*(해|해줘|해\s*줘|해\s*주세요|하자|해라)?[.!]?", t.strip()) or re.fullmatch(r"(좀\s*)?(더\s*)?(짧게|간단히|간단하게|자세히|자세하게|길게)\s*(말해|대답해|얘기해)\s*(줘|줄래|주세요)?[.!]?", t)
     if keep and re.search(_ANSWER, t):
         if re.search(r"(짧게|간단히|간단하게|짧은|한두\s*줄)", t) and not re.search(r"(요약|정리|번역)", t):
             out["length"] = "short"

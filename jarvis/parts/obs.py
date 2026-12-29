@@ -5,6 +5,7 @@
 - 메시지: Identify(op 1, rpcVersion 1) -> Identified(op 2), Request(op 6) -> RequestResponse(op 7)
 - 쓰는 요청: GetSceneList, SetCurrentProgramScene, GetStreamStatus, StartStream, StopStream,
   GetRecordStatus, StartRecord, StopRecord, GetInputList, ToggleInputMute, SetInputMute, SaveReplayBuffer,
+  GetSceneItemList·SetSceneItemEnabled (지금 장면의 소스 보이기·숨기기),
   GetInputVolume·SetInputVolume (inputVolumeDb -100~26, inputVolumeMul 0~20 — protocol.md. 여기서는 0 dB·100% 를 넘기지 않음)
 - 비밀번호는 SecretStore("obs:password") 에만 둔다.
 웹소켓 라이브러리: websocket-client (Apache-2.0)
@@ -187,6 +188,19 @@ class ObsControl(Part):
                     return {"input": got, "muted": want == "off"}
                 r = c.request("ToggleInputMute", {"inputName": got})
                 return {"input": got, "muted": bool(r.get("inputMuted"))}
+            if op == "source":   # GetSceneItemList·SetSceneItemEnabled (obs-websocket 5 protocol.md): 지금 장면의 소스 하나만
+                scene = c.request("GetSceneList").get("currentProgramSceneName") or ""
+                items = c.request("GetSceneItemList", {"sceneName": scene}).get("sceneItems", [])
+                keys = {"캠": ["cam", "캠", "webcam", "카메라", "camera", "video capture", "비디오 캡처"]}.get(name, [name])
+                got = [it for it in items for k in keys if k.lower() in str(it.get("sourceName", "")).lower()]
+                got = list({id(x): x for x in got}.values())
+                if not got:
+                    return {"error": f"'{scene}' 장면에서 '{name}' 소스를 못 찾았어요. 소스: {', '.join(str(i.get('sourceName', '')) for i in items) or '없음'}"}
+                if len(got) > 1:
+                    return {"error": f"'{name}'에 맞는 소스가 {len(got)}개예요: {', '.join(str(i.get('sourceName', '')) for i in got)}. 이름을 정확히 말씀해 주세요."}
+                it = got[0]
+                c.request("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": it.get("sceneItemId"), "sceneItemEnabled": want == "on"})
+                return {"scene": scene, "source": it.get("sourceName", ""), "enabled": want == "on"}
             if op == "save_replay":   # SaveReplayBuffer: OBS 에서 리플레이 버퍼가 켜져 있어야 함
                 c.request("SaveReplayBuffer")
                 return {"done": "save_replay"}

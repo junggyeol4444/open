@@ -98,7 +98,22 @@ def apply(t: str, names: dict[str, str]) -> tuple[str, list[tuple[str, str]]]:
     out = t
     for alias in sorted(names, key=len, reverse=True):
         pat = r"(?<![0-9A-Za-z가-힣])" + re.escape(alias) + _POST
-        if re.search(pat, out):
-            out = re.sub(pat, names[alias].replace("\\", "\\\\"), out)
+        hit = False
+
+        def rep(m, alias=alias):
+            nonlocal hit
+            before = out[:m.start()].rstrip()
+            prev = before.split()[-1] if before.split() else ""
+            # '안방 불 꺼'의 '불'처럼 앞 낱말과 붙어 다른 이름이 되는 곳은 바꾸지 않음 (전에는 '불' 별명이 '안방 불'까지 바꿔서 거실 불을 껐음)
+            if prev and not re.fullmatch(r"(좀|다시|지금|빨리|얼른|당장|어서|바로|그|저|이|그리고|또|자비스|야|아|그럼|일단|먼저|,)", prev) \
+                    and not re.search(r"(고|하고|랑|이랑|와|과|,)$", prev):
+                return m.group(0)
+            if re.match(r"\s*(을|를|은|는|이|가)?\s*(다|전부|모두|싹|모조리|죄다)(?=\s|$)", out[m.end():]):   # '불 다 꺼'는 모든 불 (별명으로 하나만 끄지 않음)
+                return m.group(0)
+            hit = True
+            return names[alias]
+
+        out = re.sub(pat, rep, out)
+        if hit:
             used.append((alias, names[alias]))
     return out, used

@@ -61,7 +61,7 @@ def parse(text: str) -> dict | None:
             wd = None   # '평일 22시쯤 보통 OBS 를 켬' 같은 기록 말은 예약이 아님
         tm = _TIME.search(t)
         default_time = False
-        if (w or d or wd) and not tm and re.search(r"알려\s*(줘|주세요|줄래)?\s*$", t):   # '주말마다 청소하라고 알려줘': 시각이 없으면 9시
+        if (w or d or wd) and not tm and re.search(r"(알려\s*(줘|주세요|줄래)?|\S\s+알림\s*(해\s*줘|해줘|맞춰\S*|설정\S*|줘)?)\s*$", t):   # '주말마다 청소하라고 알려줘': 시각이 없으면 9시
             tm, default_time = re.search(r"(오전)?\s*(9)\s*시()()", "오전 9시"), True
         if (w or d or wd) and tm:
             h, mi = _hm(tm, t)

@@ -37,8 +37,8 @@ _SAFE_READ = {"mail_prepare", "calendar_prepare", "home_prepare", "mail_read", "
               "weather", "briefing", "system_status", "find_file", "clipboard", "system_prepare",
               "todo", "news", "obs_prepare", "obs_status", "selection", "page", "timer", "snapshot", "stream_chat", "discord", "youtube_chat", "highlight", "overlay", "game", "minecraft", "stream_report", "calc", "evening", "focus", "organize", "plugin", "screen_translate", "memo", "stream_prep", "recordings", "voice", "fx", "notice", "routine", "backup", "activity", "date_calc", "free_time", "pagewatch", "convert", "qr", "screen_copy", "thumbnail", "steam", "downloads", "window_layout", "files", "screen_record", "weekly", "schedule_image", "random", "cliphist", "snippet", "charcount", "worldtime", "live_setting", "wol", "chzzk_chat", "chzzk_channel", "youtube_stats", "discord_post", "zabbix", "selflm_status", "recall", "window_focus", "memory_view", "agent_redo", "forget", "style", "agent_resume", "screen_locate", "repeat", "window_snap", "snooze", "help", "nickname", "usage_stats", "window_list", "last_commands", "learned", "memory_replace", "remember_offer", "clock", "notyet", "worktime"}   # forget: 숨기기 전에 따로 물음 (forget_fact)
 _LEVEL1 |= {"system_brightness", "memory_fix", "memory_restore", "mail_attachment_save", "home_schedule", "mail_mark", "window_focus_change", "calendar_add", "home", "system_volume", "system_media", "system_lock", "open_file",
-            "obs_scene", "obs_record", "obs_mute", "copy_keys", "steam_run", "window_place", "system_monitor", "screen_record_start", "paste_text", "wol_send"}
-# obs_stream(방송 켜기·끄기)는 시청자에게 바로 보여서 늘 묻는다
+            "obs_scene", "obs_record", "obs_mute", "obs_source_hide", "copy_keys", "steam_run", "window_place", "system_monitor", "screen_record_start", "paste_text", "wol_send"}
+# obs_stream(방송 켜기·끄기)는 시청자에게 바로 보여서 늘 묻는다. obs_source_show(캠 같은 소스 보이기)도 시청자에게 바로 보여서 늘 묻는다 (숨기기는 알리고 함)
 # system_close(프로그램 닫기)는 저장 안 한 내용이 있을 수 있어서 늘 묻는다 (아래 목록에 없으면 묻기)
 
 # 말 속에 이런 낱말이 있으면 무조건 2단계

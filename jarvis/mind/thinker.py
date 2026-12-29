@@ -158,7 +158,8 @@ def _small_talk(text: str) -> str:
         (r"^(너|자비스)\s*(는|은)?\s*인터넷\s*(돼|되니|돼\?|할\s*수\s*있어|연결돼)\S*\??$", "검색·뉴스·환율은 인터넷에서 가져와요. 대화는 이 PC의 언어 부품(Ollama)으로 해요."),
         (r"^(너|자비스)\s*(는|은)?\s*기억(력)?\s*(좋아|잘\s*해|하니|해\?)\S*\??$", "'~ 기억해'라고 하신 것만 이 PC에 남겨요. '나에 대해 뭐 기억해?'로 보고, '2번 기억 잊어줘'로 숨길 수 있어요."),
         (r"^(너|자비스)\s*(는|은)?\s*(지금\s*)?뭐\s*(하고\s*있어|해|하니)\??$", "정결 님 말씀을 기다리고 있어요. '예약된 거 뭐 있어'라고 하시면 정해 둔 일을 보여 드려요."),
-        (r"^(자비스\s*)?(업데이트|업뎃)\s*(해|해줘|해\s*줘|하자)?$", "업데이트는 자비스가 스스로 하지 않아요. 새 소스를 받은 뒤 install.ps1 을 다시 실행해 주세요."),
+        (r"^(자비스\s*)?(업데이트|업뎃|새\s*버전)\s*(해|해줘|해\s*줘|하자|확인|확인해\S*|있어|있나|나왔어)?\s*\??$", "업데이트는 자비스가 스스로 하지 않아요. 새 소스를 받은 뒤 install.ps1 을 다시 실행해 주세요."),
+        (r"^(너\s*)?(좀\s*)?(재시작|다시\s*시작|껐다\s*켜)\S*$", "스스로 다시 켜지는 못해요. 채팅 창에 '/끝'이라고 하신 뒤 run.bat 을 다시 실행해 주세요."),
         (r"^(운동|산책|헬스|조깅)\s*(하러\s*)?(다녀올게|갔다\s*올게|하고\s*올게|간다|갈게)$", "다녀오세요. 오래 걸리면 '1시간 뒤에 알려줘'처럼 맞춰 드릴게요."),
         (r"^(샤워|씻고|밥\s*먹고|화장실)\s*(하고\s*)?(올게|오겠다|다녀올게)$", "다녀오세요."),
         (r"^(물|약|밥)\s*(마셨어|먹었어|챙겼어)$", "잘하셨어요. 정해서 알려 드리길 바라면 '두 시간마다 물 마시라고 알려줘'처럼 말씀해 주세요."),
@@ -935,7 +936,7 @@ class Thinker:
         mc = re.match(r"^아니(?:야|요|지)?\s*[,.]?\s*((?:우리\s*)?(?:내|제|나의|저의|엄마|아빠|형|누나|오빠|언니|동생|아내|남편|와이프)\s+\S+(?:\s*번호|\s*이름|\s*주소)?)\s*(?:은|는|이|가)?\s+(.+?)\s*(?:이야|야|이에요|예요|에요|이거든|거든|이라고|라고)\s*[.!]?$", text.strip())
         if mc and not re.search(r"(아니|몰라|모르|\?|뭐|언제|어디|누구|몇)", mc.group(2)) and self.memory.fact_rows(mc.group(1), 10):
             return self._do_memory_fix({"query": mc.group(1), "text": mc.group(2)}, u, text)   # '아니 내 생일 4월 5일이야': 기억 고치기 (예전 기억은 남김)
-        if re.fullmatch(r"((내|제)\s*이름\s*(이|은)?\s*(뭐|뭘까|뭐야|뭐지|뭐였지|뭐더라|알아|기억해)\S*|나\s*누구(야|게|지|게요|예요)?|내가\s*누구(야|게|지)?)\s*\??", text.strip().rstrip(".!")) \
+        if re.fullmatch(r"((내|제)\s*이름\s*(이|은)?\s*(뭐|뭘까|뭐야|뭐지|뭐였지|뭐더라|알아|기억해)\S*|나\s*누구(야|게|지|게요|예요)?|내가\s*누구(야|게|지)?|내가\s*누군지\s*알아)\s*\??", text.strip().rstrip(".!")) \
                 and not self.memory.fact_rows("이름", 5):
             me = getattr(self, "my_name", "") or ""
             return Outcome(True, f"{me} 님이에요 (설정에 적힌 이름이에요. 바꾸려면 jarvis.toml 의 [connect] my_name 을 고쳐 주세요)." if me
@@ -1302,6 +1303,13 @@ class Thinker:
                     "위키백과": "https://ko.wikipedia.org/w/index.php?search="}
 
     def _do_search_web(self, a, u, text) -> Outcome:
+        if a.get("clipboard"):   # '이거 검색해': 복사해 둔 글 (없으면 복사하라고 말함)
+            from jarvis.core.clipboard import read_text
+
+            clip = re.sub(r"\s+", " ", (self.clipboard_reader or read_text)() or "").strip()
+            if not clip:
+                return Outcome(False, "복사해 둔 글이 없어요. 검색할 글을 복사(Ctrl+C)한 뒤 다시 말해 주세요. 아무것도 검색하지 않았어요.")
+            a = dict(a, query=clip[:100], clipboard=False)
         site = str(a.get("site") or "")
         if site in self._SITE_SEARCH and a.get("query"):   # '유튜브에서 고양이 영상 찾아줘': 그 사이트의 검색 결과 화면을 엶
             import urllib.parse
@@ -1875,6 +1883,12 @@ class Thinker:
             lang = self._part(Kind.LANGUAGE)
             if a.get("summary") and lang is None:
                 return Outcome(True, "요약은 언어 부품(Ollama)이 켜져 있어야 해요. 대신 내용을 보여 드려요.\n\n" + out)
+            if a.get("translate"):   # '2번 메일 번역해': 이 PC의 언어 부품으로만 (메일 내용을 밖으로 보내지 않음)
+                if lang is None:
+                    return Outcome(True, "번역은 언어 부품(Ollama)이 켜져 있어야 해요. 대신 내용을 보여 드려요.\n\n" + out)
+                tr = str(lang.call(mode="chat", text="이 메일을 한국어로 번역해줘 (이미 한국어면 영어로). 없는 내용은 쓰지 마.",
+                                   context=f"[메일]\n제목: {full['subject']}\n{full['text'][:8000]}", private=self._mail_private()))
+                return Outcome(True, f"번역:\n{tr}\n\n---\n" + out)
             if lang is not None and (len(full["text"]) > 1500 or a.get("summary")):
                 try:
                     summary = str(lang.call(mode="chat", text="이 메일을 세 줄로 요약해줘. 해야 할 일과 기한이 있으면 꼭 넣어.",
@@ -2931,7 +2945,8 @@ class Thinker:
             return Outcome(True, f"반복 예약 {len(rows)}개를 껐어요 (지우지 않았어요).")
         if a.get("op") == "cancel" and a.get("word"):   # '날씨 예약 취소': 그 말이 든 반복 예약
             w = str(a["word"]).replace(" ", "")
-            hit = [r_ for r_ in self.memory.schedules() if w in str(r_[2]).replace(" ", "")]
+            w2 = re.sub(r"(끄는|끌|끄기|끄던)$", "꺼", re.sub(r"(켜는|켤|켜기|켜던)$", "켜", re.sub(r"(여는|열기)$", "열어", w)))   # '불 끄는 예약 취소' -> '불꺼' (전에는 못 찾았음)
+            hit = [r_ for r_ in self.memory.schedules() if w in str(r_[2]).replace(" ", "") or w2 in str(r_[2]).replace(" ", "")]
             if not hit and self._part(Kind.CALENDAR) is not None:   # '치과 예약 취소해': 자비스 예약이 아니면 캘린더 일정 지우기로 (먼저 물음)
                 return self._do_calendar({"op": "delete", "text": text}, u, text)
             if not hit:
@@ -3022,6 +3037,8 @@ class Thinker:
         if not code:
             return Outcome(False, "실행할 코드를 ```python ... ``` 으로 감싸서 보내 주세요.")
         part = self._part(Kind.CODE)
+        if part is None:   # 코드 실행 부품이 꺼져 있으면 오류 대신 그렇게 말함 (전에는 'NoneType' 오류를 그대로 보여 줌)
+            return Outcome(False, "코드 실행 부품(격리 폴더 파이썬)이 지금 없어서 실행하지 않았어요. 자비스를 다시 켜면 같이 켜져요.")
         r = part.call(code=code)
         if r.ok:
             self.last_code = code
@@ -4136,6 +4153,18 @@ class Thinker:
 
         from jarvis.mind.screenrec import ScreenRecorder
 
+        if a.get("op") in ("where", "open_last"):   # 화면 녹화는 자비스 폴더 안 screen_recordings 에 저장 (screenrec.py)
+            folder = _Path(self.data_dir or ".") / "screen_recordings"
+            files = sorted(folder.glob("*.mp4"), key=lambda p: p.stat().st_mtime) if folder.is_dir() else []
+            if a["op"] == "where" or not files:
+                return Outcome(True, f"화면 녹화는 {folder} 에 저장해요." + (f" 마지막 파일: {files[-1].name}" if files else " 아직 녹화한 파일이 없어요."))
+            if not self.gate.allow("open_file", f"파일 열기: {files[-1]}"):
+                return Outcome(False, "알겠어요.")
+            opener = getattr(self, "file_opener", None) or getattr(__import__("os"), "startfile", None)
+            if opener is None:
+                return Outcome(False, "파일 열기는 윈도우에서만 돼요.")
+            opener(str(files[-1]))
+            return Outcome(True, f"'{files[-1].name}'을(를) 열었어요.")
         rec = self.screen_recorder
         if rec is None:
             if sys_.platform != "win32":
@@ -4265,7 +4294,8 @@ class Thinker:
         hit = sn.find(d, name)
         if hit is None:
             names = list(sn.load(d)["items"])
-            return Outcome(False, f"'{name}' 문구가 없어요." + (f" 저장한 것: {', '.join(names[:10])}" if names else ""))
+            return Outcome(False, f"'{name}' 문구가 없어요." + (f" 저장한 것: {', '.join(names[:10])}." if names else "")
+                           + f" 저장하려면 '상용구 저장해줘: {name} = 내용'처럼 말씀해 주세요.")
         key, body = hit
         if not (self.clipboard_writer or write_text)(body):
             return Outcome(False, "클립보드에 넣지 못했어요.")
@@ -5445,6 +5475,14 @@ class Thinker:
         mo = money(text)
         if mo:
             return Outcome(True, mo)
+        tm_ = re.fullmatch(r"\s*(?:(\d+)\s*시간\s*)?(?:(\d+)\s*분\s*)?(더하기|\+|빼기|-)\s*(?:(\d+)\s*시간\s*)?(?:(\d+)\s*분\s*)?(?:은|는|이|가)?\s*(몇\s*시간|얼마|몇\s*분|뭐야|계산\S*)?\s*[?？]?\s*", text)
+        if tm_ and (tm_.group(1) or tm_.group(2)) and (tm_.group(4) or tm_.group(5)):   # '2시간 30분 더하기 45분': 시간 더하고 빼기 (전에는 '2 30 + 45'로 계산하다 틀렸음)
+            m1 = int(tm_.group(1) or 0) * 60 + int(tm_.group(2) or 0)
+            m2 = int(tm_.group(4) or 0) * 60 + int(tm_.group(5) or 0)
+            tot = m1 + m2 if tm_.group(3) in ("더하기", "+") else m1 - m2
+            sign, tot = ("-" if tot < 0 else ""), abs(tot)
+            hm = " ".join(x for x in ((f"{tot // 60}시간" if tot // 60 else ""), (f"{tot % 60}분" if tot % 60 or not tot // 60 else "")) if x)
+            return Outcome(True, f"{sign}{hm}이에요 (모두 {sign}{tot}분).")
         c = calculate(text)
         if c is not None:
             expr, v = c
@@ -5727,10 +5765,11 @@ class Thinker:
             rows = [e for e in rows if os.path.exists((e.meta or {}).get("file", ""))][:10]
             self.last_snapshots = rows
             if not rows:
-                return Outcome(False, "저장한 화면을 못 찾았어요.")
+                return Outcome(False, f"저장한 화면을 못 찾았어요. '화면 캡처'라고 하시면 {folder}에 저장해요. 윈도우 캡처(Win+Shift+S)는 클립보드에만 담겨요.")
             lines = [f"저장한 화면 {len(rows)}개 (최근 것부터):"]
             for i, e in enumerate(rows, 1):
                 lines.append(f"{i}. {dt_.fromtimestamp(e.t):%m-%d %H:%M} {e.context[:80]}")
+            lines.append(f"저장하는 곳: {folder}")
             lines.append("'1번 화면 설명해줘'라고 하시면 그 화면을 보고 설명해요.")
             return Outcome(True, "\n".join(lines))
         if op == "describe":
@@ -5809,6 +5848,17 @@ class Thinker:
             return Outcome(False, "알람 소리는 아직 바꿀 수 없어요. 지금은 윈도우 삐 소리로만 울려요 (채팅 창 알림도 같이 떠요).")
         if op == "pause_refuse":
             return Outcome(False, "타이머 잠깐 멈추기는 아직 못 해요. '타이머 10분 더'로 늘리거나 '타이머 꺼'로 끌 수 있어요.")
+        if op == "shift":   # '알람 30분 늦춰': 맞춰 둔 알람(타이머 말고)이 하나일 때만 그만큼 옮김
+            al = [r for r in self.memory.pending_reminders() if "타이머" not in r[2]]
+            if len(al) != 1:
+                return Outcome(False, ("옮길 알람이 없어요." if not al else f"알람이 {len(al)}개예요. '7시 알람 7시 반으로 바꿔줘'처럼 어느 알람인지 말해 주세요."))
+            rid, due, label = al[0]
+            new = due + int(a.get("minutes") or 0) * 60
+            if new <= now:
+                return Outcome(False, f"{dt_.fromtimestamp(new):%m-%d %H:%M}은 이미 지난 시각이라 옮기지 않았어요.")
+            self.memory.cancel_reminder(rid)
+            self.memory.add_reminder(new, label)
+            return Outcome(True, f"알람을 {dt_.fromtimestamp(due):%H:%M}에서 {dt_.fromtimestamp(new):%H:%M}로 옮겼어요 ({left_text(new - now)} 뒤).")
         if op == "move" and not str(a.get("src") or "").strip():   # '알람 7시 반으로 바꿔': 맞춰 둔 알람(타이머 말고)이 하나일 때만
             al = [r for r in self.memory.pending_reminders() if "타이머" not in r[2]]
             if len(al) != 1:
@@ -6105,6 +6155,7 @@ class Thinker:
                 "start_record": ("obs_record", "OBS 녹화 시작"), "stop_record": ("obs_record", "OBS 녹화 끝내기"),
                 "mute": ("obs_mute", f"OBS '{a.get('input', '')}' 소리 {'켜기' if a.get('want') == 'on' else '끄기' if a.get('want') == 'off' else '켜기/끄기'}"),
                 "volume": ("obs_mute", f"OBS '{a.get('input', '')}' 소리를 " + (f"{a['percent']}%로" if a.get("percent") is not None else ("줄일게요" if (a.get("step_db") or 0) < 0 else "키울게요"))),
+                "source": ("obs_source_show" if a.get("want") == "on" else "obs_source_hide", f"OBS '{a.get('name', '')}' 소스를 " + ("보이게 할까요? 시청자에게 바로 보여요." if a.get("want") == "on" else "숨길게요")),
                 "start_stream": ("obs_stream", "OBS 방송을 시작할까요? 시청자에게 바로 보여요."),
                 "stop_stream": ("obs_stream", "OBS 방송을 끝낼까요?")}.get(op)
         if gate and not self.gate.allow(*gate):
@@ -6125,12 +6176,16 @@ class Thinker:
                  f"녹화: {'중 ' + r['record_time'] if r['recording'] else '안 함'}",
                  f"지금 장면: {r['scene'] or '모름'}"]
             return Outcome(True, "\n".join(s))
+        if op == "record_dir":
+            return Outcome(True, f"OBS 녹화는 {r.get('dir') or '(OBS 설정 > 출력 > 녹화 경로)'} 에 저장돼요.")
         if op == "scenes":
             return Outcome(True, f"장면 {len(r['scenes'])}개 (지금: {r['scene']}): " + ", ".join(r["scenes"]))
         if op == "scene":
             return Outcome(True, f"장면을 '{r['scene']}'(으)로 바꿨어요.")
         if op == "mute":
             return Outcome(True, f"'{r['input']}' 소리를 {'껐어요' if r['muted'] else '켰어요'}.")
+        if op == "source":
+            return Outcome(True, f"'{r['scene']}' 장면의 '{r['source']}' 소스를 {'보이게 했어요' if r['enabled'] else '숨겼어요'}.")
         if op == "volume":
             if "percent" in r:
                 return Outcome(True, f"OBS '{r['input']}' 소리를 {r['percent']}%로 맞췄어요.")
