@@ -5679,7 +5679,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 1219
+   "minutes": 1165
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10472,6 +10472,104 @@
    "value": null,
    "delay_min": 30,
    "command": "불 꺼"
+  }
+ },
+ "불 색 파랑": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "color",
+   "value": "blue"
+  }
+ },
+ "거실 불 색깔 빨간색으로": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "color",
+   "value": "red"
+  }
+ },
+ "불 색 바꿔": {
+  "intent": "home",
+  "args": {
+   "op": "hint",
+   "say": "무슨 색으로 바꿀까요? '거실 불 파란색으로'나 '거실 불 따뜻한 색으로'처럼 말씀해 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "컴퓨터 11시에 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown",
+   "minutes": 444
+  }
+ },
+ "컴퓨터 끄기 예약": {
+  "intent": "notyet",
+  "args": {
+   "say": "언제 끌지 '30분 뒤에 컴퓨터 꺼줘'나 '밤 11시에 컴퓨터 꺼줘'처럼 말씀해 주세요. 지금 끄지는 않았어요."
+  }
+ },
+ "컴퓨터 끄기 예약 취소": {
+  "intent": "system",
+  "args": {
+   "op": "shutdown_cancel"
+  }
+ },
+ "거실 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "다시 켜": {
+  "intent": "act",
+  "args": {
+   "op": "open_app",
+   "target": "다시"
+  }
+ },
+ "반대로": {
+  "intent": "chat",
+  "args": {}
+ },
+ "아니 안방": {
+  "intent": "chat",
+  "args": {}
+ },
+ "도쿄 몇 시": {
+  "intent": "worldtime",
+  "args": {
+   "text": "도쿄 몇 시"
+  }
+ },
+ "크롬 소리 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "apps-volume",
+   "said": "볼륨 믹서"
+  }
+ },
+ "디코 소리 줄여": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "apps-volume",
+   "said": "볼륨 믹서"
+  }
+ },
+ "헤드셋으로 바꿔": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "sound",
+   "said": "소리"
   }
  },
  "자비스": {

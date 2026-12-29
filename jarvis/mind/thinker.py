@@ -292,6 +292,24 @@ class Thinker:
                 hits = [e for e in self.last_elements if key and key in str(e.name).replace(" ", "").lower()]
                 if len(hits) == 1:
                     return {**u, "intent": "act", "args": {"op": "click_named", "name": m.group(1).strip()}}
+        lh = getattr(self, "last_home", None)
+        lc_ = getattr(self, "last_ctx", None)
+        if lh and time.time() - lh[0] <= 600 and u["intent"] in ("chat", "act", "feedback") \
+                and lc_ and lc_[0] == "home" and time.time() - lc_[3] < 600:   # 바로 앞에 한 일이 집 기기일 때만 (이어 말하기와 같은 10분)   # 바로 앞(10분 안)에 켜거나 끈 집 기기에 이어서 하는 짧은 말
+            s_ = re.sub(r"[.!~?…]+$", "", text.strip())
+            last_dev = str(lh[1].get("name") or "")
+            mr = re.fullmatch(r"(다시|도로|반대로)\s*(켜|꺼)?\s*(줘|줄래|주세요)?", s_)
+            if mr and (mr.group(2) or mr.group(1) == "반대로"):   # '다시 켜', '반대로' (전에는 화면 조작으로 갔음)
+                act_ = ("on" if mr.group(2) == "켜" else "off") if mr.group(2) else ("off" if lh[2] == "on" else "on")
+                return {**u, "intent": "home", "args": {"op": "act", "device": last_dev, "action": act_, "value": None}}
+            _rooms = r"(거실|안방|작은\s*방|큰\s*방|부엌|주방|화장실|욕실|현관|서재|침실|베란다|아이\s*방|옷\s*방)"
+            md = re.fullmatch(_rooms + r"\s*도\s*(좀\s*)?(켜|꺼)?\s*(줘|줄래|주세요)?", s_) or re.fullmatch(r"(?:아니\s*,?\s*)" + _rooms + r"(\s*(으로|로|거|꺼|것))?", s_)
+            if md and last_dev:   # '거실 불 켜' 다음 '안방도' -> '안방 불 켜', '아니 안방' -> 안방 불 (전에는 대화)
+                base = re.sub(r"^" + _rooms + r"\s*", "", last_dev).strip() or last_dev
+                vb = md.group(3) if md.re.pattern.startswith(_rooms) else None
+                act_ = ("on" if vb == "켜" else "off") if vb else lh[2]
+                if act_ in ("on", "off"):
+                    return {**u, "intent": "home", "args": {"op": "act", "device": f"{re.sub(chr(92) + 's+', ' ', md.group(1))} {base}", "action": act_, "value": None}}
         if u["intent"] == "chat":   # '5분만 더': 방금(10분 안) 알림이 울렸을 때만 그 알림을 미룸 (전에는 대화로 갔음)
             sn = re.fullmatch(r"(?:(\d{1,2})\s*분|(조금|좀|쪼금|잠깐))\s*만\s*(더)?\s*(잘게|자자|잘래|잘\s*거야|더\s*잘게|미뤄\s*줘|미뤄줘|있다가)?\s*",
                               re.sub(r"[.!~?…]+$", "", text.strip()))
@@ -3211,7 +3229,7 @@ class Thinker:
             if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures",
                             "nightlight", "privacy-microphone", "privacy-webcam", "powersleep", "defaultapps", "storagesense",
                             "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage",
-                            "network-airplanemode", "network-mobilehotspot", "lockscreen", "batterysaver"):
+                            "network-airplanemode", "network-mobilehotspot", "lockscreen", "batterysaver", "apps-volume", "sound-devices"):
                 return Outcome(False, "어느 설정 화면인지 모르겠어요.")
             if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")
@@ -3225,7 +3243,8 @@ class Thinker:
                 opener = os_.startfile
             opener(uri)
             what = {"bluetooth": "켜고 끄기", "network-wifi": "켜고 끄기", "colors": "어두운/밝은 모드 고르기", "nightlight": "켜고 끄기",
-                    "network-mobilehotspot": "켜고 끄기", "batterysaver": "켜고 끄기", "lockscreen": "배경 바꾸기"}.get(page, "바꾸기")
+                    "network-mobilehotspot": "켜고 끄기", "batterysaver": "켜고 끄기", "lockscreen": "배경 바꾸기",
+                    "apps-volume": "프로그램별 소리 바꾸기", "sound": "소리 나오는 장치 고르기"}.get(page, "바꾸기")
             return Outcome(True, f"윈도우 '{a.get('said')}' 설정 화면을 열었어요. {what}는 그 화면에서 직접 눌러 주세요 (자비스가 대신 바꾸지는 않아요).")
         if op == "battery":
             try:

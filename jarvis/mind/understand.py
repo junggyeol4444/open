@@ -255,9 +255,12 @@ def system_args(t: str) -> dict | None:
             return {"op": "brightness", "step": -20}
         if re.search(r"(몇|얼마|어때|알려)", t):
             return {"op": "brightness"}
-    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*((을|를)\s*)?((?:\d+\s*시간\s*(?:\d+\s*분\s*)?|\d+\s*분\s*)(뒤에|후에|있다가|뒤|후|지나면|지나서)\s*)?(끄기|종료|꺼|끄자|재시작|다시\s*시작|리부팅|재부팅)", t):
+    if re.search(r"(컴퓨터|컴|pc|PC|피씨)\s*((을|를)\s*)?((?:\d+\s*시간\s*(?:\d+\s*분\s*)?|\d+\s*분\s*)(뒤에|후에|있다가|뒤|후|지나면|지나서)\s*"
+                 r"|(?:오늘\s*|내일\s*|모레\s*)?(?:오전|오후|밤|저녁|새벽|아침|낮|점심)?\s*\d{1,2}\s*시(?:\s*반|\s*\d{1,2}\s*분)?\s*에\s*)?(끄기|종료|꺼|끄자|재시작|다시\s*시작|리부팅|재부팅)", t):
         if re.search(r"(취소|그만|안\s*꺼|하지\s*마)", t):
             return {"op": "shutdown_cancel"}
+        if re.search(r"예약", t) and not _DELAY.search(t) and not re.search(r"\d\s*시", t):   # '컴퓨터 끄기 예약': 언제인지 물음 (1분 뒤로 하지 않음)
+            return {"op": "notyet", "say": "언제 끌지 '30분 뒤에 컴퓨터 꺼줘'나 '밤 11시에 컴퓨터 꺼줘'처럼 말씀해 주세요. 지금 끄지는 않았어요."}
         m = _DELAY.search(t)
         mins = delay_minutes(m) if m else 1   # '1시간 30분 뒤에 컴퓨터 꺼줘' 는 90분 (전에는 30분)
         if not m:
@@ -1544,6 +1547,10 @@ def home_args(t: str) -> dict | None:
 
     is_light = any(w in low for w in _KW2["light"])
     if is_light and not re.search(r"(화면|모니터|노트북)", t):
+        t = re.sub(r"\s*(의\s*)?(색깔?|색상|컬러)\s*(을|를)?\s*(?=(빨간|빨강|파란|파랑|초록|녹색|노란|노랑|보라|주황|분홍|핑크|하얀|흰|하양|따뜻한|따듯한|차가운|시원한))", " ", t)   # '불 색 파랑' (전에는 대화)
+        t = re.sub(r"(빨강|파랑|노랑|하양|초록|녹색|보라|주황|분홍|핑크)\s*$", r"\1색", t)
+        if re.fullmatch(r"(.{0,12}?)\s*(의\s*)?(색깔?|색상|컬러|불빛)\s*(을|를|좀)?\s*(바꿔|바꾸|변경)\S*\s*", t):   # '불 색 바꿔': 무슨 색인지 물음 (전에는 대화)
+            return {"op": "hint", "say": "무슨 색으로 바꿀까요? '거실 불 파란색으로'나 '거실 불 따뜻한 색으로'처럼 말씀해 주세요. 아무것도 바꾸지 않았어요."}
         cm = re.search(r"(빨간|빨강|파란|파랑|초록|녹색|노란|노랑|보라|주황|분홍|핑크|하얀|흰|하양)\s*(색|빛)?\s*(으로|로|(?<=[색빛])(?=\s*(으로\s*)?(해\s*줘|해줘|바꿔\S*|켜\S*)?\s*$))", t)   # '거실 불 빨간색' ('로' 없이도)
         tm = re.search(r"(따뜻한|따듯한|전구|주광|차가운|시원한|밝은\s*흰)\s*(색|빛)\s*(으로|로|(?=\s*(으로\s*)?(해\s*줘|해줘|바꿔\S*)?\s*$))", t)   # '거실 불 따뜻한 색' (전에는 '로'가 있어야 했음)
         mx = re.search(r"\s*(을|를)?\s*(밝기\s*)?(최대|최고|제일\s*밝게|가장\s*밝게|최소|최저|제일\s*어둡게|가장\s*어둡게)\s*(로|으로)?\s*(해\s*줘|해줘|켜\S*|맞춰\S*)?\s*$", t)
@@ -1928,6 +1935,13 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if mneg and re.search(r"(켜|꺼|끄|열어|닫아|틀어|보여|알려|맞춰|취소|지워|삭제|옮겨|미뤄|보내)", mneg.group(3)):   # '에어컨 말고 선풍기 켜' -> '선풍기 켜' (전에는 에어컨을 켰음)
         t = mneg.group(3).strip()
     _cv = r"(켜|꺼|끄|열어|닫아|틀어|맞춰|잠가|잠그|올려|내려|줄여|키워)"
+    av = re.fullmatch(r"\s*(크롬|엣지|디코|디스코드|카톡|카카오톡|스팀|게임|롤|배그|스포티파이|멜론|브라우저)\s*(의\s*)?(소리|볼륨|음량)\s*(을|를|좀)?\s*(꺼|끄|줄여|키워|올려|내려|낮춰|높여|작게|크게|음소거)?\S*\s*", t)
+    if av and av.group(1) != "게임":   # '크롬 소리 꺼', '디코 소리 줄여': 프로그램별 소리는 볼륨 믹서 (전에는 컴퓨터 전체를 음소거하거나 디스코드 메시지를 읽었음)
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"op": "settings_page", "page": "apps-volume", "said": "볼륨 믹서"}}
+    if re.fullmatch(r"\s*(스피커|헤드셋|헤드폰|이어폰|모니터\s*스피커)\s*(으로|로)\s*(소리\s*)?(바꿔|돌려|전환|나오게)\S*\s*|\s*(소리|오디오)\s*(출력|나오는\s*곳|장치)\s*(을|를)?\s*(바꿔|전환|변경)\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '헤드셋으로 바꿔': 소리 설정 화면 (출력 장치를 직접 바꾸지는 못함, 전에는 대화)
+                "args": {"op": "settings_page", "page": "sound", "said": "소리"}}
     pr = re.fullmatch(r"(.+?(켜|꺼|열어|닫아|틀어|맞춰|잠가|올려|내려|줄여|키워))\s*(줘|주)?\s*(주면|주시면|주실래요)\s*(안\s*(돼|될까|되나|되니|돼요|될까요|되겠니)|고맙겠(어|어요|다|는데)|좋겠(어|어요|다|는데)|감사하겠(어|어요|습니다))\s*[?？.!~]*", t)
     if pr and not re.search(r"지\s*(마|말)", pr.group(1)):   # '불 꺼주면 안 돼?', '불 꺼주면 고맙겠어': 부탁하는 말 (전에는 '하지 않을게요'라고 했음)
         t = pr.group(1) + "줘"
@@ -1986,7 +2000,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         t = f"{num}{unit} 뒤에 {dev.strip()} {_vb(k1, k2)}"
     elif ma_:   # '불 꺼짐 예약 밤 11시' (예약된 말이 그 시각에 다시 '몇 분 뒤에?'로 묻지 않게)
         t = f"{ma_.group(4).strip()}에 {ma_.group(1).strip()} {_vb(ma_.group(2), ma_.group(3))}"
-    elif re.search(r"(꺼짐|끄기|켜짐|켜기)\s*(예약|타이머)|예약\s*(꺼짐|끄기|켜짐|켜기)", t) and not re.search(r"\d\s*(시간|분|시)|(아침|저녁|밤|새벽|오전|오후|반)", t):
+    elif re.search(r"(꺼짐|끄기|켜짐|켜기)\s*(예약|타이머)|예약\s*(꺼짐|끄기|켜짐|켜기)", t) and not re.search(r"\d\s*(시간|분|시)|(아침|저녁|밤|새벽|오전|오후|반)", t) \
+            and not re.search(r"(컴퓨터|컴|pc|PC|피씨)", t):   # '컴퓨터 끄기 예약 (취소)'는 컴퓨터 끄기에서 따로 답함
         return {"intent": "notyet", "goal": t, "topic": t, "args": {"say": "언제 할지 말씀해 주세요. 예: '선풍기 꺼짐 예약 1시간', '거실 불 켜짐 예약 아침 7시'. 지금 끄거나 켜지도 않았어요."}, "feedback": 0}
     def _ny(say: str) -> dict:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "args": {"say": say}, "feedback": 0}
@@ -2592,7 +2607,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="charcount", args={"clipboard": bool(re.search(r"(복사|클립보드)", t)),
                                               "text": (re.search(r"[\"'“‘](.+?)[\"'”’]", t) or [None, ""])[1]})
         return out
-    if _WORLDTIME.search(t):
+    if _WORLDTIME.search(t) or re.fullmatch(r"\s*\S{1,10}\s*(은|는|에선|에서는)?\s*(지금\s*)?몇\s*시\s*\??\s*", t):   # '도쿄 몇 시' ('야' 없이, 전에는 대화)
         from jarvis.mind.worldtime import MULTI, places
 
         if any(k != "한국" and k != "서울" for _, k in places(t)) or any(k in t for k in MULTI):
@@ -3443,6 +3458,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="schedule", args={"op": "cancel", "id": int(m.group(1))})
         return out
     m = re.match(r"^(.{1,12}?)\s*(반복\s*)?예약\s*(을|를|은|는)?\s*(좀\s*)?(취소|꺼|끄|지워|빼|없애|그만)\S*\s*$", t.strip())
+    if m and re.fullmatch(r"(컴퓨터|컴|pc|PC|피씨)\s*(끄기|종료|꺼짐|재시작|재부팅)", m.group(1).strip()):   # '컴퓨터 끄기 예약 취소': 윈도우 끄기 예약을 풂 (자비스 예약 목록이 아님)
+        out.update(intent="system", args={"op": "shutdown_cancel"})
+        return out
     if m and not re.search(r"(다|전부|모두|모든|반복|\d|번)", m.group(1)):   # '날씨 예약 취소' (전에는 날씨를 알려 줬음)
         out.update(intent="schedule", args={"op": "cancel", "word": m.group(1).strip()})
         return out
