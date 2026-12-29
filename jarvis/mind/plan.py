@@ -113,10 +113,30 @@ def _space(text: str) -> str:
     return text
 
 
+_T1 = r"(?:(?:오늘|내일|낼|모레)\s*)?(?:오전|오후|아침|저녁|밤|새벽)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?"
+_TWO_ALARM = re.compile(r"\s*(?:알람|모닝콜)\s*(?:을|를)?\s*(" + _T1 + r")\s*(?:이랑|랑|하고|과|와|,|그리고)\s*(" + _T1 + r")\s*(?:두\s*개\s*)?(?:맞춰\S*|해\S*|줘)?\s*"
+                        r"|\s*(" + _T1 + r")\s*(?:이랑|랑|하고|과|와|,)\s*(" + _T1 + r")\s*(?:에|으로|로)?\s*(?:알람|모닝콜)\s*(?:두\s*개\s*)?(?:맞춰\S*|해\S*|줘)?\s*")
+
+
+def _two_alarms(text: str) -> list[str]:
+    """'알람 7시랑 7시 10분', '7시하고 7시 반에 알람' -> ['7시 알람', '7시 10분 알람'] (전에는 '랑'이라는 알람 하나)."""
+    m = _TWO_ALARM.fullmatch(text)
+    if not m:
+        return []
+    a, b = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+    lead = re.match(r"\s*((?:(?:오늘|내일|낼|모레)\s*)?(?:오전|오후|아침|저녁|밤|새벽)?)", a).group(1).strip()
+    if lead and not re.match(r"\s*(오늘|내일|낼|모레|오전|오후|아침|저녁|밤|새벽)", b):
+        b = f"{lead} {b.strip()}"   # '내일 7시랑 7시 반' -> 둘 다 내일
+    return [f"{a.strip()} 알람", f"{b.strip()} 알람"]
+
+
 def split_rules(text: str) -> list[str]:
     from jarvis.mind.understand import _TEACH, rule_understand
 
     text = _space(text)
+    two = _two_alarms(text)
+    if two:
+        return two
     if _TEACH.match(text.strip()):
         return []   # '퇴근이라고 하면 불 끄고 에어컨 꺼': 지금 할 여러 일이 아니라 가르치는 말 (전에는 바로 껐음)
     from jarvis.mind.understand import stream_when
@@ -161,6 +181,11 @@ def split_rules(text: str) -> list[str]:
             dev = prev["args"].get("device") if prev["intent"] == "home" else None
             if dev and isinstance(dev, str):
                 parts[i] = f"{m.group(1)}{dev} {m.group(2).strip()}".strip()
+    for i in range(1, len(parts)):   # '거실 불 꺼줘 그리고 에어컨도', '에어컨 켜고 선풍기도': 앞의 시키는 말을 이어 받음 (전에는 나누지 못했음)
+        md_ = re.fullmatch(r"\s*(.{1,15}?)\s*도\s*[.!]?\s*", parts[i])
+        pv_ = re.search(r"(켜|꺼|끄|열어|닫아|틀어|잠가)\S*\s*$", parts[i - 1])
+        if md_ and pv_ and not re.search(r"(켜|꺼|끄|열|닫|틀|잠)", md_.group(1)):
+            parts[i] = f"{md_.group(1)} {'꺼' if pv_.group(1) == '끄' else pv_.group(1)}줘"
     if all(rule_understand(p)["intent"] not in ("chat", "feedback") for p in parts):
         return parts
     return []
@@ -192,6 +217,8 @@ def split_with_lang(text: str, lang) -> list[str]:
 
 def looks_multi(text: str) -> bool:
     text = _space(text)
+    if _two_alarms(text):
+        return True
     if re.search(r"루틴\S*\s*(만들|저장|등록|추가|정해)\S*(\s*[:：]|\s)", text):
         return False   # '아침 루틴 만들어줘: 불 켜고 날씨 알려줘'는 루틴 하나 (단계는 루틴이 나눔)
     from jarvis.mind.understand import stream_when
@@ -212,4 +239,4 @@ def looks_multi(text: str) -> bool:
         return True   # '5분 타이머 맞추고 메모해줘 라면' (전에는 앞까지 메모 내용으로 넣었음)
     if re.search(r"(켜|꺼|줘|해|열어|닫아|맞춰|틀어|올려|내려)\s+(그\s*)?다음(에)?\s+\S", text):
         return True   # '거실 불 켜 다음에 에어컨 켜'
-    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰|둬|놔|틀어|풀어|잠가|멈춰|지워|줄여|올려|내려|바꿔)요?$|고\s+.{1,15}도\s*$|[가-힣]고\s+(볼륨|소리|음량|밝기)\s*\d{1,3}\s*(%|퍼센트)?\s*$)", text)) and len(text.replace(" ", "")) >= 5   # '음악 틀고 불 꺼', '창 닫고 불 꺼' (전에는 너무 짧다고 한 가지로 봤음)
+    return bool(re.search(r"(그리고|다음에|하고\s|고\s+\S.*(줘|해|눌러|클릭|열어|닫아|켜|꺼|들어가|가|맞춰|둬|놔|틀어|풀어|잠가|멈춰|지워|줄여|올려|내려|바꿔)요?$|고\s+.{1,15}도\s*$|고\s+\S.*(어둡게|밝게|세게|약하게|작게|크게|따뜻하게|시원하게)\s*(해\s*줘|해줘|해)?\s*$|[가-힣]고\s+(볼륨|소리|음량|밝기)\s*\d{1,3}\s*(%|퍼센트)?\s*$)", text)) and len(text.replace(" ", "")) >= 5   # '음악 틀고 불 꺼', '창 닫고 불 꺼' (전에는 너무 짧다고 한 가지로 봤음)

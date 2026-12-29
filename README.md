@@ -609,6 +609,23 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 | "의연하다 뜻", "사과 영어로", "100엔 한국 돈으로", "로또 번호", "오늘 운세", "쥐띠 운세" | 네이버 사전 검색, 환율 계산, 로또 당첨 번호·운세는 검색 결과를 엶 (지어내지 않음, 로또를 사지는 않음). `python -m pytest tests/test_jarvis_more280.py` |
 | "에어컨 켜 달라니까", "불 끄라니까", "방 온도 28도 넘으면 알려줘", "에어컨 26도 되면 꺼", "30분 되면 꺼", "회의 알림 2시간 뒤" | 다시 한 부탁은 함 (전에는 기기 이름으로 봤음). 온도 지켜보기는 못 한다고 말하고 아무것도 맞추지 않음 (전에는 기기 온도를 28도로 맞추려 했음, tests/tools/condition_watch_sweep.py 2205개). '30분 되면 꺼'는 무엇을 끌지 물음 (전에는 앱을 닫으려 했음). '회의 알림 2시간 뒤'는 2시간 뒤 알림 (전에는 대화). '엄마가 불 꺼 달라고', '아까 불 꺼 달라 했지'는 하지 않음. `python -m pytest tests/test_jarvis_more281.py` |
 | "전화 걸어 010-1234-5678", "디코 dm 보내 철수" | 전화·디스코드 DM은 못 한다고 말하고 아무것도 보내지 않음 (전에는 대화거나 디스코드 최근 글을 봤음). `python -m pytest tests/test_jarvis_more282.py` |
+| "병원 어디", "지금 문 연 약국", "서울역까지 얼마나 걸려", "내 위치" | 네이버 검색으로 엶 (지어내지 않음), 위치는 모른다고 말함 (위치 정보를 쓰지 않음). `python -m pytest tests/test_jarvis_more283.py` |
+| "더 크게 말해", "조용히 말해", "이름 바꿔 프라이데이" | 목소리 크기만 따로·호출어 바꾸기는 못 한다고 말하고 대신 할 말을 알려 줌 (전에는 대화). `python -m pytest tests/test_jarvis_more284.py` |
+| "내가 오늘 뭐 시켰어", "오늘 몇 번 불렀어" | 오늘 0시부터 시킨 일의 종류와 횟수 (말 내용은 보여 주지 않음, 전에는 대화). `python -m pytest tests/test_jarvis_more285.py` |
+| "3만원 20% 할인하면", "평균 3 5 7", "팩토리얼 5", "반올림 3.6" | 할인 값, 평균, 팩토리얼, 반올림·올림·내림 계산 (전에는 대화). `python -m pytest tests/test_jarvis_more286.py` |
+| "바탕화면 파일 몇 개", "다운로드 폴더에 있는 파일 몇 개야" | 그 폴더의 크기와 파일 수 (보기만, 전에는 화면 읽기로 갔음). `python -m pytest tests/test_jarvis_more287.py` |
+| "거실 불 꺼줘 그리고 에어컨도", "에어컨 켜고 거실 불도", "음악 틀고 거실 불 어둡게" | 뒤 기기도 같은 일로, 두 가지로 나눠서 함 (전에는 기기 이름을 못 찾았거나 음악을 빼먹었음). `python -m pytest tests/test_jarvis_more288.py` |
+| "너 AI야?", "너 사람이야?", "오늘도 화이팅" | AI 비서 프로그램이라고 바로 말함, 응원에 답함 (전에는 언어 부품이 꺼져 있다고만 했음). `python -m pytest tests/test_jarvis_more289.py` |
+| "알람 7시랑 7시 10분", "내일 7시하고 7시 반에 알람", "모레 아침 알람" | 알람 두 개를 맞춤 (전에는 '랑'이라는 알람 하나), 시각이 없으면 몇 시냐고 물음. `python -m pytest tests/test_jarvis_more290.py` |
+| "데스크 오디오 꺼", "방송 화면 대기로 바꿔" | OBS 데스크톱 오디오 끄기, OBS 장면 바꾸기 (전에는 앱을 닫으려 했거나 화면을 읽었음). `python -m pytest tests/test_jarvis_more291.py` |
+| "방송 시작 알림 디코에", "치지직 공지 써", "다음 방송 언제야" | 올릴 말을 물음, 치지직 공지는 못 한다고 말함, 일정에서 방송 찾기 (전에는 디스코드 최근 글·최근 채팅·대화). `python -m pytest tests/test_jarvis_more292.py` |
+| "마크 키프인벤 켜", "마크 pvp 꺼", "마크 낮밤 고정", "마크 몹 스폰 꺼" | 게임 규칙 명령 (보내기 전에 물음, 1.21.11 부터 바뀐 규칙 이름: minecraft:keep_inventory 등). 전에는 앱을 열거나 닫으려 했음. `python -m pytest tests/test_jarvis_more293.py` |
+| "김팀장한테 메일 써 회의 늦어요" | 기억한 주소로 메일 보내기 (보내기 전에 물음, 전에는 안 읽은 메일을 보여 줬음). `python -m pytest tests/test_jarvis_more294.py` |
+| "유튜브 업로드", "썸네일 만들어", "클립 편집", "녹화 파일 어디" | 영상 올리기·편집은 못 한다고 말함 (전에는 대화), OBS 녹화 폴더 (전에는 '녹화' 이름 파일 찾기). `python -m pytest tests/test_jarvis_more295.py` |
+| "프린터 연결", "에어팟 연결", "마우스 감도", "키보드 언어 바꿔", "캡스락 꺼" | 윈도우 설정 화면만 엶 (Microsoft 문서 표의 주소), 잠금 키는 못 누른다고 말함 (전에는 대화거나 앱을 닫고 열려 했음). `python -m pytest tests/test_jarvis_more296.py` |
+| "방화벽 꺼", "백신 꺼줘", "바이러스 검사해", "vpn 켜", "공유기 재시작" | 보안 끄기는 하지 않음 (전에는 '방화벽' 앱을 닫으려 했음), 윈도우 보안·VPN 설정 화면만 엶, 공유기는 못 한다고 말함. `python -m pytest tests/test_jarvis_more297.py` |
+| "이모지", "돋보기", "내레이터 켜", "클립보드 기록", "모든 창 다시 열어", "화면 키보드" | 윈도우 단축키 (Microsoft 단축키 문서: Win+마침표, Win+더하기, Win+Ctrl+Enter, Win+V, Win+Shift+M, Win+U). 전에는 대화·앱 열기. `python -m pytest tests/test_jarvis_more298.py` |
+| "내일 출근길 날씨", "퇴근 시간 날씨", "빨래 해도 돼?" | 날씨 ('출근길'·'시간'을 지역으로 보지 않음, 전에는 지역으로 봤음). `python -m pytest tests/test_jarvis_more279.py` |
 | (모든 말) | 말 알아듣기 속도: 말 하나에 약 0.13초 → 약 0.001초 (파이썬 3.11 측정). 정규식 기억 칸(re._MAXCACHE)이 512개라 1,000개 넘는 정규식을 매번 다시 만들던 것. `python -m pytest tests/test_jarvis_more299.py` |
 | `python tests/tools/run_all.py` | 섞어 보기 도구를 모두 돌리고 틀린 것이 있는 도구만 표시함 (일부만 돌려서 다른 곳이 깨진 걸 놓친 적이 있어서 만듦) |
 | "자비스", "야", 빈 말, "ㅇㅇ", "ㅋㅋㅋ", "hello", "thanks" | 언어 부품 없이도 짧게 답함 (빈 말은 기록하지 않음) |

@@ -56,3 +56,9 @@ def test_chrome_history_downloads():
     assert r("방문 기록")["args"]["key"] == "ctrl+h"   # 크롬 도움말: 새 탭에서 방문 기록 페이지
     assert r("다운로드 목록")["args"]["key"] == "ctrl+j"
     assert r("방문 기록 지워")["intent"] == "notyet"   # 지우기는 하지 않음
+
+
+def test_weather_commute_words():
+    assert r("내일 출근길 날씨")["args"] == {"place": "", "day": 1}   # 전에는 '출근길'을 지역으로 봤음
+    assert r("퇴근 시간 날씨")["args"]["place"] == ""
+    assert r("빨래 해도 돼?")["intent"] == "weather"

@@ -84,6 +84,20 @@ def calculate(text: str) -> tuple[str, float | None] | None:
         if a > b:
             a, b = b, a
         return f"{a}+…+{b}", (a + b) * (b - a + 1) // 2
+    t_ = text.strip().rstrip("?.! ")
+    m = re.fullmatch(r"(?:평균\s*(?:내\s*줘|내줘|구해\S*|계산\S*)?\s*[:：]?\s*((?:-?\d+(?:\.\d+)?\s*[,\s]\s*)+-?\d+(?:\.\d+)?)|((?:-?\d+(?:\.\d+)?\s*[,\s]\s*)+-?\d+(?:\.\d+)?)\s*(?:의\s*)?평균\s*(?:은|이)?\s*(?:얼마\S*|몇\S*|뭐야|내\s*줘|내줘|구해\S*)?)", t_)
+    if m:   # '평균 3 5 7' (전에는 대화)
+        xs = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", m.group(1) or m.group(2))]
+        return f"({' + '.join(fmt(x) for x in xs)}) / {len(xs)}", sum(xs) / len(xs)
+    m = re.fullmatch(r"(?:팩토리얼\s*(\d{1,3})|(\d{1,3})\s*(?:팩토리얼|!))\s*(?:은|이)?\s*(?:얼마\S*|몇\S*|계산\S*)?", t_)
+    if m:   # '5 팩토리얼' (전에는 대화). 170 넘으면 너무 커서 하지 않음
+        n_ = int(m.group(1) or m.group(2))
+        return (f"{n_}!", float(math.factorial(n_))) if n_ <= 170 else (f"{n_}!", None)
+    m = re.fullmatch(r"(?:(-?\d+\.\d+)\s*(?:을|를)?\s*(반올림|올림|버림|내림)|(반올림|올림|버림|내림)\s*(-?\d+\.\d+))\s*(?:하면|해\s*줘|해줘|해)?\s*(?:얼마\S*|몇\S*)?", t_)
+    if m:   # '3.6 반올림' (전에는 대화): 소수점 첫째 자리에서
+        v_, how = float(m.group(1) or m.group(4)), (m.group(2) or m.group(3))
+        r_ = {"반올림": math.floor(v_ + 0.5), "올림": math.ceil(v_), "버림": math.trunc(v_), "내림": math.floor(v_)}[how]
+        return f"{fmt(v_)} {how}", float(r_)
     expr = to_expr(text)
     if expr is None:
         return None
@@ -121,6 +135,14 @@ def money(text: str) -> str | None:
             return None
         tip = w * p / 100
         return f"팁 {fmt(round(tip))}원이에요 ({fmt(w)}원의 {fmt(p)}%). 합치면 {fmt(round(w + tip))}원이에요."
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(%|퍼센트|프로)\s*(할인|세일|디씨|DC|dc|싸게|빼면|깎으면|깎아)", t)
+    if m and not re.search(r"(부가세|팁|봉사료)", t):   # '3만원 20% 할인하면' (전에는 대화)
+        p = float(m.group(1))
+        w = _won(re.sub(r"\d+(?:\.\d+)?\s*(%|퍼센트|프로)", " ", t))
+        if w is None or not 0 < p < 100:
+            return None
+        off = w * p / 100
+        return f"{fmt(p)}% 할인하면 {fmt(round(w - off))}원이에요 ({fmt(w)}원에서 {fmt(round(off))}원 할인)."
     if not re.search(r"(부가세|부가가치세|vat)", t, re.I):
         return None
     w = _won(t)

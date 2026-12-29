@@ -46,11 +46,17 @@ def counts(db, days: float = 7, now: float | None = None) -> Counter:
 
 
 def report(db, days: int = 7, top: int = 5) -> str:
-    c = counts(db, days)
+    if days == 1:   # '오늘': 오늘 0시부터 (하루 전부터가 아님)
+        from datetime import datetime
+
+        now = time.time()
+        c = counts(db, max(1.0, now - datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()) / 86400, now)
+    else:
+        c = counts(db, days)
     if not c:
-        return f"지난 {days}일 동안 시키신 일이 아직 없어요."
+        return "오늘은 시키신 일이 아직 없어요." if days == 1 else f"지난 {days}일 동안 시키신 일이 아직 없어요."
     total = sum(c.values())
-    lines = [f"지난 {days}일 동안 {total}번 말씀하셨고, 많이 시키신 순서예요:"]
+    lines = [f"{'오늘' if days == 1 else f'지난 {days}일 동안'} {total}번 말씀하셨고, 많이 시키신 순서예요:"]
     for i, (it, n) in enumerate(c.most_common(top), 1):
         lines.append(f"{i}. {label(it)} {n}번")
     return "\n".join(lines)

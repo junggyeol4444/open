@@ -5226,13 +5226,13 @@
  "15% 할인하면 3만원은": {
   "intent": "calc",
   "args": {
-   "op": "calc"
+   "op": "money"
   }
  },
  "3만원에서 15% 할인": {
   "intent": "calc",
   "args": {
-   "op": "calc"
+   "op": "money"
   }
  },
  "5달러 원화로": {
@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 592
+   "minutes": 583
   }
  },
  "10분 뒤에 메일 보내": {
@@ -7393,8 +7393,10 @@
   }
  },
  "너 이름 프라이데이로 바꿔": {
-  "intent": "chat",
-  "args": {}
+  "intent": "notyet",
+  "args": {
+   "say": "부르는 이름(호출어) 바꾸기는 아직 못 해요. 설정의 wake_words 값이지만, 다른 이름을 알아듣는지는 확인하지 못했어요. 아무것도 바꾸지 않았어요."
+  }
  },
  "글로만 대답해": {
   "intent": "notyet",
@@ -10508,7 +10510,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 592
+   "minutes": 583
   }
  },
  "컴퓨터 끄기 예약": {
@@ -11633,6 +11635,406 @@
   "intent": "notyet",
   "args": {
    "say": "디스코드 개인 메시지(DM)는 아직 못 보내요. 채널에 올리기('디스코드에 \"8시 방송\" 올려줘')만 할 수 있어요. 아무것도 보내지 않았어요."
+  }
+ },
+ "병원 어디": {
+  "intent": "search_web",
+  "args": {
+   "query": "근처 병원",
+   "site": "네이버"
+  }
+ },
+ "지금 문 연 약국": {
+  "intent": "search_web",
+  "args": {
+   "query": "문 연 약국",
+   "site": "네이버"
+  }
+ },
+ "서울역까지 얼마나 걸려": {
+  "intent": "search_web",
+  "args": {
+   "query": "서울역 가는 길",
+   "site": "네이버"
+  }
+ },
+ "내 위치": {
+  "intent": "notyet",
+  "args": {
+   "say": "지금 위치는 자비스가 몰라요 (위치 정보를 쓰지 않아요). 집 주소를 기억시켜 두셨다면 '우리 집 주소 뭐야'로 물어보세요."
+  }
+ },
+ "더 크게 말해": {
+  "intent": "notyet",
+  "args": {
+   "say": "제 목소리 크기만 따로 바꾸기는 아직 못 해요. 컴퓨터 소리 전체를 키우려면 '소리 키워'라고 해 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "조용히 말해": {
+  "intent": "notyet",
+  "args": {
+   "say": "제 목소리 크기만 따로 바꾸기는 아직 못 해요. 컴퓨터 소리 전체를 줄이려면 '소리 줄여'라고 해 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "이름 바꿔 프라이데이": {
+  "intent": "notyet",
+  "args": {
+   "say": "부르는 이름(호출어) 바꾸기는 아직 못 해요. 설정의 wake_words 값이지만, 다른 이름을 알아듣는지는 확인하지 못했어요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "내가 오늘 뭐 시켰어": {
+  "intent": "usage_stats",
+  "args": {
+   "days": 1
+  }
+ },
+ "오늘 몇 번 불렀어": {
+  "intent": "usage_stats",
+  "args": {
+   "days": 1
+  }
+ },
+ "3만원 20% 할인하면": {
+  "intent": "calc",
+  "args": {
+   "op": "money"
+  }
+ },
+ "평균 3 5 7": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "팩토리얼 5": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "반올림 3.6": {
+  "intent": "calc",
+  "args": {
+   "op": "calc"
+  }
+ },
+ "바탕화면 파일 몇 개": {
+  "intent": "files",
+  "args": {
+   "op": "dirsize",
+   "where": "바탕화면"
+  }
+ },
+ "다운로드 폴더에 있는 파일 몇 개야": {
+  "intent": "files",
+  "args": {
+   "op": "dirsize",
+   "where": "다운로드"
+  }
+ },
+ "거실 불 꺼줘 그리고 에어컨도": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불 꺼줘 그리고 에어컨도",
+   "action": "off",
+   "value": null
+  }
+ },
+ "에어컨 켜고 거실 불도": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨 켜고 거실 불도",
+   "action": "on",
+   "value": null
+  }
+ },
+ "음악 틀고 거실 불 어둡게": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "음악 틀고 거실 불",
+   "action": "brightness_step",
+   "value": -20
+  }
+ },
+ "너 AI야?": {
+  "intent": "chat",
+  "args": {}
+ },
+ "너 사람이야?": {
+  "intent": "chat",
+  "args": {}
+ },
+ "오늘도 화이팅": {
+  "intent": "chat",
+  "args": {}
+ },
+ "알람 7시랑 7시 10분": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "랑",
+   "text": "알람 7시랑 7시 10분"
+  }
+ },
+ "내일 7시하고 7시 반에 알람": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "하고",
+   "text": "내일 7시하고 7시 반에 알람"
+  }
+ },
+ "모레 아침 알람": {
+  "intent": "timer",
+  "args": {
+   "op": "add_at",
+   "label": "",
+   "text": "모레 아침 알람"
+  }
+ },
+ "데스크 오디오 꺼": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "데스크톱 오디오",
+   "want": "off"
+  }
+ },
+ "방송 화면 대기로 바꿔": {
+  "intent": "obs",
+  "args": {
+   "op": "scene",
+   "name": "대기"
+  }
+ },
+ "방송 시작 알림 디코에": {
+  "intent": "notyet",
+  "args": {
+   "say": "디스코드에 올릴 말을 같이 말씀해 주세요. 예: '디스코드에 \"지금 방송 켰어요\" 올려줘' (올리기 전에 물어봐요). 아무것도 올리지 않았어요."
+  }
+ },
+ "치지직 공지 써": {
+  "intent": "notyet",
+  "args": {
+   "say": "치지직 채팅 공지(고정) 등록은 아직 못 해요 (공식 문서에서 확인하지 못했어요). 채팅으로 보내려면 '방송 채팅에 ~ 보내'라고 해 주세요. 아무것도 보내지 않았어요."
+  }
+ },
+ "다음 방송 언제야": {
+  "intent": "calendar",
+  "args": {
+   "op": "find",
+   "word": "방송",
+   "text": "다음 방송 언제야"
+  }
+ },
+ "마크 키프인벤 켜": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamerule minecraft:keep_inventory true"
+  }
+ },
+ "마크 pvp 꺼": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamerule minecraft:pvp false"
+  }
+ },
+ "마크 낮밤 고정": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamerule minecraft:advance_time false"
+  }
+ },
+ "마크 몹 스폰 꺼": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamerule minecraft:spawn_mobs false"
+  }
+ },
+ "김팀장한테 메일 써 회의 늦어요": {
+  "intent": "mail",
+  "args": {
+   "op": "send",
+   "to": "",
+   "text": "김팀장한테 메일 써 회의 늦어요"
+  }
+ },
+ "유튜브 업로드": {
+  "intent": "notyet",
+  "args": {
+   "say": "영상 올리기·편집·썸네일·자막 만들기는 자비스가 아직 못 해요 (올리기는 공개되는 일이라 만들지 않았어요). 아무것도 하지 않았어요. 방송 중 장면 표시는 '클립 따줘'로 할 수 있어요."
+  }
+ },
+ "썸네일 만들어": {
+  "intent": "notyet",
+  "args": {
+   "say": "영상 올리기·편집·썸네일·자막 만들기는 자비스가 아직 못 해요 (올리기는 공개되는 일이라 만들지 않았어요). 아무것도 하지 않았어요. 방송 중 장면 표시는 '클립 따줘'로 할 수 있어요."
+  }
+ },
+ "클립 편집": {
+  "intent": "notyet",
+  "args": {
+   "say": "영상 올리기·편집·썸네일·자막 만들기는 자비스가 아직 못 해요 (올리기는 공개되는 일이라 만들지 않았어요). 아무것도 하지 않았어요. 방송 중 장면 표시는 '클립 따줘'로 할 수 있어요."
+  }
+ },
+ "녹화 파일 어디": {
+  "intent": "obs",
+  "args": {
+   "op": "record_dir"
+  }
+ },
+ "프린터 연결": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "printers",
+   "said": "프린터"
+  }
+ },
+ "에어팟 연결": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "bluetooth",
+   "said": "블루투스"
+  }
+ },
+ "마우스 감도": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "mousetouchpad",
+   "said": "마우스"
+  }
+ },
+ "키보드 언어 바꿔": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "regionlanguage",
+   "said": "언어"
+  }
+ },
+ "캡스락 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "Caps Lock·Num Lock·한/영 같은 키는 아직 대신 눌러 드리지 못해요. 키보드에서 직접 눌러 주세요. 아무것도 하지 않았어요."
+  }
+ },
+ "방화벽 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "방화벽·백신 끄기는 자비스가 하지 않아요 (컴퓨터 보안을 낮추는 일이라서요). 아무것도 바꾸지 않았어요."
+  }
+ },
+ "백신 꺼줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "방화벽·백신 끄기는 자비스가 하지 않아요 (컴퓨터 보안을 낮추는 일이라서요). 아무것도 바꾸지 않았어요."
+  }
+ },
+ "바이러스 검사해": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "windowsdefender",
+   "said": "Windows 보안"
+  }
+ },
+ "vpn 켜": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "network-vpn",
+   "said": "VPN"
+  }
+ },
+ "공유기 재시작": {
+  "intent": "notyet",
+  "args": {
+   "say": "공유기 다시 켜기는 자비스가 못 해요 (연결해 둔 곳이 없어요). 공유기 전원을 직접 껐다 켜 주세요. 인터넷 상태는 '인터넷 돼?'로 볼 수 있어요."
+  }
+ },
+ "이모지": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+oem_period",
+   "label": "이모지 창",
+   "app": ""
+  }
+ },
+ "돋보기": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+oem_plus",
+   "label": "돋보기",
+   "app": ""
+  }
+ },
+ "내레이터 켜": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+ctrl+enter",
+   "label": "내레이터",
+   "app": ""
+  }
+ },
+ "클립보드 기록": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+v",
+   "label": "클립보드 기록",
+   "app": ""
+  }
+ },
+ "모든 창 다시 열어": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+shift+m",
+   "label": "최소화한 창 되돌리기",
+   "app": ""
+  }
+ },
+ "화면 키보드": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+u",
+   "label": "접근성 설정",
+   "app": ""
+  }
+ },
+ "내일 출근길 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 1
+  }
+ },
+ "퇴근 시간 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "빨래 해도 돼?": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
   }
  },
  "자비스": {

@@ -138,6 +138,8 @@ def _small_talk(text: str) -> str:
         (r"^(나\s*)?(잘게|잔다|자러\s*간다|이제\s*잘게)$", "안녕히 주무세요, 정결 님."),
         (r"^(수고했어|수고해|고생했어)", "정결 님도 수고하셨어요."),
         (r"^(너\s*)?(몇\s*살|나이가?\s*(어떻게|몇))", "저는 나이가 없어요. 정결 님 PC에서 돌아가는 프로그램이에요."),
+        (r"^(너|넌|자비스)?\s*(는|은)?\s*(ai|AI|에이아이|인공\s*지능|로봇|기계|사람|인간|프로그램)\s*(이야|야|이에요|예요|맞아|이지|지|인가|임)?\s*[?？]?$", "저는 AI 비서 프로그램이에요. 사람이 아니에요. 정결 님 PC에서 돌아가요."),   # '너 AI야?' (전에는 언어 부품이 꺼져 있다고만 했음)
+        (r"^(오늘도|오늘|내일도|우리)?\s*(화이팅|파이팅|힘내자|아자\s*아자)\s*[!~.]*$", "화이팅이에요, 정결 님."),
         (r"^(사랑해|좋아해)$", "고마워요. 정결 님을 돕는 게 제 일이에요."),
         (r"^(심심해|심심하다)$", "'오늘 뉴스 알려줘'나 '유튜브에서 ~ 찾아줘'처럼 시켜 보세요. 이야기 상대는 언어 부품(Ollama)이 켜져 있어야 할 수 있어요."),
         (r"^(농담\s*(해\s*줘|해줘|좀|하나)|재밌는\s*얘기\s*해\s*줘)", "농담을 지어내려면 언어 부품(Ollama)이 켜져 있어야 해요."),
@@ -2041,7 +2043,7 @@ class Thinker:
             if True:   # '거기에 ~', '김팀장한테 ~ 보내줘': 받는 곳을 가리키는 앞말은 본문이 아님 (전에는 새 메일 본문에 '김팀장한테'가 들어갔음)
                 t = re_.sub(r"^\s*(?:(?:빨리|얼른|지금|바로|자비스|좀|어서)\s+)*((거기|그거|그\s*메일|이\s*메일|방금\s*메일|아까\s*메일|그\s*사람|그분)\s*(에|에게|한테|으로|로)?|\S{1,10}?\s*(님|씨)?\s*(한테|에게|께))\s*", " ", t)
             t = re_.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+\s*(으로|로|에게|한테)?", " ", t)
-            t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(좀\s*)?(보내\S*|써\s*줘|작성\S*)", " ", t)
+            t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(좀\s*)?(보내\S*|써\s*줘|작성\S*|써(?=\s|$))", " ", t)
             t = re_.sub(r"^\s*(메일|이메일)\s*(로|으로)\s+", " ", t)   # '김팀장한테 메일로 ~ 라고 보내'의 '메일로'    # '메일 좀 보내줘'도 (전에는 '메일 좀 보내줘'가 제목에 들어갔음)
             t = re_.sub(r"\s*(을|를)?\s*(보내\s*줘|보내줘|보내\s*주세요|전송해\S*|보내)\s*$", " ", t)   # '주소로 회의록 보내줘'의 '보내줘'
             t = re_.sub(r"(메일|이메일)\s*(에|에게)?\s*(?=(답장|회신))", " ", t)   # '메일 답장해 알겠습니다' (전에는 본문이 '메일 알겠습니다')
@@ -3259,7 +3261,7 @@ class Thinker:
                             "nightlight", "privacy-microphone", "privacy-webcam", "powersleep", "defaultapps", "storagesense",
                             "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage",
                             "network-airplanemode", "network-mobilehotspot", "lockscreen", "batterysaver", "apps-volume", "sound-devices",
-                            "startupapps", "windowsupdate-optionalupdates"):   # Microsoft 문서 'Launch the Windows Settings app' 표에 있는 주소
+                            "startupapps", "windowsupdate-optionalupdates", "printers", "windowsdefender", "network-vpn"):   # Microsoft 문서 'Launch the Windows Settings app' 표에 있는 주소
                 return Outcome(False, "어느 설정 화면인지 모르겠어요.")
             if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")

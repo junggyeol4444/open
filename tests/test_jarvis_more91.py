@@ -15,8 +15,8 @@ def test_routes():
     assert r("그 파일 열어줘")["args"] == {"op": "open", "number": 0}
     for t in ("새 폴더 만들어", "파일 이름 바꿔", "파일 옮겨줘", "파일 복사해"):
         assert r(t)["intent"] == "notyet", t
-    for t in ("거실 불 이름 바꿔 큰불로", "너 이름 바꿔"):
-        assert r(t)["intent"] != "notyet", t
+    assert r("거실 불 이름 바꿔 큰불로")["intent"] != "notyet"
+    assert "파일" not in str(r("너 이름 바꿔")["args"].get("say", ""))   # 282묶음부터 '너 이름 바꿔'는 호출어 바꾸기를 못 한다고 말함 (파일 이름 거절이 아님)
 
 
 def test_desktop_organize_keeps_shortcuts(cfg, tmp_path):

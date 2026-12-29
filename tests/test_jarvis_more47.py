@@ -122,7 +122,7 @@ def test_zoom_keys(cfg):
 def test_control_vk_keys():
     from jarvis.parts.control import _VK
 
-    assert _VK == {"oem_plus": 0xBB, "oem_minus": 0xBD}
+    assert _VK == {"oem_plus": 0xBB, "oem_minus": 0xBD, "oem_period": 0xBE}   # 280묶음: 이모지 창 Win+마침표
 
 
 def test_today_talk_shows_records(cfg):

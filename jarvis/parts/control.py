@@ -45,7 +45,7 @@ def find_start_menu(name: str) -> str | None:
     part = [p for p in links if key in re.sub(r"\s+", "", p.stem).lower() and not re.search(r"(uninstall|제거|삭제|readme|도움말|help)", p.stem, re.I)]
     return str(part[0]) if len(part) == 1 else None
 
-_VK = {"oem_plus": 0xBB, "oem_minus": 0xBD}
+_VK = {"oem_plus": 0xBB, "oem_minus": 0xBD, "oem_period": 0xBE}   # Microsoft 가상 키 코드 표: VK_OEM_PERIOD 0xBE
 _KEY_ALIASES = {"엔터": "enter", "탭": "tab", "esc": "esc", "escape": "esc", "스페이스": "space",
                 "백스페이스": "backspace", "delete": "delete", "control": "ctrl", "컨트롤": "ctrl",
                 "알트": "alt", "시프트": "shift", "윈도우": "cmd", "win": "cmd",
