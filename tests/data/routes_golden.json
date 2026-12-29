@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 561
+   "minutes": 436
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 561
+   "minutes": 436
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12161,6 +12161,24 @@
    "value": null,
    "at_ts": 1798884000,
    "command": "에어컨 켜"
+  }
+ },
+ "소리 꺼져 있어?": {
+  "intent": "system",
+  "args": {
+   "op": "volume_get"
+  }
+ },
+ "볼륨 몇이야": {
+  "intent": "system",
+  "args": {
+   "op": "volume_get"
+  }
+ },
+ "소리 안 나와": {
+  "intent": "system",
+  "args": {
+   "op": "volume_get"
   }
  },
  "자비스": {

@@ -631,6 +631,7 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 | "내일 할 일 보여줘", "2번 할 일 내일로", "지운 할 일 보여줘", "할 일 몇 개 끝냈어" | 기한이 내일인 것만, 기한 바꾸기, 뺀 일 목록, 끝낸 일 (전에는 남은 일 전부·목록만·대화). `python -m pytest tests/test_jarvis_more302.py` |
 | "기억 검색 생일", "엄마 관련 기억", "기억 몇 개야" | 기억 보기 (그 말이 든 기억만, 전에는 대화). `python -m pytest tests/test_jarvis_more303.py` |
 | "평일 아침 7시에 커튼 열어", "주말 10시에 에어컨 켜", "이번 토요일 10시에 에어컨 켜" | 평일마다 예약 (전에는 그 말 전체를 기기 이름으로 봤음), 한 번인지 주말마다인지 물음, 그 토요일에 한 번 (전에는 '이번 에어컨'). tests/tools/device_time_leak_sweep.py 2310개: 전 450개 → 0개. `python -m pytest tests/test_jarvis_more304.py` |
+| "소리 꺼져 있어?", "볼륨 몇이야", "소리 안 나와" | 소리 크기와 음소거 여부만 봄 (전에는 '소리 꺼져 있어?'가 음소거를 했음). 윈도우 IAudioEndpointVolume::GetMasterVolumeLevelScalar·GetMute. `python -m pytest tests/test_jarvis_more305.py` |
 | (모든 말) | 말 알아듣기 속도: 말 하나에 약 0.13초 → 약 0.001초 (파이썬 3.11 측정). 정규식 기억 칸(re._MAXCACHE)이 512개라 1,000개 넘는 정규식을 매번 다시 만들던 것. `python -m pytest tests/test_jarvis_more299.py` |
 | `python tests/tools/run_all.py` | 섞어 보기 도구를 모두 돌리고 틀린 것이 있는 도구만 표시함 (일부만 돌려서 다른 곳이 깨진 걸 놓친 적이 있어서 만듦) |
 | "자비스", "야", 빈 말, "ㅇㅇ", "ㅋㅋㅋ", "hello", "thanks" | 언어 부품 없이도 짧게 답함 (빈 말은 기록하지 않음) |

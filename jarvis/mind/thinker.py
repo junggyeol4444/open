@@ -3370,6 +3370,15 @@ class Thinker:
             return Outcome(True, f"유튜브에서 '{q}' 검색 결과를 열었어요. 원하는 걸 골라 주세요 (자동으로 틀지는 않아요).")
         if op == "brightness":
             return self._screen_brightness(a)
+        if op == "volume_get":   # '볼륨 몇이야', '소리 꺼져 있어?': 보기만 (전에는 '소리 꺼져 있어?'가 음소거를 했음)
+            try:
+                got = sysm.get_volume()
+            except Exception as e:
+                return Outcome(False, f"소리 크기를 읽지 못했어요: {e}")
+            if got is None:
+                return Outcome(False, "소리 크기는 윈도우에서 pycaw 가 있어야 볼 수 있어요.")
+            lv, muted = got
+            return Outcome(True, f"지금 소리는 {round(lv * 100)}%예요" + (" (음소거 중이에요. 풀려면 '음소거 풀어')." if muted else "."))
         try:
             if op in ("volume_up", "volume_down"):
                 pct = max(2, min(100, int(a.get("amount", 10) or 10)))

@@ -303,6 +303,14 @@ def set_volume(level: float):
     return True
 
 
+def get_volume():
+    """(0.0~1.0, 음소거 여부). IAudioEndpointVolume::GetMasterVolumeLevelScalar·GetMute (Microsoft 문서). pycaw 가 없으면 None."""
+    ev = _endpoint()
+    if ev is None:
+        return None
+    return float(ev.GetMasterVolumeLevelScalar()), bool(ev.GetMute())
+
+
 def set_mute(on: bool):
     ev = _endpoint()
     if ev is None:

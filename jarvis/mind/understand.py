@@ -337,6 +337,9 @@ def system_args(t: str) -> dict | None:
         return {"op": "specs"}
     if _SYS_STATUS.search(t):
         return {"op": "status"}
+    if re.fullmatch(r"(지금\s*)?(볼륨|소리|음량)\s*(은|이|가)?\s*(지금\s*)?(몇|몇\s*이야|몇이야|몇\s*퍼\S*|얼마\S*|어느\s*정도\S*|크기\s*\S*)?|(지금\s*)?(소리|볼륨|스피커)\s*(이|가)?\s*(꺼져|음소거\s*돼|음소거\s*되어|음소거된\s*거|안\s*나와)\s*(있어|있나|있니|있어요|있는\s*거야)?\s*\S*|음소거\s*(중|상태)\S*", t.strip().rstrip("?？ ")) \
+            and (re.search(r"[?？]|몇|얼마|어느|있어|있나|있니|상태|중|거야|크기|안\s*나와", t) or re.fullmatch(r"\s*지금\s*(볼륨|소리|음량)\s*", t)):
+        return {"op": "volume_get"}   # '볼륨 몇이야', '소리 꺼져 있어?' (전에는 대화거나 음소거를 했음)
     if _VOL.search(t):
         m = re.search(r"(\d{1,3})\s*(%|퍼센트|프로|칸)?", t)
         n = int(m.group(1)) if m else (5 if re.search(r"(조금|살짝|약간|쪼금|아주\s*조금)", t) else 20 if re.search(r"(많이|확|팍|훨씬|크게\s*확)", t) else 10)   # '볼륨 조금 올려' 5, '많이 줄여' 20 (전에는 모두 10)
