@@ -553,7 +553,16 @@ def todo_args(t: str) -> dict:
         what = re.sub(r"^\s*(추가|넣어|등록)\S*\s+", "", what)   # '할 일 추가 장보기' -> '장보기'
         what = re.sub(r"^\s*[:：]\s*|\s*[:：]\s*$", "", what.strip())
         return {"op": "add", "text": what.strip(" .,:") }
-    return {"op": "list", "all": bool(re.search(r"(끝낸|한\s*일|지난)", t))}
+    mv2 = re.fullmatch(r"\s*(?:할\s*일\s*)?(\d+)\s*번\s*(?:할\s*일\s*)?(?:을|를|은|는)?\s*((?:이번\s*주\s*|다음\s*주\s*)?(?:[월화수목금토일]요일|오늘|내일|모레))\s*(?:로|으로)\s*(?:미뤄|옮겨|바꿔|넘겨|해)?\S*\s*", t)
+    if mv2:   # '2번 할 일 내일로' (전에는 목록만 보여 줬음): 기한을 그날로
+        return {"op": "set_due", "number": int(mv2.group(1)), "name": "", "when": mv2.group(2).strip()}
+    if re.search(r"(지운|뺀|삭제한|취소한)\s*(할\s*일|거|것|일)", t):
+        return {"op": "list", "all": False, "dropped": True}   # '지운 할 일 보여줘': 뺀 일 (지우지 않고 남겨 둔 것)
+    dy = re.match(r"^\s*(내일|모레)\s*(까지\s*)?(할\s*일|해야\s*할\s*(일|것|거))", t)   # '오늘 할 일'은 남은 일 전부 그대로
+    out_ = {"op": "list", "all": bool(re.search(r"(끝낸|한\s*일|지난|완료한|완료된|끝냈|다\s*한)", t))}
+    if dy and not out_["all"]:
+        out_["day"] = dy.group(1)   # '내일 할 일 보여줘': 기한이 그날인 것 (전에는 남은 일 전부)
+    return out_
 
 
 _OBS_SRC = re.compile(r"^\s*(?:obs|OBS|오비에스)?\s*(?:소스\s*)?(?P<src>(?:웹\s*)?캠|카메라|웹캠|얼굴\s*캠|캠\s*화면|[^\s]{1,12}\s*소스)\s*(?:을|를|좀)?\s*(?:좀\s*)?(?P<v>꺼|꺼\s*줘|꺼줘|켜|켜\s*줘|켜줘|가려|가려\s*줘|숨겨|숨겨\s*줘|보여\s*줘|보여줘|보이게\s*해\S*|띄워\S*)\s*[.!~]*\s*$"
@@ -1218,7 +1227,7 @@ def at_time(t: str, now=None):
     if h > 24 or mi > 59:
         return None
     base = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days={"오늘": 0, "내일": 1, "낼": 1, "모레": 2}.get(day, 0))
-    wd_ = re.search(r"(이번\s*주|다음\s*주|담주|다다음\s*주)?\s*([월화수목금토일])요일\s*(?:에|날)?\s*", t[:m.start()] + " ")
+    wd_ = re.search(r"(이번\s*주|다음\s*주|담주|다다음\s*주|이번|다음|오는)?\s*([월화수목금토일])요일\s*(?:에|날)?\s*", t[:m.start()] + " ")   # '이번 토요일'의 '이번'도 같이 뗌 (전에는 '이번 에어컨'이 됐음)
     md_ = re.search(r"(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(?:에|날)?\s*", t[:m.start()] + " ")
     if not day and (wd_ or md_):   # '금요일 8시에 불 꺼', '1월 3일 8시에': 그날 (전에는 날을 버리고 오늘 저녁으로 잡았음)
         today0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -1235,7 +1244,7 @@ def at_time(t: str, now=None):
             wk = "월화수목금토일".index(wd_.group(2))
             ahead = (wk - now.weekday()) % 7
             pre = re.sub(r"\s+", "", wd_.group(1) or "")
-            if pre in ("다음주", "담주"):
+            if pre in ("다음주", "담주") or (pre == "다음" and ahead == 0):   # '다음 월요일'(오늘이 월요일이면 다음 주)
                 ahead = (wk - now.weekday()) + 7
             elif pre == "다다음주":
                 ahead = (wk - now.weekday()) + 14
@@ -2124,6 +2133,13 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     sw_ = re.fullmatch(r"\s*(?:방송|obs|OBS)\s*(?:화면|장면|씬)\s*(?:을|를)?\s*(.{1,12}?)\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|전환|넘겨|돌려|해)?\S*\s*", t)
     if sw_ and not re.search(r"(꺼|켜|크게|작게|밝게|어둡게|전체|오른쪽|왼쪽|반)", sw_.group(1)):
         t = f"obs 장면 {sw_.group(1).strip()}으로"   # '방송 화면 대기로 바꿔' (전에는 화면 읽기)
+    t = re.sub(r"^\s*(카운트\s*다운|카운트)\s+((?:\d{1,3}\s*(?:시간|분|초)\s*){1,3})(시작|해\s*줘|해줘|해)?\s*$", r"\2 타이머", t)   # '카운트다운 10초' = '10초 타이머' (전에는 대화)
+    if re.fullmatch(r"\s*(타이머|알람)\s*(이름|제목)\s*(을|를)?\s*\S{1,10}\s*(으로|로)?\s*(바꿔|해|붙여)?\S*\s*", t) and not _inner:
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"say": "맞춘 타이머 이름 바꾸기는 아직 못 해요. 처음부터 '라면 타이머 3분'처럼 이름을 붙여 맞춰 주세요. 아무것도 바꾸지 않았어요."}}   # '타이머 이름 라면' (전에는 '이름 라면' 알람을 맞추려 했음)
+    if re.match(r"^\s*(주말|토\s*일)\s*(에|에는|엔)?\s*(오전|오후|아침|저녁|밤|낮|새벽)?\s*\d{1,2}\s*시", t) and re.search(r"(켜|꺼|끄|열어|닫아|잠가|틀어|돌려|올려|내려)\S*\s*$", t) and not _inner:
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"say": "이번 주말 한 번인지, 주말마다인지 말씀해 주세요. 예: '이번 토요일 10시에 에어컨 켜', '주말마다 10시에 에어컨 켜'. 아직 아무것도 맞추지 않았어요."}}   # '주말 10시에 에어컨 켜' (전에는 '주말 에어컨'을 오늘 10시에 켜려 했음)
     mo_ = re.match(r"^(메모장|노트패드|notepad|워드패드)\s*(?:에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어|쳐|타이핑)\S*$", t.strip(), re.I)
     if mo_ and not _inner:   # '메모장에 오늘 할 일 써줘' (전에는 '오늘 할 일' 목록을 보여 줬음): 열고 그 창에 씀
         return {"intent": "act", "goal": t, "topic": topic_of(t), "feedback": 0,
@@ -2566,6 +2582,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     m = re.search(r"^(.+?)\s*(에\s*대한\s*|관련\s*)?기억\s*(을|를|은|는)?\s*[\"'“‘]?(.+?)[\"'”’]?\s*(으로|로|라고)\s*(고쳐|바꿔|수정)", t)
     if m and not re.search(r"(메일|일정|파일)", m.group(1)):
         out.update(intent="memory_fix", args={"query": m.group(1).strip(" ,."), "text": m.group(4).strip()})
+        return out
+    mq_ = re.fullmatch(r"\s*(?:기억\s*(?:에서\s*)?(?:검색|찾아\S*)\s+(.{1,15})|(.{1,15}?)\s*(?:관련|에\s*대한)\s*기억\S*|기억(?:한\s*거|한\s*것|이)?\s*(몇\s*개\S*|얼마나\s*있\S*))\s*", t.strip().rstrip("? "))
+    if mq_ and not re.search(r"^(나|저|정결)", (mq_.group(1) or mq_.group(2) or "").strip()):   # '기억 검색 생일', '엄마 관련 기억', '기억 몇 개야' (전에는 대화)
+        out.update(intent="memory_view", args={"query": (mq_.group(1) or mq_.group(2) or "").strip(), "fixed": False})
         return out
     if re.search(r"((나|저|정결)\S*\s*(에\s*대해서?|에\s*관해서?|관련)\s*(뭐|뭘|무엇|어떤\s*걸|어떤\s*거|얼마나)?\s*(기억|알고|아는)"
                  r"|기억(하는|한|하고\s*있는)\s*(거|것|게)\s*(보여|알려|뭐|다)|기억\s*(목록|리스트)|고친\s*기억|(관련|에\s*대한)\s*기억\s*(보여|알려|있어|뭐))", t):

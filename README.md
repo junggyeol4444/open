@@ -627,6 +627,10 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 | "이모지", "돋보기", "내레이터 켜", "클립보드 기록", "모든 창 다시 열어", "화면 키보드" | 윈도우 단축키 (Microsoft 단축키 문서: Win+마침표, Win+더하기, Win+Ctrl+Enter, Win+V, Win+Shift+M, Win+U). 전에는 대화·앱 열기. `python -m pytest tests/test_jarvis_more298.py` |
 | "내일 출근길 날씨", "퇴근 시간 날씨", "빨래 해도 돼?" | 날씨 ('출근길'·'시간'을 지역으로 보지 않음, 전에는 지역으로 봤음). `python -m pytest tests/test_jarvis_more279.py` |
 | "안녕하세요 라고 써줘", "안녕하세요 입력해", "메모장에 오늘 할 일 써줘", "여기 클릭", "더 올려"(에어컨 1도 올린 뒤) | 앞 창에 글 입력 (비밀번호는 안 함), 메모장에 씀 (전에는 할 일 목록), 마우스 자리 클릭, 같은 만큼 한 번 더 (전에는 '에어컨 더 올려'로 바꿔 에어컨을 켰음). `python -m pytest tests/test_jarvis_more300.py` |
+| "카운트다운 10초", "타이머 이름 라면" | 10초 타이머 (전에는 대화), 맞춘 타이머 이름 바꾸기는 못 한다고 말함 (전에는 '이름 라면' 알람을 맞추려 했음). `python -m pytest tests/test_jarvis_more301.py` |
+| "내일 할 일 보여줘", "2번 할 일 내일로", "지운 할 일 보여줘", "할 일 몇 개 끝냈어" | 기한이 내일인 것만, 기한 바꾸기, 뺀 일 목록, 끝낸 일 (전에는 남은 일 전부·목록만·대화). `python -m pytest tests/test_jarvis_more302.py` |
+| "기억 검색 생일", "엄마 관련 기억", "기억 몇 개야" | 기억 보기 (그 말이 든 기억만, 전에는 대화). `python -m pytest tests/test_jarvis_more303.py` |
+| "평일 아침 7시에 커튼 열어", "주말 10시에 에어컨 켜", "이번 토요일 10시에 에어컨 켜" | 평일마다 예약 (전에는 그 말 전체를 기기 이름으로 봤음), 한 번인지 주말마다인지 물음, 그 토요일에 한 번 (전에는 '이번 에어컨'). tests/tools/device_time_leak_sweep.py 2310개: 전 450개 → 0개. `python -m pytest tests/test_jarvis_more304.py` |
 | (모든 말) | 말 알아듣기 속도: 말 하나에 약 0.13초 → 약 0.001초 (파이썬 3.11 측정). 정규식 기억 칸(re._MAXCACHE)이 512개라 1,000개 넘는 정규식을 매번 다시 만들던 것. `python -m pytest tests/test_jarvis_more299.py` |
 | `python tests/tools/run_all.py` | 섞어 보기 도구를 모두 돌리고 틀린 것이 있는 도구만 표시함 (일부만 돌려서 다른 곳이 깨진 걸 놓친 적이 있어서 만듦) |
 | "자비스", "야", 빈 말, "ㅇㅇ", "ㅋㅋㅋ", "hello", "thanks" | 언어 부품 없이도 짧게 답함 (빈 말은 기록하지 않음) |

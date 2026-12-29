@@ -6163,6 +6163,15 @@ class Thinker:
             return Outcome(True, (f"수고하셨어요. '{txt}' 끝낸 걸로 표시했어요." if op == "done" else f"'{txt}'를 할 일에서 뺐어요 (기록은 남겨 둬요)."))
         if a.get("all"):
             return Outcome(True, self._todo_text(self.memory.todos(1)[-20:], "끝낸 일"))
+        if a.get("dropped"):   # '지운 할 일 보여줘': 뺀 일 (지우지 않고 남겨 둔 것)
+            return Outcome(True, self._todo_text(self.memory.todos(2)[-20:], "뺀 할 일"))
+        if a.get("day") in ("오늘", "내일", "모레"):   # '내일 할 일': 기한이 그날인 것만, 기한 없는 일은 개수만 알려 줌
+            base = dt_.now().replace(hour=0, minute=0, second=0, microsecond=0) + __import__("datetime").timedelta(days={"오늘": 0, "내일": 1, "모레": 2}[a["day"]])
+            lo_, hi_ = base.timestamp(), base.timestamp() + 86400
+            rows = self.memory.todos()
+            pick = [r for r in rows if r[2] and lo_ <= r[2] < hi_]
+            free = len([r for r in rows if not r[2]])
+            return Outcome(True, self._todo_text(pick, f"{a['day']}까지인 할 일") + (f"\n(기한 없는 할 일 {free}개는 '할 일 보여줘'로 볼 수 있어요)" if free else ""))
         if a.get("word"):   # '장보기 목록': 그 말이 든 할 일만
             w = str(a["word"])
             return Outcome(True, self._todo_text([r for r in self.memory.todos() if w in str(r[1])], f"'{w}' 할 일"))

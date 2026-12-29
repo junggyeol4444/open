@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 574
+   "minutes": 561
   }
  },
  "10분 뒤에 메일 보내": {
@@ -6001,7 +6001,8 @@
   "intent": "todo",
   "args": {
    "op": "list",
-   "all": false
+   "all": false,
+   "day": "내일"
   }
  },
  "1번 끝": {
@@ -10510,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 574
+   "minutes": 561
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12069,6 +12070,98 @@
  "더 올려": {
   "intent": "chat",
   "args": {}
+ },
+ "카운트다운 10초": {
+  "intent": "timer",
+  "args": {
+   "op": "add",
+   "seconds": 10,
+   "label": ""
+  }
+ },
+ "타이머 이름 라면": {
+  "intent": "notyet",
+  "args": {
+   "say": "맞춘 타이머 이름 바꾸기는 아직 못 해요. 처음부터 '라면 타이머 3분'처럼 이름을 붙여 맞춰 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "내일 할 일 보여줘": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false,
+   "day": "내일"
+  }
+ },
+ "2번 할 일 내일로": {
+  "intent": "todo",
+  "args": {
+   "op": "set_due",
+   "number": 2,
+   "name": "",
+   "when": "내일"
+  }
+ },
+ "지운 할 일 보여줘": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false,
+   "dropped": true
+  }
+ },
+ "할 일 몇 개 끝냈어": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": true
+  }
+ },
+ "기억 검색 생일": {
+  "intent": "memory_view",
+  "args": {
+   "query": "생일",
+   "fixed": false
+  }
+ },
+ "엄마 관련 기억": {
+  "intent": "memory_view",
+  "args": {
+   "query": "엄마",
+   "fixed": false
+  }
+ },
+ "기억 몇 개야": {
+  "intent": "memory_view",
+  "args": {
+   "query": "",
+   "fixed": false
+  }
+ },
+ "평일 아침 7시에 커튼 열어": {
+  "intent": "schedule",
+  "args": {
+   "every": "weekdays:07:00",
+   "text": "커튼 열어",
+   "kind": "task"
+  }
+ },
+ "주말 10시에 에어컨 켜": {
+  "intent": "notyet",
+  "args": {
+   "say": "이번 주말 한 번인지, 주말마다인지 말씀해 주세요. 예: '이번 토요일 10시에 에어컨 켜', '주말마다 10시에 에어컨 켜'. 아직 아무것도 맞추지 않았어요."
+  }
+ },
+ "이번 토요일 10시에 에어컨 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null,
+   "at_ts": 1798884000,
+   "command": "에어컨 켜"
+  }
  },
  "자비스": {
   "intent": "chat",

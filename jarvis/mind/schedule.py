@@ -57,7 +57,7 @@ def parse(text: str) -> dict | None:
         w = _WEEKLY.search(t)
         d = _DAILY.search(t)
         wd = _WEEKDAYS.search(t)
-        if wd and not re.search(r"(알려|깨워|줘|해|켜|꺼|틀어|실행|보내|돌려|알람|알림|모닝콜)", t):
+        if wd and not re.search(r"(알려|깨워|줘|해|켜|꺼|틀어|실행|보내|돌려|알람|알림|모닝콜|열어|닫아|잠가|올려|내려)", t):
             wd = None   # '평일 22시쯤 보통 OBS 를 켬' 같은 기록 말은 예약이 아님
         tm = _TIME.search(t)
         default_time = False
