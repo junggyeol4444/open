@@ -288,6 +288,12 @@ class Thinker:
                 hits = [e for e in self.last_elements if key and key in str(e.name).replace(" ", "").lower()]
                 if len(hits) == 1:
                     return {**u, "intent": "act", "args": {"op": "click_named", "name": m.group(1).strip()}}
+        if u["intent"] == "chat":   # '5분만 더': 방금(10분 안) 알림이 울렸을 때만 그 알림을 미룸 (전에는 대화로 갔음)
+            sn = re.fullmatch(r"(?:(\d{1,2})\s*분|(조금|좀|쪼금|잠깐))\s*만\s*(더)?\s*(잘게|자자|잘래|잘\s*거야|더\s*잘게|미뤄\s*줘|미뤄줘|있다가)?\s*",
+                              re.sub(r"[.!~?…]+$", "", text.strip()))
+            last = getattr(self.memory, "last_fired", None)
+            if sn and last and time.time() - last[1] <= 600:
+                return {**u, "intent": "snooze", "args": {"minutes": int(sn.group(1)) if sn.group(1) else 5}}
         if u["intent"] == "chat":   # '장보기 다 했어', '계란 샀어', '보고서 다 썼어': 남은 할 일 이름과 하나만 맞으면 끝낸 걸로
             mn = re.fullmatch(r"(\d{1,2})\s*번\s*(은|도)?\s*(끝|끝냈어|끝났어|했어|다\s*했어|완료|완료했어|체크|지워|지워줘|빼|빼줘)", text.strip().rstrip(".!? "))
             if mn and time.time() - getattr(self, "last_todos_time", 0.0) < 600 \
@@ -301,6 +307,12 @@ class Thinker:
                     rows = rows[:1]   # 같은 이름이 두 줄이면 먼저 넣은 것
                 if len(rows) == 1:
                     return {**u, "intent": "todo", "args": {"op": "done_id", "id": rows[0][0], "text": rows[0][1]}}
+            m = re.fullmatch(r"(.{1,30}?)\s*(은|는|을|를)?\s*(지워|지워줘|빼|빼줘|빼 줘|지워 줘)", text.strip().rstrip(".!? "))
+            if m and m.group(1).strip():   # '빨래 지워': 남은 할 일 이름과 하나만 맞으면 '뺀 일'로 (지우지 않음, 전에는 대화로 갔음)
+                key = m.group(1).strip().replace(" ", "")
+                rows = [r for r in self.memory.todos() if key in str(r[1]).replace(" ", "")]
+                if len(rows) == 1:
+                    return {**u, "intent": "todo", "args": {"op": "drop_name", "name": m.group(1).strip()}}
             m = re.match(r"^(.{1,30}?)\s*(은|는|을|를)?\s*((?:오늘|내일|모레|이번\s*주|다음\s*주)?\s*(?:[월화수목금토일]요일|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일))\s*까지\S*$", text.strip())
             if m:   # '보고서 쓰기 내일까지': 그 이름 할 일이 하나면 기한
                 key = m.group(1).strip().replace(" ", "")
@@ -2778,6 +2790,7 @@ class Thinker:
                             "temperature": (f"온도 {value}도", f"온도를 {value}도로 맞췄어요"),
                             "volume_up": ("소리 키우기", "소리를 키웠어요"), "volume_down": ("소리 줄이기", "소리를 줄였어요"),
                             "oscillate": ("회전 켜기" if value else "회전 멈추기", "회전을 켰어요" if value else "회전을 멈췄어요"),
+                            "fan_percent": (f"바람 {value}%", f"바람을 {value}%로 맞췄어요"),
                             "speed_up": ("바람 세게", "바람을 세게 했어요"), "speed_down": ("바람 약하게", "바람을 약하게 했어요"),
                             "hvac_mode": (f"{_MODE_KO.get(str(value), value)} 모드", f"{_MODE_KO.get(str(value), value)} 모드로 바꿨어요"),
                             "color": (f"색 {value}", f"색을 바꿨어요 ({value})"),

@@ -267,6 +267,20 @@ class Jarvis:
         self.registry.enforce()
         return msgs
 
+    BEAT_SECONDS = 15.0
+
+    def beat(self, now: float | None = None):
+        """하트비트 고리가 BEAT_SECONDS 마다 부름: 때가 된 예약은 매번, 나머지(먼저 말 걸기·메일 등)는 heartbeat_minutes 마다."""
+        import time as time_
+
+        now = time_.time() if now is None else now
+        if not hasattr(self, "_last_full_tick"):
+            self._last_full_tick = now
+        if now - self._last_full_tick >= max(10.0, self.cfg.proactive.heartbeat_minutes * 60):
+            self._last_full_tick = now
+            return self.tick()
+        return self.proactive.run_schedules(now)
+
     def sleep_now(self) -> SleepReport:
         """수면: 학습하는 동안만 그래픽 메모리 한도를 sleep_vram_mb 로 올린다."""
         self.guard.sleeping = True

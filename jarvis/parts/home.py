@@ -145,6 +145,10 @@ class HomeAssistant(_Backend):
             if dom != "fan":
                 raise UnsupportedStep("이 기기는 켜고 끄기만 되는 플러그라 바람 세기를 바꿀 수 없어요")
             dom, svc = "fan", "increase_speed" if action == "speed_up" else "decrease_speed"
+        elif action == "fan_percent":   # fan.set_percentage, percentage 0~100 (홈어시스턴트 fan.set_percentage 문서)
+            if dom != "fan":
+                raise UnsupportedStep("이 기기는 켜고 끄기만 되는 플러그라 바람 세기를 바꿀 수 없어요")
+            dom, svc, data["percentage"] = "fan", "set_percentage", max(1, min(100, int(value)))
         elif action == "oscillate":   # fan.oscillate, oscillating: true/false (홈어시스턴트 fan.oscillate 문서)
             if dom != "fan":
                 raise UnsupportedStep("이 기기는 켜고 끄기만 되는 플러그라 회전을 바꿀 수 없어요")
@@ -340,6 +344,8 @@ def match(devices: list[Device], said: str) -> list[Device]:
     exact = [d for d in devices if _norm(d.name) == s]
     if exact:
         return exact
+    if re.search(r"(^|\s)(꺼|켜|꺼줘|켜줘|끄고|켜고|꺼고|둬|놔둬|그대로|마|말고|말아|하지|끄지|켜지)(\s|$)", str(said)):
+        return []   # 기기 이름에 시키는 말이 섞이면 짐작하지 않음 ('에어컨만 꺼 거실 불은 그대로 둬'가 거실 불을 껐음)
     want_kind = next((k for k, ws in KIND_WORDS.items() if any(w in s for w in ws)), None)
     syn = [w for ws in _TYPE_WORDS.values() if any(w0 in s for w0 in ws) for w in ws]   # '선풍기' -> fan, circulator (영어 이름 'Fan Plug'도)
     scored = []

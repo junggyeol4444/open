@@ -103,14 +103,23 @@ class Proactive:
                 logging.getLogger(__name__).info("메일 확인 실패: %s", e)
         return out
 
-    def tick(self, now: float | None = None) -> list[Message]:
+    def run_schedules(self, now: float | None = None) -> list[Message]:
+        """때가 된 예약만 처리. 하트비트(기본 10분)를 기다리지 않게 15초마다도 불림 (전에는 '30분 뒤에 불 꺼'가 10분까지 늦었고,
+        10분 넘게 늦으면 '자비스가 꺼져 있어서 안 했다'며 건너뛰었음)."""
+        import threading
+
         now = time.time() if now is None else now
-        cfg = self.j.cfg.proactive
+        if not hasattr(self, "_sched_lock"):
+            self._sched_lock = threading.Lock()
+        if not self._sched_lock.acquire(blocking=False):   # 다른 곳에서 예약을 처리하는 중 (묻는 중일 수 있음): 기다리지 않음
+            return []
+        try:
+            return self._run_schedules(now)
+        finally:
+            self._sched_lock.release()
+
+    def _run_schedules(self, now: float) -> list[Message]:
         out: list[Message] = []
-
-        for _, text in self.j.memory.due_reminders(now):
-            out.append(Message(f"알림: {text}", 1.0, "reminder"))
-
         from jarvis.mind.schedule import next_due
 
         for sid, kind, text, every, due in self.j.memory.due_schedules(now):
@@ -127,6 +136,17 @@ class Proactive:
                 out.append(Message(f"예약한 일 '{text}':\n{result}", 1.0, "schedule"))
             if every.startswith("once:"):   # 한 번짜리는 하고 나면 끔 (지우지 않음)
                 self.j.memory.stop_schedule(sid)
+        return out
+
+    def tick(self, now: float | None = None) -> list[Message]:
+        now = time.time() if now is None else now
+        cfg = self.j.cfg.proactive
+        out: list[Message] = []
+
+        for _, text in self.j.memory.due_reminders(now):
+            out.append(Message(f"알림: {text}", 1.0, "reminder"))
+
+        out += self.run_schedules(now)
 
         out += self.connected_news()
 

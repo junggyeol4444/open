@@ -88,7 +88,7 @@ def drop_leave(text: str) -> str:
         if _LEAVE.search(t) and not re.search(r"(,|고\s)", t):
             return t
     t2 = re.sub(r"(두|놔두|놔)고\s+", r"\1어, ", t)   # '그대로 두고 불 꺼' -> '그대로 두어, 불 꺼'
-    parts = [p.strip() for p in re.split(r"\s*,\s*|(?<=[가-힣])(?<![다라자냐])고\s+|(?<=줘)\s+|(?<=해)\s+(?=\S+\s*(?:은|는)\s)|(?<=[가-힣])[.!?]+\s+", t2) if p and p.strip()]
+    parts = [p.strip() for p in re.split(r"\s*,\s*|\s+그리고\s+|(?<=[가-힣])(?<![다라자냐])(?<!그리)고\s+|(?<=줘)\s+|(?<=해)\s+(?=\S+\s*(?:은|는)\s)|(?<=[가-힣])[.!?]+\s+", t2) if p and p.strip()]
     if len(parts) < 2:
         return text
     keep = [p for p in parts if not _LEAVE.search(p)]

@@ -430,11 +430,10 @@ class ChatApp:
         ptt.stop()
 
     def _heartbeat(self) -> None:
-        interval = max(10.0, self.j.cfg.proactive.heartbeat_minutes * 60)
-        while not self._stop.wait(interval):
+        while not self._stop.wait(self.j.BEAT_SECONDS):   # 예약은 15초마다 확인 (전에는 하트비트 10분마다라서 늦었음)
             try:
                 away = self._away_minutes() >= 10
-                for m in self.j.tick():
+                for m in self.j.beat():
                     self.events.push("proactive", m.text)
                     if away and self.telegram is not None and self.telegram.chat_id:
                         try:  # PC 앞에 안 계시면 휴대폰으로도

@@ -5593,9 +5593,12 @@
   "args": {}
  },
  "거실 불 켜고 에어컨은 켜지 마": {
-  "intent": "notyet",
+  "intent": "home",
   "args": {
-   "say": "알겠어요, 하지 않을게요."
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null
   }
  },
  "불 다 끄고 현관문은 그냥 둬": {
@@ -5611,7 +5614,7 @@
   "intent": "home",
   "args": {
    "op": "act",
-   "device": "에어컨은 그대로 두고 거실 불",
+   "device": "거실 불",
    "action": "off",
    "value": null
   }
@@ -5620,7 +5623,7 @@
   "intent": "home",
   "args": {
    "op": "act",
-   "device": "에어컨 꺼줘 거실 불은 그냥 둬",
+   "device": "에어컨",
    "action": "off",
    "value": null
   }
@@ -5676,7 +5679,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 1368
+   "minutes": 1271
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10004,6 +10007,341 @@
  "아까 타이머 껐어": {
   "intent": "chat",
   "args": {}
+ },
+ "start stream": {
+  "intent": "obs",
+  "args": {
+   "op": "start_stream"
+  }
+ },
+ "stop recording": {
+  "intent": "obs",
+  "args": {
+   "op": "stop_record"
+  }
+ },
+ "lights off": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "next song": {
+  "intent": "system",
+  "args": {
+   "op": "media_next"
+  }
+ },
+ "pause": {
+  "intent": "system",
+  "args": {
+   "op": "media_play_pause"
+  }
+ },
+ "30분 뒤에 거실 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "delay_min": 30,
+   "command": "거실 불 꺼"
+  }
+ },
+ "할 일: 장보기": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "장보기"
+  }
+ },
+ "빨래 지워": {
+  "intent": "chat",
+  "args": {}
+ },
+ "할 일 비워": {
+  "intent": "todo",
+  "args": {
+   "op": "drop_all"
+  }
+ },
+ "오늘 할 거": {
+  "intent": "todo",
+  "args": {
+   "op": "list",
+   "all": false
+  }
+ },
+ "반복 재생": {
+  "intent": "notyet",
+  "args": {
+   "say": "반복·셔플과 몇 초 넘기기는 재생 앱마다 단축키가 달라서 아직 못 해요. 재생 중인 앱에서 눌러 주세요. 재생·멈춤·다음 곡·이전 곡은 할 수 있어요."
+  }
+ },
+ "10초 앞으로": {
+  "intent": "notyet",
+  "args": {
+   "say": "반복·셔플과 몇 초 넘기기는 재생 앱마다 단축키가 달라서 아직 못 해요. 재생 중인 앱에서 눌러 주세요. 재생·멈춤·다음 곡·이전 곡은 할 수 있어요."
+  }
+ },
+ "10초 뒤에 거실 불 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "집 기기 예약은 분 단위로 해요. '1분 뒤에 거실 불 꺼'처럼 말씀해 주세요. 지금 하지는 않았어요."
+  }
+ },
+ "크롬으로 가": {
+  "intent": "window_focus",
+  "args": {
+   "name": "크롬"
+  }
+ },
+ "크롬 창으로": {
+  "intent": "window_focus",
+  "args": {
+   "name": "크롬"
+  }
+ },
+ "화면 녹화": {
+  "intent": "screen_record",
+  "args": {
+   "op": "start",
+   "seconds": 30
+  }
+ },
+ "삼성전자 주식 얼마": {
+  "intent": "search_web",
+  "args": {
+   "query": "삼성전자 주가",
+   "site": "네이버"
+  }
+ },
+ "코스피 지수": {
+  "intent": "search_web",
+  "args": {
+   "query": "코스피 지수",
+   "site": "네이버"
+  }
+ },
+ "5분만 더": {
+  "intent": "chat",
+  "args": {}
+ },
+ "브금 꺼": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "브금",
+   "want": "off"
+  }
+ },
+ "bgm 꺼": {
+  "intent": "obs",
+  "args": {
+   "op": "mute",
+   "input": "브금",
+   "want": "off"
+  }
+ },
+ "마크 낮으로": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "time set day"
+  }
+ },
+ "디코 공지: 오늘 쉽니다": {
+  "intent": "discord_post",
+  "args": {
+   "op": "say",
+   "message": "오늘 쉽니다"
+  }
+ },
+ "폴더 하나 만들어줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "파일 이름 바꾸기·옮기기·복사는 아직 못 해요. 탐색기에서 직접 해 주세요. 새 폴더는 '바탕화면에 새 폴더 만들어줘', '문서에 회의록이라는 폴더 만들어줘'처럼 어디에 만들지 말씀해 주시면 만들어요."
+  }
+ },
+ "문서에 폴더 만들어 사진": {
+  "intent": "files",
+  "args": {
+   "op": "mkdir",
+   "where": "문서",
+   "name": "사진",
+   "default_where": false
+  }
+ },
+ "보고서.docx 열어": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "보고서",
+   "exts": [
+    "docx"
+   ],
+   "days": null,
+   "open_one": true
+  }
+ },
+ "회의록 pdf 열어": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "회의록",
+   "exts": [
+    "pdf"
+   ],
+   "days": null,
+   "open_one": true
+  }
+ },
+ "최근 파일": {
+  "intent": "find_file",
+  "args": {
+   "op": "find",
+   "query": "",
+   "exts": [],
+   "days": 7
+  }
+ },
+ "와이파이 연결": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "network-wifi",
+   "said": "와이파이"
+  }
+ },
+ "선풍기 50%": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "fan_percent",
+   "value": 50
+  }
+ },
+ "선풍기 3단": {
+  "intent": "home",
+  "args": {
+   "op": "hint",
+   "say": "선풍기 '몇 단'은 기기마다 단 수가 달라서 바로 맞추지 못해요. '선풍기 50%'나 '선풍기 세게/약하게'로 말씀해 주세요. 아무것도 바꾸지 않았어요."
+  }
+ },
+ "짜장 짬뽕 골라줘": {
+  "intent": "random",
+  "args": {
+   "op": "pick",
+   "items": "짜장, 짬뽕"
+  }
+ },
+ "이 에러 뭐야": {
+  "intent": "read_screen",
+  "args": {}
+ },
+ "에어컨만 꺼 거실 불은 그대로 둬": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null
+  }
+ },
+ "거실 불 꺼 그리고 안방 불은 끄지 마": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "안방 불은 끄지 마 거실 불만 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "더워 에어컨 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "불 꺼 졸려": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "고마워 불 꺼줘": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "켜줘 거실 불": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "on",
+   "value": null
+  }
+ },
+ "불 끄래": {
+  "intent": "notyet",
+  "args": {
+   "say": "다른 분이 하신 말을 옮기신 거라 하지 않았어요. 하길 원하시면 '불 꺼줘'처럼 직접 말씀해 주세요."
+  }
+ },
+ "불 꺼주면 안 돼?": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "불 꺼주면 고맙겠어": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "불 끌 수 있어?": {
+  "intent": "notyet",
+  "args": {
+   "say": "'불 꺼줘'라고 말씀하시면 해요 (집 기기가 연결돼 있을 때). 아직 하지 않았어요."
+  }
+ },
+ "불 꺼줘... 아니 하지 마": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
+  }
  },
  "자비스": {
   "intent": "chat",

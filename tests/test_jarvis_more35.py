@@ -1,5 +1,4 @@
 """두 번째 바퀴: 지난 대화 찾기, 말로 창 앞으로 가져오기, 겹치는 일정 찾기·넣을 때 알리기."""
-import time
 from datetime import datetime, timedelta
 
 from jarvis.app import Jarvis
@@ -22,10 +21,10 @@ def test_recall_span_and_keyword():
 
 def test_recall_from_memory(cfg):
     j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
-    now = time.time()
-    y = now - 86400
+    today0 = datetime.combine(datetime.now().date(), datetime.min.time()).timestamp()
+    y = today0 - 12 * 3600   # 어제 낮 12시 (전에는 지금-24시간이라 자정 무렵에 '오늘' 말이 어제로 넘어가 시험이 깨졌음)
     for t, kind, text in ((y, "user", "TowerCore 보상 버그 내일 고치자"), (y + 5, "assistant", "네, 내일 알려 드릴게요."),
-                          (y + 60, "user", "점심 뭐 먹지"), (now - 600, "user", "오늘 날씨 어때")):
+                          (y + 60, "user", "점심 뭐 먹지"), (today0 + 1, "user", "오늘 날씨 어때")):
         i = j.memory.add(kind, text)
         j.memory.db.execute("UPDATE episodes SET t=? WHERE id=?", (t, i))
     j.memory.db.commit()

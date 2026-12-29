@@ -41,10 +41,9 @@ def _print_parts(j: Jarvis) -> None:
 
 
 def _heartbeat(j: Jarvis, stop: threading.Event) -> None:
-    interval = max(10.0, j.cfg.proactive.heartbeat_minutes * 60)
-    while not stop.wait(interval):
+    while not stop.wait(j.BEAT_SECONDS):   # 예약은 15초마다 확인 (전에는 하트비트 10분마다라서 늦었음)
         try:
-            for m in j.tick():
+            for m in j.beat():
                 print(f"\n자비스> {m.text}\n나> ", end="", flush=True)
         except Exception as e:  # 먼저 말 걸기가 실패해도 대화는 계속
             logging.getLogger(__name__).warning("하트비트 실패: %s", e)
