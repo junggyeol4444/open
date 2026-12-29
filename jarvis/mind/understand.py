@@ -2124,6 +2124,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     sw_ = re.fullmatch(r"\s*(?:방송|obs|OBS)\s*(?:화면|장면|씬)\s*(?:을|를)?\s*(.{1,12}?)\s*(?:으로|로)\s*(?:좀\s*)?(?:바꿔|전환|넘겨|돌려|해)?\S*\s*", t)
     if sw_ and not re.search(r"(꺼|켜|크게|작게|밝게|어둡게|전체|오른쪽|왼쪽|반)", sw_.group(1)):
         t = f"obs 장면 {sw_.group(1).strip()}으로"   # '방송 화면 대기로 바꿔' (전에는 화면 읽기)
+    mo_ = re.match(r"^(메모장|노트패드|notepad|워드패드)\s*(?:에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어|쳐|타이핑)\S*$", t.strip(), re.I)
+    if mo_ and not _inner:   # '메모장에 오늘 할 일 써줘' (전에는 '오늘 할 일' 목록을 보여 줬음): 열고 그 창에 씀
+        return {"intent": "act", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"op": "open_type", "target": mo_.group(1).strip(), "text": mo_.group(2).strip()}}
     ins_ = re.fullmatch(r"\s*(.{1,15}?)\s*(좀\s*)?(켜|꺼|끄|열어|닫아|틀어)\s*(달라니까|달라고|라니까|주라니까|달라구|달라니깐|라니깐)\s*[!.~]*\s*", t)
     if ins_ and not re.search(r"(엄마|아빠|형|누나|동생|언니|오빠|친구|팀장|선생|사람|걔|쟤|그분|누가|님|씨|아까|어제|전에|했|\?)", t):
         t = f"{ins_.group(1)} {'꺼' if ins_.group(3) == '끄' else ins_.group(3)}줘"   # '에어컨 켜 달라니까' (다시 말한 부탁, 전에는 '에어컨 켜 달라니까'라는 기기를 찾았음)
@@ -4187,6 +4191,9 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(화면\s*|페이지\s*)?(스크롤\s*(을\s*)?(좀\s*)?(내려|올려)|(밑|아래)\s*(으로|로)\s*(좀\s*)?내려|위\s*(으로|로)\s*(좀\s*)?올려)\S*", t.strip()):
         out.update(intent="act", args={"op": "scroll", "amount": 5 if "올려" in t else -5})
         return out
+    if re.fullmatch(r"(여기|거기|지금\s*위치)\s*(를|을)?\s*(좀\s*)?(클릭|눌러)\S*", t.strip().rstrip(".! ")):
+        out.update(intent="act", args={"op": "click_here", "button": "left"})   # '여기 클릭' (전에는 대화): 마우스가 있는 곳 클릭
+        return out
     m = re.search(r"(아래|밑|위)\s*(으로|로)?\s*(\d{1,2})\s*(번|칸)\s*(스크롤|내려|올려)", t)
     if m:   # '아래로 3번 스크롤': 휠 3칸
         n = int(m.group(3))
@@ -4219,11 +4226,12 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if m:
         out.update(intent="act", args={"op": "click", "number": int(m.group(1))})
         return out
-    m = re.fullmatch(r"\s*['\"“‘]?(.+?)['\"”’]?\s*(?:(?:이?라고)\s*(?:쳐|타자\s*쳐|타이핑\s*해)|(?:이?라고\s*)?타이핑\s*해)\s*(?:줘|주세요|줄래)?\s*[.!]?\s*", t)
+    m = re.fullmatch(r"\s*['\"“‘]?(.+?)['\"”’]?\s*(?:(?:이?라고)\s*(?:쳐|타자\s*쳐|타이핑\s*해|써|적어|입력\s*해)|(?:이?라고\s*)?타이핑\s*해)\s*(?:줘|주세요|줄래)?\s*[.!]?\s*", t) \
+        or re.fullmatch(r"\s*['\"“‘](.+?)['\"”’]\s*(?:써|적어|입력\s*해|쳐)\s*(?:줘|주세요|줄래)?\s*[.!]?\s*", t)   # '안녕하세요 라고 써줘', '"안녕" 써줘' (전에는 대화)
     if m:   # '안녕이라고 쳐줘', '안녕 타이핑해줘': 앞 창에 글 입력 (전에는 그냥 대화). '박수 쳐줘'처럼 '라고'가 없는 '쳐'는 그대로
         out.update(intent="act", args={"op": "type", "text": m.group(1).strip()})
         return out
-    if t.startswith("입력해") or t.endswith("입력해줘"):
+    if t.startswith("입력해") or t.endswith("입력해줘") or (t.endswith("입력해") and len(t) > 4 and not re.search(r"(주소|비밀|비번|암호|번호|카드|계좌)", t)):
         out.update(intent="act", args={"op": "type", "text": t.replace("입력해줘", "").replace("입력해", "").strip(" :")})
         return out
     m = _URL.search(t)

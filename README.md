@@ -626,6 +626,7 @@ PC 점검 (`점검.bat` 또는 `run.bat check`)
 | "방화벽 꺼", "백신 꺼줘", "바이러스 검사해", "vpn 켜", "공유기 재시작" | 보안 끄기는 하지 않음 (전에는 '방화벽' 앱을 닫으려 했음), 윈도우 보안·VPN 설정 화면만 엶, 공유기는 못 한다고 말함. `python -m pytest tests/test_jarvis_more297.py` |
 | "이모지", "돋보기", "내레이터 켜", "클립보드 기록", "모든 창 다시 열어", "화면 키보드" | 윈도우 단축키 (Microsoft 단축키 문서: Win+마침표, Win+더하기, Win+Ctrl+Enter, Win+V, Win+Shift+M, Win+U). 전에는 대화·앱 열기. `python -m pytest tests/test_jarvis_more298.py` |
 | "내일 출근길 날씨", "퇴근 시간 날씨", "빨래 해도 돼?" | 날씨 ('출근길'·'시간'을 지역으로 보지 않음, 전에는 지역으로 봤음). `python -m pytest tests/test_jarvis_more279.py` |
+| "안녕하세요 라고 써줘", "안녕하세요 입력해", "메모장에 오늘 할 일 써줘", "여기 클릭", "더 올려"(에어컨 1도 올린 뒤) | 앞 창에 글 입력 (비밀번호는 안 함), 메모장에 씀 (전에는 할 일 목록), 마우스 자리 클릭, 같은 만큼 한 번 더 (전에는 '에어컨 더 올려'로 바꿔 에어컨을 켰음). `python -m pytest tests/test_jarvis_more300.py` |
 | (모든 말) | 말 알아듣기 속도: 말 하나에 약 0.13초 → 약 0.001초 (파이썬 3.11 측정). 정규식 기억 칸(re._MAXCACHE)이 512개라 1,000개 넘는 정규식을 매번 다시 만들던 것. `python -m pytest tests/test_jarvis_more299.py` |
 | `python tests/tools/run_all.py` | 섞어 보기 도구를 모두 돌리고 틀린 것이 있는 도구만 표시함 (일부만 돌려서 다른 곳이 깨진 걸 놓친 적이 있어서 만듦) |
 | "자비스", "야", 빈 말, "ㅇㅇ", "ㅋㅋㅋ", "hello", "thanks" | 언어 부품 없이도 짧게 답함 (빈 말은 기록하지 않음) |

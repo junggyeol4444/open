@@ -535,6 +535,15 @@ class Thinker:
         dm = re.fullmatch(r"((?:\d{1,4}\s*시간\s*(?:\d{1,4}\s*분\s*)?|\d{1,4}\s*분\s*)(?:뒤|후|있다가)\s*(?:에)?)\s*(다시\s*)?(꺼|켜)\S*", text.strip().rstrip(".!? "))
         if intent == "home" and args.get("device") and isinstance(args.get("device"), str) and dm:
             return f"{dm.group(1)} {args['device']} {dm.group(3)}줘"   # 에어컨 켠 뒤 '1시간 뒤에 꺼줘'
+        mr_ = re.fullmatch(r"(좀\s*|조금\s*|한\s*번\s*)?(더|좀\s*더|조금\s*더)\s*(올려|높여|키워|밝게|내려|낮춰|줄여|어둡게)\s*(줘|봐|봐\s*줘)?", text.strip().rstrip(".!? "))
+        if mr_ and intent == "home" and str(args.get("action", "")).endswith("_step") and isinstance(args.get("value"), (int, float)):
+            up_ = mr_.group(3) in ("올려", "높여", "키워", "밝게")
+            dev_ = str(args.get("device") or "")
+            n_ = abs(args["value"])
+            if args["action"] == "temp_step":   # '에어컨 1도 올려' 다음 '더 올려': 같은 만큼 한 번 더 (전에는 '에어컨 더 올려'로 바꿔 에어컨을 켰음)
+                return f"{dev_} {n_:g}도 {'올려' if up_ else '내려'}"
+            if args["action"] == "brightness_step":
+                return f"{dev_} {'밝게' if up_ else '어둡게'}"
         if not pointing and rule_understand(text)["intent"] not in ("chat", "feedback"):
             return None
         t = re.sub(r"^(아니|아냐|아니야)\s*,?\s*", "", text.strip().rstrip("?.!~ "))

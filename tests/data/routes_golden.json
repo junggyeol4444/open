@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 583
+   "minutes": 574
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10510,7 +10510,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 583
+   "minutes": 574
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12036,6 +12036,39 @@
    "place": "",
    "day": 0
   }
+ },
+ "안녕하세요 라고 써줘": {
+  "intent": "act",
+  "args": {
+   "op": "type",
+   "text": "안녕하세요"
+  }
+ },
+ "안녕하세요 입력해": {
+  "intent": "act",
+  "args": {
+   "op": "type",
+   "text": "안녕하세요"
+  }
+ },
+ "메모장에 오늘 할 일 써줘": {
+  "intent": "act",
+  "args": {
+   "op": "open_type",
+   "target": "메모장",
+   "text": "오늘 할 일"
+  }
+ },
+ "여기 클릭": {
+  "intent": "act",
+  "args": {
+   "op": "click_here",
+   "button": "left"
+  }
+ },
+ "더 올려": {
+  "intent": "chat",
+  "args": {}
  },
  "자비스": {
   "intent": "chat",
