@@ -346,6 +346,8 @@ def match(devices: list[Device], said: str) -> list[Device]:
         return exact
     if re.search(r"(^|\s)(꺼|켜|꺼줘|켜줘|끄고|켜고|꺼고|둬|놔둬|그대로|마|말고|말아|하지|끄지|켜지)(\s|$)", str(said)):
         return []   # 기기 이름에 시키는 말이 섞이면 짐작하지 않음 ('에어컨만 꺼 거실 불은 그대로 둬'가 거실 불을 껐음)
+    if re.search(r"\d+\s*(분|시간|초)\s*(뒤|후|있다|지나)|(^|\s)(뒤에|후에|있다가|이따가?|나중에|반\s*시간)(\s|$)", str(said)):
+        return []   # 때를 말한 말이 기기 이름에 남으면 (예약을 못 알아들은 것) 바로 하지 않음
     want_kind = next((k for k, ws in KIND_WORDS.items() if any(w in s for w in ws)), None)
     syn = [w for ws in _TYPE_WORDS.values() if any(w0 in s for w0 in ws) for w in ws]   # '선풍기' -> fan, circulator (영어 이름 'Fan Plug'도)
     scored = []

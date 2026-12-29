@@ -5679,7 +5679,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 1271
+   "minutes": 1219
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10341,6 +10341,137 @@
   "intent": "notyet",
   "args": {
    "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "저녁에 운동 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "오늘 저녁에 운동 알려줘",
+   "text": "운동"
+  }
+ },
+ "아침에 알려줘 우유": {
+  "intent": "remind",
+  "args": {
+   "at_text": "오늘 아침에 우유 알려줘",
+   "text": "우유"
+  }
+ },
+ "메모 검색 회의": {
+  "intent": "memo",
+  "args": {
+   "op": "find",
+   "query": "회의"
+  }
+ },
+ "유튜브에서 롤 하이라이트 찾아줘": {
+  "intent": "search_web",
+  "args": {
+   "query": "롤 하이라이트",
+   "site": "유튜브"
+  }
+ },
+ "어제 방송 하이라이트 찾아줘": {
+  "intent": "highlight",
+  "args": {
+   "op": "list"
+  }
+ },
+ "크롬 새 창": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+n",
+   "label": "새 창",
+   "app": ""
+  }
+ },
+ "시크릿 창": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+shift+n",
+   "label": "시크릿 창",
+   "app": ""
+  }
+ },
+ "즐겨찾기 추가": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+d",
+   "label": "즐겨찾기 추가",
+   "app": ""
+  }
+ },
+ "타이머 종료": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "알람 해제": {
+  "intent": "timer",
+  "args": {
+   "op": "cancel",
+   "number": 0,
+   "all": false,
+   "label": "",
+   "day": ""
+  }
+ },
+ "크롬 종료": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "크롬"
+  }
+ },
+ "오늘 게임 얼마나 했어": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 0
+  }
+ },
+ "최근 명령 보여줘": {
+  "intent": "last_commands",
+  "args": {
+   "n": 5
+  }
+ },
+ "자비스 있어?": {
+  "intent": "chat",
+  "args": {}
+ },
+ "내 말 들려?": {
+  "intent": "chat",
+  "args": {}
+ },
+ "뭐해": {
+  "intent": "chat",
+  "args": {}
+ },
+ "나 왔어": {
+  "intent": "chat",
+  "args": {}
+ },
+ "잘게": {
+  "intent": "chat",
+  "args": {}
+ },
+ "반 시간 뒤에 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null,
+   "delay_min": 30,
+   "command": "불 꺼"
   }
  },
  "자비스": {

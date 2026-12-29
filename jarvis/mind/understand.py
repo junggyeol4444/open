@@ -401,6 +401,13 @@ def system_args(t: str) -> dict | None:
     if re.fullmatch(r"(웹\s*)?(캠|카메라|웹캠|얼굴\s*캠)\s*(좀\s*)?(꺼|꺼\s*줘|꺼줘|켜|켜\s*줘|켜줘|가려|가려\s*줘|숨겨|숨겨\s*줘)\S*", t.strip().rstrip(".! ")):
         return {"op": "notyet", "say": "캠 화면 켜고 끄기는 아직 못 해요. OBS 에서 캠 소스의 눈 모양을 눌러 주세요 (장면을 바꾸려면 '대기 화면으로'처럼 말씀해 주세요). 아무것도 바꾸지 않았어요."}   # 전에는 '캠'이라는 프로그램을 닫으려 했음
     m = re.search(r"^(.+?)\s*(?:꺼|닫아|종료해|끝내)\s*(?:줘|주세요)?\s*$", t)
+    if not m:   # '크롬 종료' (명사로 끝남, 전에는 대화): 아는 프로그램 이름일 때만 (닫기 전에 물음)
+        from jarvis.parts.control import APP_ALIASES
+
+        mz = re.fullmatch(r"\s*(.{1,15}?)\s*(프로그램|앱)?\s*종료\s*", t)
+        if mz and (mz.group(1) in APP_ALIASES or mz.group(1).lower() in {k.lower() for k in APP_ALIASES}
+                   or re.fullmatch(r"(롤|리그\s*오브\s*레전드|배그|배틀그라운드|발로란트|발로|오버워치|마크|마인크래프트|메이플|피파|로스트아크|로아)", mz.group(1))):
+            return {"op": "close_app", "target": mz.group(1)}
     from jarvis.parts.home import KIND_WORDS as _KW
 
     if m and not re.search(r"(불|조명|전등|에어컨|tv|티비|보일러|히터|선풍기|플러그|난로)", t, re.I) and not any(w in t.replace(" ", "").lower() for ws in _KW.values() for w in ws if len(w) >= 2):
@@ -825,7 +832,7 @@ def highlight_args(t: str) -> dict:
         m = re.search(r"(어제|그저께)", t)
         return {"op": "clip", "day": {"어제": 1, "그저께": 2}.get(m.group(1), 0) if m else 0,
                 "vertical": bool(re.search(r"(쇼츠|숏츠|세로|틱톡|릴스)", t))}
-    if re.search(r"(목록|보여|몇\s*개|뭐\s*있|정리)", t):
+    if re.search(r"(목록|보여|몇\s*개|뭐\s*있|정리|찾아|어디\s*있)", t):   # '어제 방송 하이라이트 찾아줘'도 목록 (전에는 '찾아'라는 표시를 남겼음)
         return {"op": "list"}
     note = re.sub(r"(지금|여기|하이라이트|명장면|클립|표시\S*|체크\S*|남겨\S*|따\S*|저장\S*|기록\S*|찍어\S*|해\s*줘|줘|좀|(?<![가-힣])해$)", " ", t)   # '하이라이트 저장'의 '저장'은 메모가 아님
     return {"op": "mark", "note": re.sub(r"\s+", " ", note).strip(" .,:")}
@@ -885,7 +892,7 @@ def timer_args(t: str) -> dict:
         return {"op": "pause_refuse"}
     if re.fullmatch(r"(에어컨|선풍기|히터|온풍기|보일러|전기장판|티비|tv|TV|가습기|제습기)\s*(꺼짐\s*)?(타이머|예약)\s*(좀\s*)?(맞춰\s*줘|맞춰줘|맞춰|해\s*줘|해줘|걸어\s*줘|걸어줘)?", t.strip()):
         return {"op": "device_timer_hint", "device": re.match(r"\S+", t.strip()).group(0)}   # '에어컨 타이머': 몇 분 뒤에 끌지 물음 (전에는 '어컨'이라는 타이머)
-    if re.search(r"(꺼|끄|취소|지워|멈춰|그만|없애)", t):
+    if re.search(r"(꺼|끄|취소|지워|멈춰|그만|없애)", t) or re.search(r"(타이머|알람|알림)\s*(을|를|좀)?\s*(종료|중지|정지|끝내|해제)\S*\s*$", t):   # '타이머 종료' (전에는 '종료'라는 타이머를 맞추려 했음)
         m = re.search(r"(\d+)\s*번", t)
         lm = re.match(r"^(.{1,10}?)\s*(타이머|알람|알림)", t.strip())
         label = lm.group(1).strip() if lm else ""
@@ -1639,6 +1646,9 @@ SHORTCUTS = [  # (말, 키, 이름) — 앞에 떠 있는 창에 누름
     (r"복사", "ctrl+c", "복사"), (r"붙여\s*넣기|붙여\s*넣어", "ctrl+v", "붙여넣기"), (r"잘라\s*내기|잘라\s*내", "ctrl+x", "잘라내기"),
     (r"새\s*탭", "ctrl+t", "새 탭"), (r"탭\s*닫(기|아)?", "ctrl+w", "탭 닫기"), (r"새로\s*고침", "f5", "새로 고침"),
     (r"찾기\s*창", "ctrl+f", "찾기 창"),
+    (r"(크롬\s*|브라우저\s*|엣지\s*)?새\s*창(\s*(열어|띄워))?", "ctrl+n", "새 창"),   # 크롬·엣지 도움말: Ctrl+N
+    (r"(시크릿|인\s*프라이빗|비공개)\s*(창|모드)(\s*(열어|켜|띄워))?", "ctrl+shift+n", "시크릿 창"),   # 크롬 시크릿·엣지 InPrivate: Ctrl+Shift+N
+    (r"(즐겨\s*찾기|북마크)\s*(에\s*)?(추가|등록|해)", "ctrl+d", "즐겨찾기 추가"),   # 크롬·엣지: Ctrl+D
     (r"다음\s*탭(으로)?", "ctrl+tab", "다음 탭"), (r"이전\s*탭(으로)?|앞\s*탭(으로)?", "ctrl+shift+tab", "이전 탭"),
     (r"주소\s*창(으로)?(\s*가)?", "ctrl+l", "주소창"),   # 크롬 도움말: Ctrl+L
     (r"(모든|모두|전부|다)\s*창\s*(을\s*)?(다\s*)?(최소화|내려)", "win+m", "모든 창 최소화"),   # Microsoft: Win+M
@@ -1843,8 +1853,9 @@ def _casual(t: str) -> str:
     t = re.sub(r"(?<=[가-힣])\s+(lights?|light)\s+(?=(켜|꺼|끄))", " 불 ", t, flags=re.I)   # '거실 light 켜줘'
     t = re.sub(r"(?<![\w.])(\d{1,3})\s*(min|mins|minutes?)(?![a-z])", r"\1분", t, flags=re.I)   # '타이머 5min'
     t = re.sub(r"(?<![\w.])(\d{1,3})\s*(sec|secs|seconds?)(?![a-z])", r"\1초", t, flags=re.I)
+    t = re.sub(r"(?<![가-힣\d])반\s*시간(?=\s*(뒤|후|있다|지나|동안|만|타이머|알람|알림))", "30분", t)   # '반 시간 뒤에 불 꺼' (전에는 '반 시간 뒤에 불'을 기기 이름으로 봐서 바로 껐을 수 있음)
     m = re.fullmatch(r"메모\s+(.+)", t)
-    if m and not re.search(r"(보여|뭐|목록|지워|빼|있어|읽어|찾아|몇|다\s*보|열어|장|앱)", m.group(1)) and not re.match(r"(좀\s*)?(남겨|적어|써|해|추가|넣어)\S*(\s|$)", m.group(1)):
+    if m and not re.search(r"(보여|뭐|목록|지워|빼|있어|읽어|찾아|몇|다\s*보|열어|장|앱|^검색|^찾기)", m.group(1)) and not re.match(r"(좀\s*)?(남겨|적어|써|해|추가|넣어)\S*(\s|$)", m.group(1)):
         t = "메모해줘 " + m.group(1)   # '메모 우유'
     return t
 
@@ -1995,6 +2006,12 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if re.search(r"(크롬|창|프로그램|앱|게임|탭)", t) and home_args(t) is None:
             return _ny("정한 때에 프로그램을 열거나 닫는 건 아직 못 해요. 지금 하지는 않았어요. '30분 뒤에 크롬 닫으라고 알려줘'처럼 알림은 맡길 수 있어요.")
         return _ny("언제 할지 시각으로 말씀해 주세요. 예: '30분 뒤에 거실 불 꺼줘', '밤 11시에 거실 불 꺼줘'. 지금 바로 하지는 않았어요.")   # 전에는 '이따가 거실 불 켜줘'가 바로 켰음
+    _pd = re.match(r"^\s*(새벽|아침|점심|낮|오후|저녁|밤)\s*(에|때)\s+(.*)$", t)
+    if _pd and re.search(r"(알려|알림|깨워)", _pd.group(3)) and not re.search(r"\d|(라고\s*메모|메모|기억|할\s*일|일정|날씨|매일|마다)", t) and not _inner:
+        import datetime as _dt   # '저녁에 운동 알려줘' (전에는 대화): 오늘 그때가 아직이면 오늘, 지났으면 내일 (시각은 늘 하던 대로 아침 8시·저녁 18시, 그렇다고 말함)
+        _h = {"새벽": 6, "아침": 8, "점심": 12, "낮": 13, "오후": 15, "저녁": 18, "밤": 21}[_pd.group(1)]
+        _day = "오늘" if _dt.datetime.now().hour < _h else "내일"
+        return rule_understand(f"{_day} {_pd.group(1)}에 {_pd.group(3)}", _inner=True)
     _va = re.search(r"^(.*?)(조금\s*(있다가?|이따|후에?|뒤에?)|잠시\s*(후|뒤|있다가?)\s*에?|잠깐\s*(후|뒤|있다가?)\s*에?|이따가?(\s*(저녁|밤|오후|낮|점심)\s*에?)?|나중에|주말에|다음\s*달에|다음\s*주에|점심\s*때|저녁\s*때|퇴근\s*(할\s*때|하면|길에)|출근\s*(할\s*때|하면)|자기\s*전에|잘\s*때|일어나면|집에\s*(가면|오면|도착하면))\s*(.*)$", t)
     if _va and re.search(r"(알려|알림|말해\s*줘|깨워)", t) and not re.search(r"(라고|['\"“”‘’])", t) and not re.search(r"\d{1,2}\s*시|\d{1,2}:\d{2}|\d+\s*(분|시간|초)\s*(뒤|후|있다|지나)|(오전|오후|아침|저녁|밤|새벽)\s*\d|[월화수목금토일]요일|\d{1,2}\s*일", t) \
             and not re.search(r"(라고\s*메모|메모|기억|할\s*일|일정|비\s*(오|와)|눈\s*(오|와)|날씨)", t) and not _inner:
@@ -2808,6 +2825,14 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                            and re.search(r"(오늘|내일|낼|모레|글피|요일|이번\s*주|다음\s*주|담주|\d{1,2}\s*일|오전|오후|저녁|아침)", t)):
         out.update(intent="free_time", args={})
         return out
+    ga = re.fullmatch(r"\s*(오늘|어제|그저께|그제)?\s*(게임|롤|배그|마크|유튜브)\s*(을|를)?\s*(얼마나|몇\s*시간)\s*(했어|했지|봤어|했나)?\s*\??|\s*(오늘|어제)?\s*(게임|유튜브)\s*(한|본)?\s*시간\s*\??", t)
+    if ga:   # '오늘 게임 얼마나 했어': 그날 화면 활동으로 프로그램별 시간 (전에는 대화)
+        dw = ga.group(1) or ga.group(6) or ""
+        out.update(intent="activity", args={"days_ago": 1 if dw == "어제" else (2 if dw in ("그저께", "그제") else 0)})
+        return out
+    if re.fullmatch(r"\s*(최근|최근에|방금|아까)\s*(시킨|한|내린)\s*(거|것|명령|말)\s*(들|목록)?\s*(보여\s*줘|뭐야|뭐였지)?\s*|\s*최근\s*명령\s*(목록)?\s*(보여\s*줘)?\s*", t):
+        out.update(intent="last_commands", args={"n": 5})   # '최근 명령 보여줘' (전에는 대화)
+        return out
     if _ACTIVITY.search(t):
         out.update(intent="activity", args={"days_ago": 1 if "어제" in t else (2 if re.search(r"(그저께|그제)", t) else 0)})
         return out
@@ -2960,7 +2985,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     s = t.strip().rstrip(".!? ")
     say = None
-    if re.fullmatch(r"(오늘\s*)?(컴퓨터|컴|pc|PC|피씨)\s*(를|을)?\s*몇\s*시간\s*(했어|썼어|켜\s*놨어|했지)", s):
+    if re.fullmatch(r"(오늘\s*)?(컴퓨터|컴|pc|PC|피씨)\s*(를|을)?\s*몇\s*시간\s*(했어|썼어|켜\s*놨어|했지)", s) \
+            or re.fullmatch(r"(오늘\s*)?(컴퓨터|컴|pc|PC|피씨)\s*(를|을)?\s*(얼마나\s*(했어|썼어|했지|켜\s*놨어)|사용\s*시간|쓴\s*시간)", s):   # '오늘 컴퓨터 얼마나 했어'도 (전에는 CPU 상태를 보였음)
         out.update(intent="system", args={"op": "uptime"})   # '오늘 컴퓨터 몇 시간 했어': 켜진 지 얼마나 (전에는 상태 보기)
         return out
     if re.fullmatch(r"(지금\s*|아까\s*|방금\s*)(내가\s*)?(뭐\s*하고\s*있었지|뭐\s*하고\s*있었어|뭐\s*했지|열어\s*둔\s*(거|게)\s*뭐였지)|이번\s*주(에)?\s*(내가\s*)?뭐\s*했(어|지)", s):
@@ -3206,6 +3232,11 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if my and not re.search(r"(꺼|멈춰|정지|그만|채팅|댓글|구독자|조회\s*수|통계)", my.group(3)) and len(my.group(3)) <= 40 \
             and not re.fullmatch(r"(좀|아무거나|아무\s*거나|그거|이거|다시|다음|이전|계속)", my.group(3).strip()):
         out.update(intent="system", args={"op": "play_search", "query": my.group(3).strip()})   # '유튜브에서 재즈 틀어줘' (전에는 '노래'를 붙여야 알아들었고, '하이라이트'는 방송 표시로 갔음)
+        return out
+    hs = re.match(r"^(?:(유튜브|유튭|youtube|네이버|구글|google)\s*(?:에서|에)?\s+)?(.+?하이라이트.*?)\s*(좀\s*)?(찾아|검색해|검색)\S*\s*$", t.strip(), re.I)
+    if _HL.search(t) and hs and not re.search(r"(방금|여기|지금|아까|오늘|어제|방송|내\s|목록|표시|저장)", t):   # '유튜브에서 롤 하이라이트 찾아줘': 검색 (전에는 방송 하이라이트 표시를 남겼음)
+        q = re.sub(r"\s+", " ", hs.group(2)).strip()
+        out.update(intent="search_web", args={"query": q, "site": {"유튜브": "유튜브", "유튭": "유튜브", "youtube": "유튜브", "네이버": "네이버", "구글": "구글", "google": "구글"}.get((hs.group(1) or "유튜브").lower(), "유튜브")})
         return out
     if _HL.search(t):
         out.update(intent="highlight", args=highlight_args(t))
