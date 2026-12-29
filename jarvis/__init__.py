@@ -8,3 +8,11 @@
 """
 
 __version__ = "0.1.0"
+
+import re as _re
+
+# 말 알아듣기(understand.py)는 정규식 1,000개 넘게 씀. 파이썬 re 모듈은 컴파일한 정규식을 512개까지만 기억해서 (re._MAXCACHE),
+# 넘치면 매번 다시 컴파일함 -> 말 하나에 0.15초. 기억 칸을 늘리면 0.002초 (같은 결과, 속도만). 없는 버전이면 그냥 둠.
+if isinstance(getattr(_re, "_MAXCACHE", None), int) and _re._MAXCACHE < 8192:
+    _re._MAXCACHE = 8192
+

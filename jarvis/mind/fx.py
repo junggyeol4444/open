@@ -33,7 +33,7 @@ def parse(t: str) -> tuple[float, str, str] | None:
     if m and not m.group(1) and not re.search(r"(환율|환전)", s) \
             and not re.fullmatch(rf"\s*(오늘|지금|요즘)?\s*({_NAME_RE})\s*(화)?\s*(는|가|이|은)?\s*(지금|오늘)?\s*(얼마|얼마야|얼마예요|얼마임|시세|시세\s*어때)\S*\s*\??\s*", s):
         return None   # 금액도 '환율'도 없으면 돈 얘기가 아님 ('엔진 얼마야' 등). '엔화 얼마야', '달러 지금 얼마'는 환율
-    if not m or not re.search(rf"(환율|몇\s*({_NAME_RE})|얼마|원으로|원화로|원화\s*로|원이야|원\s*이에요|바꾸면|환전|({_NAME_RE})\s*(으로|로)\s*(바꿔|계산|환산|$))", s):
+    if not m or not re.search(rf"(환율|몇\s*({_NAME_RE})|얼마|원으로|원화로|(한국|우리\s*나라)\s*돈\s*(으로|로)|원화\s*로|원이야|원\s*이에요|바꾸면|환전|({_NAME_RE})\s*(으로|로)\s*(바꿔|계산|환산|$))", s):
         return None
     amount = float(m.group(1)) if m.group(1) else 1.0
     frm = NAMES[m.group(2)]

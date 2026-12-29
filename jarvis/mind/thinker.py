@@ -352,6 +352,13 @@ class Thinker:
             said = re.sub(r"[\s.!~?？]+$", "", text.strip())
             if said in ph:
                 return {**u, "intent": "routine", "args": {"op": "run", "name": said}}
+            bare = re.fullmatch(r"(.{1,12}?)\s*모드\s*(켜|켜\s*줘|켜줘|실행\S*|시작\S*|해\s*줘|해줘|로\s*바꿔\S*|로\s*해\S*)?", said)
+            if bare and bare.group(1).strip() in ph:   # '퇴근 모드' (가르친 말이 '퇴근'일 때, 전에는 대화로 감)
+                return {**u, "intent": "routine", "args": {"op": "run", "name": bare.group(1).strip()}}
+            if bare and u["intent"] == "chat" and re.fullmatch(r"[가-힣A-Za-z ]{1,8}", bare.group(1).strip()) and self._home_by_name(text) is None:
+                nm_ = bare.group(1).strip()   # '외출 모드': 그런 루틴·장면이 없으면 가르치는 법을 알려 줌 (전에는 대화로 감)
+                ra_ = "이라고" if "가" <= nm_[-1] <= "힣" and (ord(nm_[-1]) - 0xAC00) % 28 else "라고"
+                return {**u, "intent": "notyet", "args": {"say": f"'{nm_}' 루틴이 없어요. '{nm_}{ra_} 하면 불 끄고 음소거'처럼 가르쳐 주시면 다음부터 '{nm_} 모드'로 한 번에 할게요. 지금은 아무것도 하지 않았어요."}}
         if u["intent"] == "routine" and u["args"].get("op") == "run" and re.search(r"모드", text):   # '외출 모드 켜줘': 루틴이 없으면 같은 이름의 스마트홈 장면
             from jarvis.mind import routine as rt_
 
@@ -974,6 +981,10 @@ class Thinker:
             fact = prev[0]
         if not fact:
             return Outcome(False, "무엇을 기억할지 말씀해 주세요.")
+        lab = re_.fullmatch(r"\s*(.{0,12}?)\s*(의\s*)?(전화\s*번호|폰\s*번호|휴대폰\s*번호|주소|생일|이메일|메일\s*주소|신발\s*사이즈|사이즈|혈액형|기념일)\s*(은|는|이|가|을|를)?\s*", fact)
+        if lab:   # '엄마 전화번호 기억해': 번호가 없어 이름만 기억하게 됨 (전에는 '엄마 전화번호'만 기억했다고 함)
+            what_ = f"{lab.group(1).strip()} {lab.group(3)}".strip()
+            return Outcome(False, f"{what_}이(가) 뭔지 같이 말씀해 주세요. 예: '{what_}는 ... 이야, 기억해 줘'. 지금은 기억하지 않았어요.")
         self.memory.add("fact", fact, meta={"fact": fact, "remember": True}, importance=1.0)
         self.memory.remember_fact(fact)  # 직접 기억하라고 한 건 바로 장기 기억에 (잘 때까지 안 기다림)
         self.wm.push("fact", fact, 0.6)
@@ -2033,6 +2044,7 @@ class Thinker:
             t = re_.sub(r"(메일|이메일)\s*(을|를|로)?\s*(좀\s*)?(보내\S*|써\s*줘|작성\S*)", " ", t)
             t = re_.sub(r"^\s*(메일|이메일)\s*(로|으로)\s+", " ", t)   # '김팀장한테 메일로 ~ 라고 보내'의 '메일로'    # '메일 좀 보내줘'도 (전에는 '메일 좀 보내줘'가 제목에 들어갔음)
             t = re_.sub(r"\s*(을|를)?\s*(보내\s*줘|보내줘|보내\s*주세요|전송해\S*|보내)\s*$", " ", t)   # '주소로 회의록 보내줘'의 '보내줘'
+            t = re_.sub(r"(메일|이메일)\s*(에|에게)?\s*(?=(답장|회신))", " ", t)   # '메일 답장해 알겠습니다' (전에는 본문이 '메일 알겠습니다')
             t = re_.sub(r"(답장|회신)\s*(해\s*줘|해줘|해|해서|보내\S*)?\s*(줘)?\s*[.,:]?", " ", t)
             body = re_.sub(r"\s+", " ", t).strip(" .,:")
             body = re_.sub(r"\s*(이?라고|하고)\s*(써\s*서|써서|해서)?$", "", body).strip(" .,'\"“”")   # '~ 라고 메일 보내줘'의 '라고'
@@ -3246,7 +3258,8 @@ class Thinker:
             if page not in ("bluetooth", "network-wifi", "colors", "display", "sound", "notifications", "windowsupdate", "appsfeatures",
                             "nightlight", "privacy-microphone", "privacy-webcam", "powersleep", "defaultapps", "storagesense",
                             "mousetouchpad", "keyboard", "taskbar", "personalization-background", "dateandtime", "regionlanguage",
-                            "network-airplanemode", "network-mobilehotspot", "lockscreen", "batterysaver", "apps-volume", "sound-devices"):
+                            "network-airplanemode", "network-mobilehotspot", "lockscreen", "batterysaver", "apps-volume", "sound-devices",
+                            "startupapps", "windowsupdate-optionalupdates"):   # Microsoft 문서 'Launch the Windows Settings app' 표에 있는 주소
                 return Outcome(False, "어느 설정 화면인지 모르겠어요.")
             if not self.gate.allow("open_app", f"윈도우 설정 '{a.get('said')}' 화면 열기"):
                 return Outcome(False, "알겠어요, 열지 않았어요.")
@@ -5804,6 +5817,9 @@ class Thinker:
         op, now = a["op"], time.time()
         if op == "hint":   # '1분 타이머랑 2분 타이머': 맞추지 않고 말만
             return Outcome(False, a["say"])
+        if op == "day_cancel_hint":
+            return Outcome(False, "반복 알람에서 어떤 요일만 빼고 끄기는 아직 못 해요. '반복 알림 보여줘'로 번호를 보고 그 알람을 끈 뒤, "
+                                  "'평일 7시에 깨워줘'처럼 다시 맞춰 주세요. 아무것도 끄지 않았어요.")
         if op == "device_timer_hint":
             dv_ = str(a.get("device") or "기기")
             ob_ = "을" if dv_ and "가" <= dv_[-1] <= "힣" and (ord(dv_[-1]) - 0xAC00) % 28 else "를"

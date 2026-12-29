@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 616
+   "minutes": 592
   }
  },
  "10분 뒤에 메일 보내": {
@@ -9016,7 +9016,7 @@
   "args": {
    "op": "settings_page",
    "page": "batterysaver",
-   "said": "배터리 절약"
+   "said": "배터리 절약 모드"
   }
  },
  "충전 중이야?": {
@@ -10508,7 +10508,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 615
+   "minutes": 592
   }
  },
  "컴퓨터 끄기 예약": {
@@ -11253,6 +11253,386 @@
   "intent": "notyet",
   "args": {
    "say": "무엇을 배울지 말씀해 주세요. 예: '파이썬 데코레이터 공부해'. 화면에 있는 글이면 복사한 뒤 '복사한 거 요약해'라고 해 주세요."
+  }
+ },
+ "금요일 저녁 8시에 거실 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "거실 불",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798833600,
+   "command": "거실 불 꺼"
+  }
+ },
+ "다음 주 월요일 9시에 알려줘": {
+  "intent": "remind",
+  "args": {
+   "at_text": "다음 주 월요일 9시에 알려줘",
+   "text": "알림"
+  }
+ },
+ "내일 아침 메일 확인해": {
+  "intent": "schedule",
+  "args": {
+   "op": "once",
+   "at_ts": 1798617600,
+   "text": "메일 확인해",
+   "kind": "task"
+  }
+ },
+ "취침 알림 11시": {
+  "intent": "remind",
+  "args": {
+   "at_text": "11시에 취침 알려줘",
+   "text": "취침"
+  }
+ },
+ "알림 다 보여줘": {
+  "intent": "timer",
+  "args": {
+   "op": "list"
+  }
+ },
+ "2번 반복 알림 꺼": {
+  "intent": "schedule",
+  "args": {
+   "op": "cancel",
+   "id": 2
+  }
+ },
+ "볼륨 30 그리고 불 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "볼륨 30 그리고 불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "유튜브 틀고 볼륨 20": {
+  "intent": "chat",
+  "args": {}
+ },
+ "선풍기 1시간만 켜": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "선풍기",
+   "action": "on",
+   "value": null,
+   "for_min": 60
+  }
+ },
+ "주식 어때": {
+  "intent": "search_web",
+  "args": {
+   "query": "오늘 증시",
+   "site": "네이버"
+  }
+ },
+ "엄마 전화번호 기억해": {
+  "intent": "remember",
+  "args": {
+   "fact": "엄마 전화번호"
+  }
+ },
+ "캡처해서 저장": {
+  "intent": "snapshot",
+  "args": {
+   "op": "save",
+   "note": ""
+  }
+ },
+ "스피커로 소리": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "sound",
+   "said": "소리"
+  }
+ },
+ "메일 답장해 알겠습니다": {
+  "intent": "mail",
+  "args": {
+   "op": "reply",
+   "number": 0,
+   "text": "메일 답장해 알겠습니다"
+  }
+ },
+ "퇴근 모드": {
+  "intent": "chat",
+  "args": {}
+ },
+ "주말엔 알람 꺼": {
+  "intent": "timer",
+  "args": {
+   "op": "day_cancel_hint"
+  }
+ },
+ "청소기 충전하러 보내": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "청소기",
+   "action": "off",
+   "value": null
+  }
+ },
+ "야간 모드": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "nightlight",
+   "said": "야간 모드"
+  }
+ },
+ "저전력 모드": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "batterysaver",
+   "said": "배터리 절약 모드"
+  }
+ },
+ "마크 밴 steve": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "ban steve"
+  }
+ },
+ "시청자 채팅 저장해": {
+  "intent": "notyet",
+  "args": {
+   "say": "시청자 채팅은 저장하지 않아요 (시청자들이 쓴 말이라서요). 방송 중에 보기·읽어 주기만 해요. 아무것도 저장하지 않았어요."
+  }
+ },
+ "집중 25분": {
+  "intent": "focus",
+  "args": {
+   "op": "start",
+   "work": 25,
+   "rest": 5,
+   "cycles": 4
+  }
+ },
+ "택시 불러줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "택시·대리 부르기는 자비스가 하지 않아요 (돈이 드는 일이라서요). 카카오T 같은 앱에서 직접 불러 주세요."
+  }
+ },
+ "146번 버스 언제 와": {
+  "intent": "search_web",
+  "args": {
+   "query": "146번 버스 도착 정보",
+   "site": "네이버"
+  }
+ },
+ "지하철 막차": {
+  "intent": "search_web",
+  "args": {
+   "query": "지하철 막차 시간",
+   "site": "네이버"
+  }
+ },
+ "방문 기록": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+h",
+   "label": "방문 기록",
+   "app": ""
+  }
+ },
+ "다운로드 목록": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+j",
+   "label": "다운로드 목록",
+   "app": ""
+  }
+ },
+ "주간 날씨": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0,
+   "days": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  }
+ },
+ "내일 최저 기온": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 1
+  }
+ },
+ "메모 3번 지워": {
+  "intent": "memo",
+  "args": {
+   "op": "drop",
+   "number": 3,
+   "all": false
+  }
+ },
+ "오늘 일기 피곤했다": {
+  "intent": "memo",
+  "args": {
+   "op": "add",
+   "text": "일기: 피곤했다"
+  }
+ },
+ "일기 보여줘": {
+  "intent": "memo",
+  "args": {
+   "op": "find",
+   "query": "일기"
+  }
+ },
+ "시작 프로그램": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "startupapps",
+   "said": "시작 프로그램"
+  }
+ },
+ "프로그램 삭제": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "appsfeatures",
+   "said": "앱 및 기능"
+  }
+ },
+ "드라이버 업데이트": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "windowsupdate-optionalupdates",
+   "said": "선택적 업데이트"
+  }
+ },
+ "디스코드 강제 종료": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "디스코드"
+  }
+ },
+ "작업 끝내기 크롬": {
+  "intent": "system",
+  "args": {
+   "op": "close_app",
+   "target": "크롬"
+  }
+ },
+ "의연하다 뜻": {
+  "intent": "search_web",
+  "args": {
+   "query": "의연하다 뜻",
+   "site": "네이버"
+  }
+ },
+ "사과 영어로": {
+  "intent": "search_web",
+  "args": {
+   "query": "사과 영어로",
+   "site": "네이버"
+  }
+ },
+ "100엔 한국 돈으로": {
+  "intent": "fx",
+  "args": {
+   "text": "100엔 한국 돈으로"
+  }
+ },
+ "로또 번호": {
+  "intent": "search_web",
+  "args": {
+   "query": "로또 당첨 번호",
+   "site": "네이버"
+  }
+ },
+ "오늘 운세": {
+  "intent": "search_web",
+  "args": {
+   "query": "오늘 운세",
+   "site": "네이버"
+  }
+ },
+ "쥐띠 운세": {
+  "intent": "search_web",
+  "args": {
+   "query": "오늘 쥐띠 운세",
+   "site": "네이버"
+  }
+ },
+ "에어컨 켜 달라니까": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "on",
+   "value": null
+  }
+ },
+ "불 끄라니까": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "불",
+   "action": "off",
+   "value": null
+  }
+ },
+ "방 온도 28도 넘으면 알려줘": {
+  "intent": "notyet",
+  "args": {
+   "say": "온도·습도·밝기 같은 값을 지켜보다가 그때 알려 드리거나 하는 건 아직 못 해요. 아무것도 맞추지 않았어요. 지금 온도는 '집 온도'라고 물어보세요."
+  }
+ },
+ "에어컨 26도 되면 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "온도·날씨를 보고 알아서 켜고 끄는 건 아직 못 해요 (지금 바로 켜지도 않았어요). 지금 하려면 '에어컨 켜줘'처럼 말씀해 주세요."
+  }
+ },
+ "30분 되면 꺼": {
+  "intent": "notyet",
+  "args": {
+   "say": "무엇을 끌지(켤지) 말씀해 주세요. 예: '30분 뒤에 에어컨 꺼줘'"
+  }
+ },
+ "회의 알림 2시간 뒤": {
+  "intent": "remind",
+  "args": {
+   "minutes": 120,
+   "text": "회의"
+  }
+ },
+ "전화 걸어 010-1234-5678": {
+  "intent": "notyet",
+  "args": {
+   "say": "문자·카톡·전화는 아직 못 해요. 메일이나 디스코드로는 보낼 수 있어요 (보내기 전에 물어봐요)."
+  }
+ },
+ "디코 dm 보내 철수": {
+  "intent": "notyet",
+  "args": {
+   "say": "디스코드 개인 메시지(DM)는 아직 못 보내요. 채널에 올리기('디스코드에 \"8시 방송\" 올려줘')만 할 수 있어요. 아무것도 보내지 않았어요."
   }
  },
  "자비스": {
