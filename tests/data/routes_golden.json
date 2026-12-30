@@ -2301,7 +2301,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798581600,
+   "at_ts": 1798668000,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2312,7 +2312,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798581600,
+   "at_ts": 1798668000,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2323,7 +2323,7 @@
    "device": "거실 불",
    "action": "on",
    "value": null,
-   "at_ts": 1798615800,
+   "at_ts": 1798702200,
    "command": "거실 불 켜줘"
   }
  },
@@ -3166,7 +3166,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798581600,
+   "at_ts": 1798668000,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -4500,7 +4500,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798588800,
+   "at_ts": 1798675200,
    "command": "불 꺼줘"
   }
  },
@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 436
+   "minutes": 414
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5749,7 +5749,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798578900,
+   "at_ts": 1798665300,
    "command": "거실 불 꺼줘"
   }
  },
@@ -6599,7 +6599,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798614000,
+   "at_ts": 1798700400,
    "text": "날씨 알려줘",
    "kind": "task"
   }
@@ -7207,7 +7207,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798585200,
+   "at_ts": 1798671600,
    "command": "불 꺼줘"
   }
  },
@@ -7235,7 +7235,7 @@
    "device": "거실 불",
    "action": "on",
    "value": null,
-   "at_ts": 1798614000,
+   "at_ts": 1798700400,
    "command": "거실 불 켜줘"
   }
  },
@@ -7628,10 +7628,10 @@
   "intent": "weather",
   "args": {
    "place": "",
-   "day": 4,
+   "day": 3,
    "days": [
-    4,
-    5
+    3,
+    4
    ]
   }
  },
@@ -7639,14 +7639,14 @@
   "intent": "weather",
   "args": {
    "place": "부산",
-   "day": 4
+   "day": 3
   }
  },
  "다음 주 토요일 날씨": {
   "intent": "weather",
   "args": {
    "place": "",
-   "day": 11
+   "day": 10
   }
  },
  "지난주 메일": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 436
+   "minutes": 414
   }
  },
  "컴퓨터 끄기 예약": {
@@ -11280,7 +11280,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798617600,
+   "at_ts": 1798704000,
    "text": "메일 확인해",
    "kind": "task"
   }
@@ -12179,6 +12179,149 @@
   "intent": "system",
   "args": {
    "op": "volume_get"
+  }
+ },
+ "크롬 켜져 있어?": {
+  "intent": "system",
+  "args": {
+   "op": "app_running",
+   "target": "크롬"
+  }
+ },
+ "스팀 켜져 있어": {
+  "intent": "system",
+  "args": {
+   "op": "app_running",
+   "target": "스팀"
+  }
+ },
+ "디스코드 실행 중이야?": {
+  "intent": "system",
+  "args": {
+   "op": "app_running",
+   "target": "디스코드"
+  }
+ },
+ "마이크 꺼져 있어?": {
+  "intent": "obs",
+  "args": {
+   "op": "mics"
+  }
+ },
+ "OBS 장면 바꿔": {
+  "intent": "obs",
+  "args": {
+   "op": "scenes"
+  }
+ },
+ "밝기 몇이야": {
+  "intent": "system",
+  "args": {
+   "op": "brightness"
+  }
+ },
+ "메모 몇 개 있어?": {
+  "intent": "memo",
+  "args": {
+   "op": "list"
+  }
+ },
+ "인터넷 왜 이렇게 느려": {
+  "intent": "system",
+  "args": {
+   "op": "net"
+  }
+ },
+ "마이크 안 돼": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "sound",
+   "said": "소리(입력·출력 장치)"
+  }
+ },
+ "블루투스 연결이 안 돼": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "bluetooth",
+   "said": "블루투스"
+  }
+ },
+ "윈도우 알림 꺼": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "notifications",
+   "said": "윈도우 알림"
+  }
+ },
+ "축구 결과": {
+  "intent": "search_web",
+  "args": {
+   "query": "축구 결과",
+   "site": "네이버"
+  }
+ },
+ "롤 패치 노트": {
+  "intent": "search_web",
+  "args": {
+   "query": "롤 패치 노트",
+   "site": "네이버"
+  }
+ },
+ "LCK 순위": {
+  "intent": "search_web",
+  "args": {
+   "query": "LCK 순위",
+   "site": "네이버"
+  }
+ },
+ "탭 다시 열어": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+shift+t",
+   "label": "닫은 탭 다시 열기",
+   "app": ""
+  }
+ },
+ "개발자 도구": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "f12",
+   "label": "개발자 도구",
+   "app": ""
+  }
+ },
+ "소스 보기": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+u",
+   "label": "페이지 소스 보기",
+   "app": ""
+  }
+ },
+ "음성 입력": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+h",
+   "label": "음성 입력",
+   "app": ""
+  }
+ },
+ "수요일 10시 반에 에어컨 꺼": {
+  "intent": "home",
+  "args": {
+   "op": "act",
+   "device": "에어컨",
+   "action": "off",
+   "value": null,
+   "at_ts": 1798669800,
+   "command": "에어컨 꺼"
   }
  },
  "자비스": {

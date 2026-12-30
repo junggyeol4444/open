@@ -3370,6 +3370,24 @@ class Thinker:
             return Outcome(True, f"유튜브에서 '{q}' 검색 결과를 열었어요. 원하는 걸 골라 주세요 (자동으로 틀지는 않아요).")
         if op == "brightness":
             return self._screen_brightness(a)
+        if op == "app_running":   # '크롬 켜져 있어?': 실행 중인 프로세스 이름만 봄 (켜거나 끄지 않음)
+            said = str(a.get("target") or "").strip()
+            key = said.lower().replace(" ", "")
+            part = {"웨일": "whale", "포토샵": "photoshop", "프리미어": "premiere", "줌": "zoom", "팀즈": "teams", "슬랙": "slack",
+                    "노션": "notion", "스포티파이": "spotify", "멜론": "melon", "유튜브뮤직": "youtube music", "카카오톡": "kakaotalk",
+                    "비주얼스튜디오코드": "code", "파일탐색기": "explorer", "obs": "obs"}.get(key)
+            try:
+                if part:
+                    import psutil
+
+                    names = sorted({p.info.get("name") or "" for p in psutil.process_iter(["name"]) if part in (p.info.get("name") or "").lower()})
+                else:
+                    names = sysm.find_processes(said)
+            except Exception as e:
+                return Outcome(False, f"실행 중인 프로그램을 보지 못했어요: {e}")
+            if names:
+                return Outcome(True, f"{said} 실행 중이에요 ({', '.join(names)}).")
+            return Outcome(True, f"{said} 실행 중인 걸 못 찾았어요. 꺼져 있거나 실행 파일 이름이 달라서 못 찾았을 수 있어요.")
         if op == "volume_get":   # '볼륨 몇이야', '소리 꺼져 있어?': 보기만 (전에는 '소리 꺼져 있어?'가 음소거를 했음)
             try:
                 got = sysm.get_volume()
@@ -6221,6 +6239,11 @@ class Thinker:
                  f"녹화: {'중 ' + r['record_time'] if r['recording'] else '안 함'}",
                  f"지금 장면: {r['scene'] or '모름'}"]
             return Outcome(True, "\n".join(s))
+        if op == "mics":   # '마이크 꺼져 있어?': 음소거 여부만 봄 (GetInputMute)
+            ms = r.get("mics") or []
+            if not ms:
+                return Outcome(True, "OBS 에서 이름에 마이크·mic 가 들어간 입력을 못 찾았어요.")
+            return Outcome(True, "OBS 마이크: " + ", ".join(f"{n} {'음소거 중' if mu else '켜져 있음'}" for n, mu in ms))
         if op == "record_dir":
             return Outcome(True, f"OBS 녹화는 {r.get('dir') or '(OBS 설정 > 출력 > 녹화 경로)'} 에 저장돼요.")
         if op == "scenes":

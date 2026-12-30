@@ -330,6 +330,8 @@ def system_args(t: str) -> dict | None:
         return {"op": "sleep"}
     if re.search(r"(모니터|화면)\s*(만\s*)?(좀\s*)?(꺼|끄|off)", t, re.I) and not re.search(r"(녹화|잠금|잠가|표시|번역)", t):
         return {"op": "monitor_off"}
+    if re.fullmatch(r"\s*(인터넷|와이파이|wifi|네트워크)\s*(이|가)?\s*(왜\s*)?(이렇게|너무|좀|자꾸|계속)?\s*(느려|느린\s*거\s*같아|느린\s*듯|끊겨|끊기네|끊김|안\s*돼|안\s*되네|안\s*돼요|렉\s*걸려|랙\s*걸려)\S*\s*[?？]?\s*", t, re.I):
+        return {"op": "net"}   # '인터넷 왜 이렇게 느려': 연결·핑만 봄 (전에는 대화)
     if re.search(r"(인터넷|와이파이|wifi|네트워크|핑|랙\s*걸|렉\s*걸)\S*\s*(괜찮|상태|느려|느린|끊|어때|확인|재|좋|연결\s*(돼|되|됐|안|이\s*돼|잘))", t, re.I) \
             or re.fullmatch(r"\s*(인터넷|와이파이|wifi|네트워크)\s*(이|가)?\s*(돼|되니|되나|돼요|잘\s*돼|연결\s*확인|연결)\s*\??\s*|\s*핑\s*(테스트|재\s*줘|확인)\s*", t, re.I):   # '인터넷 돼?', '핑 테스트' (전에는 대화)
         return {"op": "net"}
@@ -337,6 +339,8 @@ def system_args(t: str) -> dict | None:
         return {"op": "specs"}
     if _SYS_STATUS.search(t):
         return {"op": "status"}
+    if re.fullmatch(r"\s*(지금\s*)?(화면\s*|모니터\s*)?밝기\s*(는|은|가|이)?\s*(지금\s*)?(몇\S*|얼마\S*|어느\s*정도\S*|어때\S*|알려\S*)?\s*", t.strip().rstrip("?？ ")):
+        return {"op": "brightness"}   # '밝기 몇이야', '지금 밝기': 보기만 (전에는 대화)
     if re.fullmatch(r"(지금\s*)?(볼륨|소리|음량)\s*(은|이|가)?\s*(지금\s*)?(몇|몇\s*이야|몇이야|몇\s*퍼\S*|얼마\S*|어느\s*정도\S*|크기\s*\S*)?|(지금\s*)?(소리|볼륨|스피커)\s*(이|가)?\s*(꺼져|음소거\s*돼|음소거\s*되어|음소거된\s*거|안\s*나와)\s*(있어|있나|있니|있어요|있는\s*거야)?\s*\S*|음소거\s*(중|상태)\S*", t.strip().rstrip("?？ ")) \
             and (re.search(r"[?？]|몇|얼마|어느|있어|있나|있니|상태|중|거야|크기|안\s*나와", t) or re.fullmatch(r"\s*지금\s*(볼륨|소리|음량)\s*", t)):
         return {"op": "volume_get"}   # '볼륨 몇이야', '소리 꺼져 있어?' (전에는 대화거나 음소거를 했음)
@@ -593,6 +597,8 @@ def obs_source_args(t: str) -> dict | None:
 
 
 def obs_args(t: str) -> dict | None:
+    if re.fullmatch(r"\s*(obs|OBS|오비에스|방송)?\s*(씬|장면)\s*(을|를|좀)?\s*(바꿔|전환|변경|넘겨)\S*\s*", t):
+        return {"op": "scenes"}   # 'OBS 장면 바꿔': 어느 장면인지 안 말했으니 목록만 (전에는 'OBS'라는 장면을 찾았음)
     if re.search(r"(obs|OBS|오비에스|방송)\s*녹화\S*\s*(파일|폴더)?\s*(은|는|이|가)?\s*(어디\s*(에\s*)?(있어|저장\S*)|어딨어|어디야)", t):
         return {"op": "record_dir"}   # 'obs 녹화 어디 저장돼': OBS 녹화 폴더 (GetRecordDirectory, 전에는 대화)
     sa = obs_source_args(t)
@@ -651,6 +657,9 @@ def obs_args(t: str) -> dict | None:
     if m:   # '자리 비움 화면' (전에는 화면을 읽었음)
         return {"op": "scene", "name": re.sub(r"^(잠깐|잠시)\s*", "", m.group(1)).strip()}
     t = re.sub(r"^\s*(bgm|BGM|배경\s*음악)(?=\s*(을|를|좀)?\s*(꺼|켜|음소거))", "브금", t)   # '브금 꺼': OBS 의 브금 소리 (전에는 '브금' 프로그램을 닫으려 했음)
+    if re.fullmatch(r"\s*(지금\s*)?(방송\s*)?(마이크|마이크\s*소리)\s*(가|이|는)?\s*(지금\s*)?(꺼져|켜져|음소거\s*(돼|되어|된\s*거|중)|살아|들어가고|잡히고|나가고)\s*(있어|있나|있니|있어요|있는\s*거야|야|이야|인가|있지)?\s*[?？]?\s*", t) \
+            and (re.search(r"[?？]|있나|있니|있는\s*거|인가|있지", t) or re.search(r"(꺼져|켜져|음소거)\s*(있어|돼|중)", t)):
+        return {"op": "mics"}   # '마이크 꺼져 있어?': 보기만 (전에는 마이크를 껐음)
     m = re.search(r"(마이크|데스크톱\s*오디오|게임\s*소리|^\s*브금)\s*(을|를|좀)?\s*(음소거\s*(를|을)?\s*(풀어|해제|꺼)|꺼|켜|음소거)", t)
     if m:   # '마이크 켜'는 켜기만, '마이크 꺼·음소거'는 끄기만 (전에는 둘 다 켜짐·꺼짐을 뒤집어서 켜진 마이크를 '켜'라고 하면 꺼졌음)
         want = "on" if re.match(r"(켜|음소거\s*(를|을)?\s*(풀어|해제|꺼))", m.group(3)) else "off"
@@ -1225,6 +1234,7 @@ def at_time(t: str, now=None):
     if not m:
         return None
     now = now or datetime.now()
+    roll7 = False
     day, part, h = (m.group(1) or "").strip(), (m.group(2) or "").strip(), int(m.group(3))
     mi = 30 if m.group(5) else int(m.group(4) or 0)
     if h > 24 or mi > 59:
@@ -1251,6 +1261,7 @@ def at_time(t: str, now=None):
                 ahead = (wk - now.weekday()) + 7
             elif pre == "다다음주":
                 ahead = (wk - now.weekday()) + 14
+            roll7 = ahead == 0 and pre in ("", "오는")   # '수요일 10시에'를 수요일 11시에 말하면 다음 주 수요일 (전에는 지난 시각이라 다시 말해 달라고 했음)
             d0 = today0 + timedelta(days=ahead)
             cut = wd_
         base, day = d0, "날"
@@ -1270,6 +1281,8 @@ def at_time(t: str, now=None):
     if not day:
         cands += [c + timedelta(days=1) for c in cands]
     future = [c for c in cands if c > now]
+    if not future and roll7:
+        future = [c + timedelta(days=7) for c in cands if c + timedelta(days=7) > now]
     rest = re.sub(r"\s+", " ", (t[:m.start()] + " " + t[m.end():]).strip())
     return (future[0].timestamp() if future else 0.0), rest   # 0: 이미 지난 시각 (바로 하지 않고 다시 말해 달라고 함)
 
@@ -1784,6 +1797,11 @@ SHORTCUTS = [  # (말, 키, 이름) — 앞에 떠 있는 창에 누름
     (r"새\s*탭", "ctrl+t", "새 탭"), (r"탭\s*닫(기|아)?", "ctrl+w", "탭 닫기"), (r"새로\s*고침", "f5", "새로 고침"),
     (r"찾기\s*창", "ctrl+f", "찾기 창"), (r"(페이지\s*(에서\s*)?)?찾기", "ctrl+f", "찾기 창"),   # 크롬 도움말: Ctrl+F 찾기
     (r"다시\s*하기|다시\s*실행|되돌리기\s*취소|redo", "ctrl+y", "다시 실행"),
+    (r"(닫은\s*)?탭\s*(을|를)?\s*(다시|도로)\s*(열어|살려|띄워|복구)\S*", "ctrl+shift+t", "닫은 탭 다시 열기"),   # '탭 다시 열어' (전에는 '탭 다시' 프로그램을 열려 했음)
+    (r"(크롬\s*|브라우저\s*|엣지\s*)?개발자\s*도구(\s*(열어|켜|띄워)\S*)?", "f12", "개발자 도구"),   # 크롬 도움말: F12
+    (r"(페이지\s*)?(소스\s*(코드)?|html)\s*보기(\s*(열어|띄워)\S*)?", "ctrl+u", "페이지 소스 보기"),   # 크롬 도움말: Ctrl+U
+    (r"(페이지|웹\s*페이지|이\s*페이지)\s*저장(\s*해\S*)?", "ctrl+s", "페이지 저장"),   # 크롬 도움말: Ctrl+S
+    (r"(윈도우\s*)?음성\s*(입력|타이핑|받아\s*쓰기)(\s*(켜|열어|해)\S*)?", "win+h", "음성 입력"),   # Microsoft 단축키 문서: Win+H 음성 입력
     (r"(닫힌|방금\s*닫은|아까\s*닫은|닫았던)\s*탭(\s*(을|를))?(\s*(다시|도로))?(\s*(열어|살려|띄워|복구))?", "ctrl+shift+t", "닫은 탭 다시 열기"),   # 크롬 도움말: Ctrl+Shift+T
     (r"페이지\s*(아래|밑)\s*(로|으로)?", "page_down", "한 페이지 아래"), (r"페이지\s*위\s*(로|으로)?", "page_up", "한 페이지 위"),
     (r"(크롬\s*|브라우저\s*|엣지\s*)?새\s*창(\s*(열어|띄워))?", "ctrl+n", "새 창"),   # 크롬·엣지 도움말: Ctrl+N
@@ -2143,6 +2161,26 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.match(r"^\s*(주말|토\s*일)\s*(에|에는|엔)?\s*(오전|오후|아침|저녁|밤|낮|새벽)?\s*\d{1,2}\s*시", t) and re.search(r"(켜|꺼|끄|열어|닫아|잠가|틀어|돌려|올려|내려)\S*\s*$", t) and not _inner:
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,
                 "args": {"say": "이번 주말 한 번인지, 주말마다인지 말씀해 주세요. 예: '이번 토요일 10시에 에어컨 켜', '주말마다 10시에 에어컨 켜'. 아직 아무것도 맞추지 않았어요."}}   # '주말 10시에 에어컨 켜' (전에는 '주말 에어컨'을 오늘 10시에 켜려 했음)
+    if re.fullmatch(r"\s*(내\s*)?메모\s*(가|는|이)?\s*(지금\s*)?(몇\s*개\S*|몇\s*개나\s*\S*|얼마나\s*(있어|돼)\S*)(\s*(있어|있니|있나|있어요|돼|써\s*놨어|적었어)\S*)?\s*[?？]?\s*", t):
+        return {"intent": "memo", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "list"}}   # '메모 몇 개야' (전에는 대화)
+    tr_ = re.fullmatch(r"\s*(마이크|블루투스|웹캠|카메라|헤드셋|이어폰)\s*(가|이|는|은)?\s*(왜\s*)?(갑자기\s*)?(안\s*돼|안\s*되네|안\s*돼요|안\s*잡혀|안\s*잡히네|인식\s*(이\s*)?안\s*돼|연결\s*(이\s*)?안\s*돼|안\s*나와|안\s*켜져)\S*\s*[?？]?\s*", t)
+    if tr_:   # '마이크 안 돼': 고칠 수 있는 설정 화면만 엶 (열기 전에 물어봄, 전에는 대화)
+        w = tr_.group(1)
+        page, said = (("bluetooth", "블루투스") if w == "블루투스" else ("privacy-webcam", "카메라(앱 권한)") if w in ("웹캠", "카메라")
+                      else ("sound", "소리(입력·출력 장치)"))
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "settings_page", "page": page, "said": said}}
+    sr_ = re.fullmatch(r"\s*(오늘\s*|어제\s*|이번\s*주\s*|지난\s*주\s*)?(축구|야구|농구|배구|롤|LCK|lck|EPL|epl|K리그|k리그|KBO|kbo|NBA|nba|프리미어\s*리그|챔스|챔피언스\s*리그|월드컵|올림픽)\s*(경기\s*)?(결과|점수|스코어|일정|순위|중계|패치\s*노트)\s*(좀\s*)?(알려\S*|보여\S*|어떻게\s*됐어\S*|찾아\S*|뭐야\S*|어때\S*)?\s*[?？]?\s*", t)
+    if sr_:   # '축구 결과', '롤 패치 노트': 네이버 검색 결과만 엶 (전에는 대화, 점수를 지어낼 수 있었음)
+        q = re.sub(r"\s+", " ", "".join(x for x in (sr_.group(1), sr_.group(2), " ", sr_.group(3), sr_.group(4)) if x)).strip()
+        return {"intent": "search_web", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"query": q, "site": "네이버"}}
+    if re.fullmatch(r"\s*(윈도우|윈도|컴퓨터|컴|pc|PC|피씨|시스템|바탕\s*화면)\s*(의\s*)?(알림|알람|팝업\s*알림)\s*(을|를|좀)?\s*(다\s*)?(꺼|끄|켜|안\s*뜨게|설정|바꿔|안\s*오게)\S*(\s*(해|해\s*줘|만들어)\S*)?\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '윈도우 알림 꺼': 알림 설정 화면만 엶 (전에는 '윈도우'라는 타이머를 지우려 했음)
+                "args": {"op": "settings_page", "page": "notifications", "said": "윈도우 알림"}}
+    if re.fullmatch(r"\s*(제어판|작업\s*관리자)\s*", t):
+        return {"intent": "act", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "open_app", "target": re.sub(r"\s+", " ", t.strip())}}   # '제어판' 한 마디 (전에는 대화)
+    ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
+    if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
     mo_ = re.match(r"^(메모장|노트패드|notepad|워드패드)\s*(?:에|에다|에다가)\s*['\"“]?(.+?)['\"”]?\s*(?:이?라고\s*)?(?:써|쓰|입력|적어|쳐|타이핑)\S*$", t.strip(), re.I)
     if mo_ and not _inner:   # '메모장에 오늘 할 일 써줘' (전에는 '오늘 할 일' 목록을 보여 줬음): 열고 그 창에 씀
         return {"intent": "act", "goal": t, "topic": topic_of(t), "feedback": 0,
@@ -3204,7 +3242,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if re.search(r"(지워|삭제|빼|없애)", t):   # 지우지 않고 '뺀 메모'로 표시
             out.update(intent="memo", args={"op": "drop", "number": int(dm.group(1)) if dm else (-1 if re.search(r"(방금|마지막|아까|최근)", t) else 0),
                                              "all": bool(re.search(r"(다|전부|모두)", t))})
-        elif re.search(r"(보여|목록|뭐\s*있|뭐였|뭐야|뭐\s*썼|뭐\s*적었)", t) and not m:
+        elif re.search(r"(보여|목록|뭐\s*있|뭐였|뭐야|뭐\s*썼|뭐\s*적었|몇\s*개)", t) and not m:
             out.update(intent="memo", args={"op": "list"})  # 방금 메모 뭐였지
         elif re.search(r"(찾아|검색)", t):
             q = re.sub(r"(메모에서|메모\s*(찾아|검색)\S*|찾아\S*|좀)", " ", t).strip()
