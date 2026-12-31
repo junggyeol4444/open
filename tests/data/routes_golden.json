@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 707
+   "minutes": 573
   }
  },
  "10분 뒤에 메일 보내": {
@@ -8621,7 +8621,7 @@
  "치킨 시켜줘": {
   "intent": "notyet",
   "args": {
-   "say": "주문·결제는 자비스가 하지 않아요. 쇼핑몰 앱이나 사이트에서 직접 해 주세요."
+   "say": "주문·결제는 자비스가 하지 않아요. 예매도 마찬가지예요. 앱이나 사이트에서 직접 해 주세요. 찾아보기는 할 수 있어요 (예: '근처 치킨집 찾아줘')."
   }
  },
  "전기장판 꺼": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 707
+   "minutes": 573
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12430,6 +12430,90 @@
   "args": {
    "op": "list",
    "word": "장보기"
+  }
+ },
+ "치킨 시켜": {
+  "intent": "notyet",
+  "args": {
+   "say": "주문·결제는 자비스가 하지 않아요. 예매도 마찬가지예요. 앱이나 사이트에서 직접 해 주세요. 찾아보기는 할 수 있어요 (예: '근처 치킨집 찾아줘')."
+  }
+ },
+ "영화 예매해": {
+  "intent": "notyet",
+  "args": {
+   "say": "주문·결제는 자비스가 하지 않아요. 예매도 마찬가지예요. 앱이나 사이트에서 직접 해 주세요. 찾아보기는 할 수 있어요 (예: '근처 치킨집 찾아줘')."
+  }
+ },
+ "KTX 표 끊어": {
+  "intent": "notyet",
+  "args": {
+   "say": "주문·결제는 자비스가 하지 않아요. 예매도 마찬가지예요. 앱이나 사이트에서 직접 해 주세요. 찾아보기는 할 수 있어요 (예: '근처 치킨집 찾아줘')."
+  }
+ },
+ "파파고 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://papago.naver.com"
+  }
+ },
+ "인스타 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://www.instagram.com"
+  }
+ },
+ "유튜브 스튜디오 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://studio.youtube.com"
+  }
+ },
+ "쿠팡 열어": {
+  "intent": "act",
+  "args": {
+   "op": "open_url",
+   "url": "https://www.coupang.com"
+  }
+ },
+ "택배 언제 와": {
+  "intent": "mail",
+  "args": {
+   "op": "search",
+   "query": "배송"
+  }
+ },
+ "쿠팡 주문 조회": {
+  "intent": "mail",
+  "args": {
+   "op": "from",
+   "name": "쿠팡",
+   "read": true,
+   "summary": false
+  }
+ },
+ "어제 날씨": {
+  "intent": "notyet",
+  "args": {
+   "say": "지난 날씨는 아직 못 봐요. 오늘부터 7일 동안의 예보만 볼 수 있어요 ('내일 날씨', '이번 주 날씨')."
+  }
+ },
+ "메일로 뭐 할 수 있어": {
+  "intent": "help",
+  "args": {
+   "topic": "메일"
+  }
+ },
+ "자비스 다시 시작": {
+  "intent": "chat",
+  "args": {}
+ },
+ "안 예약 다 지워도 돼": {
+  "intent": "notyet",
+  "args": {
+   "say": "알겠어요, 하지 않을게요."
   }
  },
  "자비스": {
