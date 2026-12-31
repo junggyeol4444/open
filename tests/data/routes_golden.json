@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 573
+   "minutes": 557
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 573
+   "minutes": 557
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12514,6 +12514,65 @@
   "intent": "notyet",
   "args": {
    "say": "알겠어요, 하지 않을게요."
+  }
+ },
+ "이 파일 어디 있어": {
+  "intent": "notyet",
+  "args": {
+   "say": "어떤 파일인지 이름으로 말씀해 주세요. 예: '보고서 파일 찾아줘', '어제 받은 pdf 찾아줘'."
+  }
+ },
+ "새 폴더 만들어줘 사진정리": {
+  "intent": "notyet",
+  "args": {
+   "say": "어디에 만들지 말씀해 주세요. 예: '바탕화면에 사진정리라는 폴더 만들어줘', '문서에 새 폴더 만들어줘'."
+  }
+ },
+ "휴지통 열어": {
+  "intent": "notyet",
+  "args": {
+   "say": "휴지통 열기는 아직 못 해요. 바탕화면의 휴지통 아이콘을 눌러 주세요. '휴지통 비워'는 할 수 있어요 (먼저 물어봐요)."
+  }
+ },
+ "마크 비 그쳐": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "weather clear"
+  }
+ },
+ "마크 비 오게": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "weather rain"
+  }
+ },
+ "Steve 귓속말 안녕": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "tell Steve 안녕"
+  }
+ },
+ "캡처한 거 보여줘": {
+  "intent": "snapshot",
+  "args": {
+   "op": "find",
+   "query": "",
+   "days": 7
+  }
+ },
+ "obs 녹화 폴더 열어": {
+  "intent": "obs",
+  "args": {
+   "op": "record_dir"
+  }
+ },
+ "마크 서버에 아무도 없어?": {
+  "intent": "minecraft",
+  "args": {
+   "op": "players"
   }
  },
  "자비스": {

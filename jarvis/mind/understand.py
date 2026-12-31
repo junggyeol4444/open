@@ -780,9 +780,12 @@ def minecraft_args(t: str) -> dict:
         return {"op": "command", "cmd": "whitelist list"}
     if re.search(r"화이트\s*리스트", t) and re.search(r"(추가|넣어|등록|빼|제거|삭제)", t) and not re.search(r"([A-Za-z0-9_]{3,16})", t):
         return {"op": "notyet", "say": "화이트리스트에는 마크 닉네임(영문·숫자·_ 3~16자)으로 말씀해 주세요. 예: '화이트리스트에 Steve 추가'. 아무것도 바꾸지 않았어요."}
-    m = re.search(r"(?:날씨|비)\s*(을|를)?\s*(좀\s*)?(맑게|맑음|그치게|비\s*오게|비|천둥|번개)", t)
-    if m:   # '마크 날씨 맑게': 바닐라 /weather clear|rain|thunder (먼저 물음)
-        return {"op": "command", "cmd": "weather " + ("clear" if re.search(r"(맑|그치)", m.group(3)) else "thunder" if re.search(r"(천둥|번개)", m.group(3)) else "rain")}
+    mw_ = re.fullmatch(r"\s*([A-Za-z0-9_]{3,16})\s*(한테|에게|님한테)?\s*(귓속말|귓말|귓)\s*(로)?\s*(보내\S*\s*)?['\"“]?(.{1,80}?)['\"”]?\s*(이?라고)?\s*(보내\S*|해\S*|줘)?\s*", t)
+    if mw_ and mw_.group(6).strip():   # 'Steve 귓속말 안녕': 바닐라 /tell (먼저 물음, 전에는 대화)
+        return {"op": "command", "cmd": f"tell {mw_.group(1)} {mw_.group(6).strip()}"}
+    m = re.search(r"(?:날씨|비)\s*(을|를|가|좀)?\s*(좀\s*)?(맑게|맑음|그치게|그쳐|그만\s*오게|안\s*오게|멈춰|비\s*오게|오게|내리게|비|천둥|번개)", t)
+    if m:   # '마크 날씨 맑게', '마크 비 그쳐': 바닐라 /weather clear|rain|thunder (먼저 물음)
+        return {"op": "command", "cmd": "weather " + ("clear" if re.search(r"(맑|그치|그쳐|그만|안\s*오|멈춰)", m.group(3)) else "thunder" if re.search(r"(천둥|번개)", m.group(3)) else "rain")}
     m = re.search(r"시간\s*(을|를)?\s*(좀\s*)?(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)?", t) \
         or re.fullmatch(r"\s*(마크|마인크래프트)\s*(좀\s*)?(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)\s*(바꿔|해|만들어|돌려)?\S*\s*", t)
     if m:   # '마크 낮으로'도 (전에는 대화)   # '마크 시간 낮으로': 바닐라 /time set day|night|noon|midnight (먼저 물음)
@@ -2209,6 +2212,21 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         w_ = re.sub(r"\s+", " ", hp_.group(1))
         tp_ = {"이메일": "메일", "캘린더": "일정", "타이머": "알람", "마크": "마크 서버", "obs": "방송", "OBS": "방송"}.get(w_, w_)
         return {"intent": "help", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"topic": tp_}}
+    if re.fullmatch(r"\s*(이|그|저|이거|그거)\s*(파일|폴더|사진|문서)\s*(은|는|이|가)?\s*(어디\s*(있어|있지|있더라|에\s*있어|야)\S*|어딨어\S*|찾아\S*)\s*[?？]?\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '이 파일 어디 있어' (전에는 '이'라는 이름을 찾았음)
+                "args": {"say": "어떤 파일인지 이름으로 말씀해 주세요. 예: '보고서 파일 찾아줘', '어제 받은 pdf 찾아줘'."}}
+    if re.fullmatch(r"\s*(휴지통)\s*(을|를|좀)?\s*(열어|띄워|보여)\S*\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '휴지통 열어' (전에는 '휴지통' 프로그램을 찾다 실패했음)
+                "args": {"say": "휴지통 열기는 아직 못 해요. 바탕화면의 휴지통 아이콘을 눌러 주세요. '휴지통 비워'는 할 수 있어요 (먼저 물어봐요)."}}
+    if re.fullmatch(r"\s*새\s*폴더\s*(하나\s*)?(만들어|생성해)\S*\s+(\S.{0,20})\s*", t) or (re.fullmatch(r"\s*(\S.{0,20}?)\s*(이라는|라는)\s*(새\s*)?폴더\s*(만들어|생성해)\S*\s*", t) and not re.search(r"(에|에다|안에)\s", t)):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '새 폴더 만들어줘 사진정리': 어디에 만들지 물음 (전에는 대화)
+                "args": {"say": "어디에 만들지 말씀해 주세요. 예: '바탕화면에 사진정리라는 폴더 만들어줘', '문서에 새 폴더 만들어줘'."}}
+    if re.fullmatch(r"\s*(방금|아까|최근에?|오늘)?\s*(캡처|캡쳐|스크린샷|화면\s*캡처)\s*(한|찍은|해\s*둔)\s*(거|것|사진|화면|파일)\s*(좀\s*)?(보여\S*|찾아\S*|어디\s*있어\S*|어딨어\S*)\s*[?？]?\s*", t):
+        return {"intent": "snapshot", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "find", "query": "", "days": 7}}   # '캡처한 거 보여줘' (전에는 대화)
+    if re.fullmatch(r"\s*(obs|OBS|오비에스|방송)\s*녹화\s*(파일\s*)?(폴더|저장\s*폴더)\s*(좀\s*)?(열어|보여|띄워|알려)\S*\s*", t):
+        return {"intent": "obs", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "record_dir"}}   # 'obs 녹화 폴더 열어': 폴더가 어딘지 알려 줌 (전에는 'obs 녹화 폴더' 프로그램을 찾았음)
+    if re.fullmatch(r"\s*(마크|마인크래프트)\s*(서버)?\s*(에)?\s*(아무도|사람)\s*(없어|없나|없니|있어|있나|있니)\S*\s*[?？]?\s*", t):
+        return {"intent": "minecraft", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "players"}}   # '마크 서버에 아무도 없어?'
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
@@ -3672,6 +3690,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
             or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨)?\s*(좀\s*)?(크리에이티브|크리|서바이벌|서바|어드벤처|모험|관전|스펙테이터)\s*(모드)?\s*(로|으로)?\s*(좀\s*)?(바꿔|해|전환|만들어)?\S*\s*$", t, re.I) \
             or re.match(r"^[A-Za-z0-9_]{3,16}\s*(을|를|님|씨)?\s*(좀\s*)?(나|저|내)\s*(한테|에게|쪽으로|옆으로)\s*(좀\s*)?(텔레포트|텔포|tp|순간\s*이동)", t, re.I) \
             or re.match(r"^(마크|마인크래프트)\s+(몇\s*명|접속)", t) \
+            or re.match(r"^(마크|마인크래프트)\s*(서버)?\s*(에서|에|의)?\s*(날씨|비)\s*(을|를|가|좀)?\s*(좀\s*)?(맑게|맑음|그치게|그쳐|그만\s*오게|안\s*오게|멈춰|비\s*오게|오게|내리게|천둥|번개)", t) \
+            or re.match(r"^[A-Za-z0-9_]{3,16}\s*(한테|에게|님한테)?\s*(귓속말|귓말|귓)\s*(로)?\s*\S", t, re.I) \
             or re.match(r"^(마크|마인크래프트)\s*(서버)?\s*(에서|에)?\s+[A-Za-z0-9_]{3,16}\s*(을|를|님|씨|의|한테|에게|님한테)?\s*(좀\s*)?([A-Za-z0-9_]{3,16}\s*(한테|에게|로|으로)\s*)?(킥|밴|추방|강퇴|차단|오피|op\b|텔레포트|텔포|tp\b|크리|서바|모험|관전|게임\s*모드|겜모|" + _MC_ITEMS + ")", t, re.I) \
             or re.fullmatch(r"\s*(마크|마인크래프트)\s*(좀\s*)?(낮|아침|밤|저녁|한밤|정오|자정)\s*(으로|로)\s*(바꿔|해|만들어|돌려)?\S*\s*", t) \
             or re.match(r"^(마크|마인크래프트)\s+(접속자|누구|플레이어|난이도|게임\s*모드|월드\s*저장|저장|로그|에러|오류|tps|화이트|공지|전체\s*공지|메시지|채팅\s*으로)", t, re.I) \
