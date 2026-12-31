@@ -3014,7 +3014,8 @@ class Thinker:
         if hm and 1 <= int(hm.group(1)) <= 6 and not re.search(r"(오전|오후|새벽|아침|저녁|밤)", text) and re.search(r":1[3-8]:", sch["every"] + ":"):
             pm_note = f" 오후 {int(hm.group(1))}시로 했어요. 새벽이면 '새벽 {int(hm.group(1))}시'라고 말해 주세요."
         if sch.get("default_time"):
-            pm_note += " 시각을 안 말씀하셔서 오전 9시로 했어요. 바꾸려면 시각을 같이 말해 주세요."
+            hh_ = int(sch["every"].split(":")[-2])
+            pm_note += f" 시각을 안 말씀하셔서 {'오전' if hh_ < 12 else '오후'} {hh_ if hh_ <= 12 else hh_ - 12}시로 했어요. 바꾸려면 시각을 같이 말해 주세요."
         return Outcome(True, f"{when}{'' if when.endswith('마다') else '에'} '{sch['text']}' {what}. (예약 {sid}번, /예약 으로 보기){pm_note}")
 
     def _do_code_project(self, a, u, text) -> Outcome:

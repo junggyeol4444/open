@@ -90,7 +90,8 @@ def test_calendar_recall_and_pull_earlier(cfg):
     j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
     now = datetime.now().replace(second=0, microsecond=0)
     j.registry.add(EditCal([ev("팀 회의", now + timedelta(hours=2), now + timedelta(hours=3))]))
-    j.handle("12월 30일 저녁 7시 송년회 잡아줘")
+    d_ = now + timedelta(days=3)   # 날을 박아 두면 그날이 지나면 깨져서 사흘 뒤로 (전에는 '12월 30일'이라 12월 31일부터 실패)
+    j.handle(f"{d_.month}월 {d_.day}일 저녁 7시 송년회 잡아줘")
     assert "송년회" in j.handle("송년회 몇 시였지")
     out = j.handle("그 약속 30분 앞당겨줘")
     assert "송년회" in out and "18:30" in out

@@ -2178,6 +2178,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                 "args": {"op": "settings_page", "page": "notifications", "said": "윈도우 알림"}}
     if re.fullmatch(r"\s*(제어판|작업\s*관리자)\s*", t):
         return {"intent": "act", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "open_app", "target": re.sub(r"\s+", " ", t.strip())}}   # '제어판' 한 마디 (전에는 대화)
+    if re.fullmatch(r"\s*(새해|신정)\s*(까지)?\s*(카운트\s*다운|카운트다운|몇\s*시간\s*남았\S*|얼마나\s*남았\S*|몇\s*분\s*남았\S*)\s*(해\s*줘|해줘|알려\S*)?\s*[?？]?\s*", t):
+        return {"intent": "date_calc", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {}}   # '새해 카운트다운' (전에는 대화)
+    if re.fullmatch(r"\s*(컴퓨터|컴|pc|PC|피씨|노트북)\s*(를|을)?\s*(오늘\s*)?(몇\s*시에|언제)\s*(켰어|켰지|켰더라|켜졌어|부팅\S*)\s*[?？]?\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "uptime"}}   # '컴퓨터 몇 시에 켰어': 켠 때 (전에는 상태 보기)
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
@@ -3813,7 +3817,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         out.update(intent="remind", args={"minutes": n, "text": what or "알림"})
         return out
     t_r = re.sub(r"점심\s*시간", "12시", t)   # '점심시간에 알려줘'
-    m2 = re.match(r"^(.*?\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*에)\s*(.{1,15}?)\s*알림\s*(좀\s*)?(맞춰|해|줘|설정)?\S*\s*$", t_r)
+    m2 = re.match(r"^(.*?\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?\s*에)\s*(.{1,15}?)\s*알림\s*(좀\s*)?(맞춰|해|줘|설정)?\S*\s*$", t_r) \
+        or re.match(r"^((?:이번\s*달\s*|다음\s*달\s*|담\s*달\s*)?(?:\d{1,2}\s*월\s*)?\d{1,2}\s*일\s*에)\s*(.{1,15}?)\s*알림\s*(좀\s*)?(맞춰|해|줘|설정)?\S*\s*$", t_r)   # '1월 1일에 월세 알림' (전에는 대화)
     if m2:   # '5시에 퇴근 알림'
         t_r = f"{m2.group(1)} {m2.group(2)} 알려줘"
     mm = re.match(r"^(.+?에)\s*(알려|말해)\s*(줘|주세요)\s+(.+)$", t_r)

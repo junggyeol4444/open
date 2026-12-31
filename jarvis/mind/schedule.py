@@ -4,6 +4,7 @@ every 형식
 - "min:30"         30분마다
 - "daily:09:00"    매일 9시
 - "weekly:0:09:00" 매주 월요일 9시 (월=0 ... 일=6)
+- "monthly:1:09:00" 매달 1일 9시 (그 달에 없는 날이면 그 달 마지막 날)
 - "once:1766452800" 한 번만 (그 시각, 유닉스 초). 한 번 하고 나면 꺼짐 ("30분 뒤에 거실 불 꺼줘")
 
 말에서 읽기 (규칙)
@@ -23,6 +24,7 @@ _DAYS = "월화수목금토일"
 _EVERY_MIN = re.compile(r"(\d+)\s*(분|시간)\s*마다")
 _TIME = re.compile(r"(오전|오후|아침|저녁|밤|낮|새벽)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?")
 _DAILY = re.compile(r"매일|날마다|하루마다")
+_MONTHLY = re.compile(r"(?:매달|매월|달마다|한\s*달마다)\s*(\d{1,2})\s*일(?:\s*마다)?|(?<!\d)(\d{1,2})\s*일\s*마다")
 _WEEKLY = re.compile(r"매주\s*([월화수목금토일])요일|([월화수목금토일])요일\s*마다")
 _WEEKDAYS = re.compile(r"(평일|주중)(마다|에는|엔)?|매주\s*주말|주말마다|(?<!이번\s)(?<!다음\s)주말(에는|엔)"
                        r"|(?<!이번\s)(?<!다음\s)(?<!이번)(?<!다음)주말(?=\s*(에)?\s*(오전|오후|아침|저녁|밤|새벽)?\s*\d{1,2}\s*시[^,]{0,12}?(알람|깨워|모닝콜))")   # '주말 9시 알람' (전에는 내일 9시 한 번만 맞췄음)
@@ -55,26 +57,36 @@ def parse(text: str) -> dict | None:
         rest = _EVERY_MIN.sub("", rest)
     else:
         w = _WEEKLY.search(t)
-        d = _DAILY.search(t)
+        mo = _MONTHLY.search(t)
+        if mo and not 1 <= int(mo.group(1) or mo.group(2)) <= 31:
+            mo = None
+        d = _DAILY.search(t) or mo
         wd = _WEEKDAYS.search(t)
         if wd and not re.search(r"(알려|깨워|줘|해|켜|꺼|틀어|실행|보내|돌려|알람|알림|모닝콜|열어|닫아|잠가|올려|내려)", t):
             wd = None   # '평일 22시쯤 보통 OBS 를 켬' 같은 기록 말은 예약이 아님
         tm = _TIME.search(t)
         default_time = False
         if (w or d or wd) and not tm and re.search(r"(알려\s*(줘|주세요|줄래)?|\S\s+알림\s*(해\s*줘|해줘|맞춰\S*|설정\S*|줘)?)\s*$", t):   # '주말마다 청소하라고 알려줘': 시각이 없으면 9시
-            tm, default_time = re.search(r"(오전)?\s*(9)\s*시()()", "오전 9시"), True
+            pw = re.search(r"(?<![가-힣])(새벽|아침|오전|점심|낮|오후|저녁|밤)(?:\s*에)?(?=\s)", t)
+            hh = {"새벽": 6, "아침": 8, "오전": 9, "점심": 12, "낮": 13, "오후": 15, "저녁": 18, "밤": 21}[pw.group(1)] if pw else 9
+            tm, default_time = re.search(r"()\s*(\d+)\s*시()()", f"{hh}시"), True   # '매일 저녁 운동하라고 알려줘': 저녁 6시 (전에는 아침 9시에 '저녁 운동'을 알렸음)
+            if pw:
+                rest = rest.replace(pw.group(0), " ", 1)
         if (w or d or wd) and tm:
             h, mi = _hm(tm, t)
-            if w:
+            if mo:   # '매달 1일에 월세 내라고 알려줘' (전에는 한 번만 알렸고 '매달'이 알림 글에 남았음)
+                every = f"monthly:{int(mo.group(1) or mo.group(2))}:{h:02d}:{mi:02d}"
+            elif w:
                 every = f"weekly:{_DAYS.index(w.group(1) or w.group(2))}:{h:02d}:{mi:02d}"
             elif wd:   # '평일 7시에 깨워줘', '주말마다 10시에'
                 every = f"{'weekdays' if wd.group(1) else 'weekends'}:{h:02d}:{mi:02d}"
             else:
                 every = f"daily:{h:02d}:{mi:02d}"
-            rest = _TIME.sub("", _WEEKLY.sub("", _DAILY.sub("", _WEEKDAYS.sub("", rest))))
+            rest = _TIME.sub(" ", _WEEKLY.sub(" ", _DAILY.sub(" ", _MONTHLY.sub(" ", _WEEKDAYS.sub(" ", rest)))))
     if not every:
         return None
     rest = re.sub(r"^\s*(에|에는|마다)\s*", "", rest).strip(" ,.")
+    rest = re.sub(r"\s+(에|에는)(?=\s+(알려|말해|알림)|\s*$)", "", re.sub(r"\s+", " ", rest)).strip(" ,.")   # '약 먹으라고 매일 9시에 알려줘'의 남은 '에' (전에는 '약 먹으라고에'라고 알렸음)
     mm = re.fullmatch(r"(알려|말해)\s*(줘|주세요|줄래)\s+(.+)", rest)
     if mm:   # '주말마다 10시에 알려줘 청소': 내용이 뒤에 옴
         rest = f"{mm.group(3)} 알려줘"
@@ -116,6 +128,18 @@ def next_due(every: str, after: float | None = None) -> float:
         while cand.timestamp() <= now or (cand.weekday() < 5) != (kind == "weekdays"):
             cand += timedelta(days=1)
         return cand.timestamp()
+    if kind == "monthly":
+        import calendar
+
+        dd, h, mi = map(int, spec.split(":"))
+        y, mo = base.year, base.month
+        for _ in range(3):
+            day = min(dd, calendar.monthrange(y, mo)[1])   # 31일이 없는 달은 마지막 날
+            cand = datetime(y, mo, day, h, mi)
+            if cand.timestamp() > now:
+                return cand.timestamp()
+            y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+        return cand.timestamp()
     if kind == "weekly":
         wd, h, mi = map(int, spec.split(":"))
         cand = base.replace(hour=h, minute=mi, second=0, microsecond=0) + timedelta(days=(wd - base.weekday()) % 7)
@@ -136,6 +160,9 @@ def describe(every: str) -> str:
         return f"매일 {spec}"
     if kind in ("weekdays", "weekends"):
         return f"{'평일' if kind == 'weekdays' else '주말'} {spec}"
+    if kind == "monthly":
+        dd, h, mi = spec.split(":")
+        return f"매달 {dd}일 {h}:{mi}"
     if kind == "weekly":
         wd, h, mi = spec.split(":")
         return f"매주 {_DAYS[int(wd)]}요일 {h}:{mi}"

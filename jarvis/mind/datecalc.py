@@ -106,7 +106,15 @@ def _age(t: str, today: date) -> str | None:
     return f"{y}년생은 올해 생일이 지났으면 만 {base}살, 아직이면 만 {base - 1}살이에요 (생일까지 말하면 정확히 셀게요)."
 
 
-def answer(t: str, today: date | None = None, lunar=None) -> str | None:
+def answer(t: str, today: date | None = None, lunar=None, now=None) -> str | None:
+    if re.search(r"(새해|신정|내년|1월\s*1일)\s*(까지|카운트\s*다운|카운트다운)", t) and re.search(r"(몇\s*시간|몇\s*분|얼마|카운트\s*다운|카운트다운|남았)", t) \
+            and not re.search(r"(며칠|몇\s*일)", t):   # '새해까지 몇 시간', '새해 카운트다운': 자정까지 남은 시간 (전에는 대화)
+        from datetime import datetime as _dt
+
+        n = now or _dt.now()
+        left = int((_dt(n.year + 1, 1, 1) - n).total_seconds())
+        d, h, mi = left // 86400, left % 86400 // 3600, left % 3600 // 60
+        return f"{n.year + 1}년 1월 1일 0시까지 " + (f"{d}일 " if d else "") + f"{h}시간 {mi}분 남았어요."
     today = today or date.today()
     age = _age(t, today)
     if age:
