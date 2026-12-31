@@ -2227,6 +2227,26 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return {"intent": "obs", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "record_dir"}}   # 'obs 녹화 폴더 열어': 폴더가 어딘지 알려 줌 (전에는 'obs 녹화 폴더' 프로그램을 찾았음)
     if re.fullmatch(r"\s*(마크|마인크래프트)\s*(서버)?\s*(에)?\s*(아무도|사람)\s*(없어|없나|없니|있어|있나|있니)\S*\s*[?？]?\s*", t):
         return {"intent": "minecraft", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "players"}}   # '마크 서버에 아무도 없어?'
+    sn_ = re.fullmatch(r"\s*(지금\s*)?(이\s*)?(화면|창)\s*(을|를|좀)?\s*(왼쪽|오른쪽)\s*(반)?\s*(으로|에)\s*(좀\s*)?(붙여|옮겨|놔|보내|채워)\S*\s*", t)
+    if sn_:   # '화면 오른쪽으로 붙여': 지금 창을 오른쪽 반으로 (전에는 화면 읽기)
+        return {"intent": "window_snap", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"how": "left" if sn_.group(5) == "왼쪽" else "right", "name": ""}}
+    if re.fullmatch(r"\s*(바탕\s*화면|데스크톱)\s*(의\s*)?아이콘\s*(들)?\s*(을|를|좀)?\s*(다\s*)?(숨겨|안\s*보이게|없애|보이게|보여|꺼|켜)\S*(\s*(해|해\s*줘|줘))?\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '바탕화면 아이콘 숨겨' (전에는 화면 읽기)
+                "args": {"say": "바탕화면 아이콘 숨기기는 아직 못 해요. 바탕화면 빈 곳을 오른쪽 클릭하고 '보기 > 바탕 화면 아이콘 표시'를 눌러 주세요 (아무것도 바꾸지 않았어요)."}}
+    if re.fullmatch(r"\s*(마우스|커서|마우스\s*커서)\s*(를|을|좀)?\s*(화면\s*)?(왼쪽|오른쪽|가운데|중앙|위|아래|왼쪽\s*위|오른쪽\s*위|왼쪽\s*아래|오른쪽\s*아래|구석)\s*(로|으로|에)?\s*(옮겨|움직여|가져가|보내|놔)?\S*\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '마우스 가운데로' (전에는 대화)
+                "args": {"say": "마우스만 옮기기는 아직 못 해요. 누를 것이 있으면 '확인 눌러', '여기 클릭'처럼 말씀해 주세요."}}
+    rs_ = re.fullmatch(r"\s*(\S{1,8}?)\s*루틴\s*(은|는|이|가|에)?\s*(뭐\s*해\S*|뭐야|뭐였지|뭐였더라|뭐\s*들어\s*있어\S*|뭐\s*하는\s*거야|어떻게\s*돼\S*|내용\S*|순서\S*|단계\S*|보여\S*|뭐\s*있어\S*)\s*[?？]?\s*", t)
+    if rs_ and rs_.group(1) not in ("내", "무슨", "어떤", "그", "이", "모든", "전체", "다"):   # '방송 루틴 뭐 해': 단계만 보여 줌 (전에는 루틴을 돌렸음)
+        return {"intent": "routine", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "show", "name": rs_.group(1)}}
+    if re.fullmatch(r"\s*(내\s*)?루틴\s*(들)?\s*(을|를)?\s*(다|전부|모두)\s*(보여\S*|알려\S*|뭐\s*있어\S*)\s*", t) \
+            or re.fullmatch(r"\s*(무슨|어떤|내가\s*만든)\s*루틴\s*(들)?\s*(이|가)?\s*(있어|있지|있나|있니|있더라|만들었어|만들었지|있었지)\S*\s*[?？]?\s*", t):   # '무슨 루틴 있어' (전에는 '무슨' 루틴을 돌리려 했음)
+        return {"intent": "routine", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "list"}}
+    rc_ = re.fullmatch(r"\s*루틴\s*(하나\s*)?(만들어|추가해|저장해)\S*\s+(\S{1,8})\s*[:：]\s*(.+)", t)
+    if rc_:   # '루틴 만들어 방송: obs 켜고 디스코드 켜' (전에는 디스코드 글을 읽었음)
+        return {"intent": "routine", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "create", "name": rc_.group(3), "body": rc_.group(4).strip()}}
+    if re.fullmatch(r"\s*(어제|그제|그저께)\s*(내가\s*)?(한\s*일|뭐\s*했지|뭐\s*했어|뭐\s*했더라|컴퓨터로\s*뭐\s*했어)\S*\s*[?？]?\s*", t):
+        return {"intent": "activity", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"days_ago": 1 if t.strip().startswith("어제") else 2}}   # '어제 한 일' (전에는 대화)
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}

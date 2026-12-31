@@ -5090,6 +5090,11 @@ class Thinker:
         if op == "triggers":
             tr = d.get("triggers", [])
             return Outcome(True, "자동 루틴:\n" + "\n".join(f"- {x['process']} 켜지면 → {x['routine']}" for x in tr) if tr else "자동 루틴이 없어요.")
+        if op == "show":   # '방송 루틴 뭐 해': 그 루틴 단계만 보여 줌 (돌리지 않음)
+            near = [n for n in d["routines"] if n == name] or [n for n in d["routines"] if name and (name in n or n in name)]
+            if len(near) != 1:
+                return Outcome(False, f"'{name}' 루틴이 없어요." + (f" 있는 루틴: {', '.join(d['routines'])}" if d["routines"] else ""))
+            return Outcome(True, f"'{near[0]}' 루틴: {' → '.join(d['routines'][near[0]])} (돌리려면 '{near[0]} 루틴 실행')")
         if op == "list":
             if not d["routines"]:
                 return Outcome(True, "만든 루틴이 없어요.")

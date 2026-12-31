@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 557
+   "minutes": 436
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 557
+   "minutes": 436
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12573,6 +12573,52 @@
   "intent": "minecraft",
   "args": {
    "op": "players"
+  }
+ },
+ "방송 루틴 뭐 해": {
+  "intent": "routine",
+  "args": {
+   "op": "show",
+   "name": "방송"
+  }
+ },
+ "무슨 루틴 있어": {
+  "intent": "routine",
+  "args": {
+   "op": "list"
+  }
+ },
+ "루틴 만들어 방송: obs 켜고 디스코드 켜": {
+  "intent": "routine",
+  "args": {
+   "op": "create",
+   "name": "방송",
+   "body": "obs 켜고 디스코드 켜"
+  }
+ },
+ "화면 오른쪽으로 붙여": {
+  "intent": "window_snap",
+  "args": {
+   "how": "right",
+   "name": ""
+  }
+ },
+ "바탕화면 아이콘 숨겨": {
+  "intent": "notyet",
+  "args": {
+   "say": "바탕화면 아이콘 숨기기는 아직 못 해요. 바탕화면 빈 곳을 오른쪽 클릭하고 '보기 > 바탕 화면 아이콘 표시'를 눌러 주세요 (아무것도 바꾸지 않았어요)."
+  }
+ },
+ "마우스 가운데로": {
+  "intent": "notyet",
+  "args": {
+   "say": "마우스만 옮기기는 아직 못 해요. 누를 것이 있으면 '확인 눌러', '여기 클릭'처럼 말씀해 주세요."
+  }
+ },
+ "어제 한 일": {
+  "intent": "activity",
+  "args": {
+   "days_ago": 1
   }
  },
  "자비스": {
