@@ -512,7 +512,8 @@ def _shop_args(t: str) -> dict | None:
         name = m.group(4) if m.group(1) in ("장보기",) or re.match(r"(장|살)", m.group(1)) else m.group(1)
         if not re.search(r"^(다|전부|모두|싹)$", name.strip()):
             return {"op": "drop_name", "name": name.strip(), "word": "장보기"}
-    if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(뭐\s*있어|보여\s*줘|보여줘|알려\s*줘|뭐야)?\s*\??", t.strip()):
+    if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(뭐\s*있어|보여\s*줘|보여줘|알려\s*줘|뭐야)?\s*\??", t.strip()) \
+            or re.fullmatch(r"쇼핑\s*(목록|리스트)\s*(좀\s*)?(뭐\s*있어|보여\s*줘|보여줘|보여|알려\s*줘|뭐야|읽어\s*줘)?\s*\??", t.strip()):   # '쇼핑 리스트 보여줘' (전에는 대화)
         return {"op": "list", "word": "장보기"}
     if re.fullmatch(r"(장보기|장\s*볼\s*거|살\s*거)\s*(목록|리스트)?\s*(은|는|을|를)?\s*(다|전부|모두|싹)?\s*(비워|지워|없애|빼|삭제해|초기화해?)\S*\s*", t.strip()):
         return {"op": "drop_all", "word": "장보기"}   # '장보기 목록 비워줘' (전에는 못 알아들었음): 묻고 장보기 것만 뺌
@@ -2182,6 +2183,10 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return {"intent": "date_calc", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {}}   # '새해 카운트다운' (전에는 대화)
     if re.fullmatch(r"\s*(컴퓨터|컴|pc|PC|피씨|노트북)\s*(를|을)?\s*(오늘\s*)?(몇\s*시에|언제)\s*(켰어|켰지|켰더라|켜졌어|부팅\S*)\s*[?？]?\s*", t):
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "uptime"}}   # '컴퓨터 몇 시에 켰어': 켠 때 (전에는 상태 보기)
+    bf_ = re.fullmatch(r"\s*(컴퓨터|컴|pc|PC|피씨|노트북)\s*(를|을)?\s*(끄기|끌|종료하기|종료할|재부팅하기|재부팅할|다시\s*시작하기|다시\s*시작할)\s*(때|거니까|건데)?\s*전에\s*(.+)", t)
+    if bf_:   # '컴퓨터 끄기 전에 저장해': 끄지 않음 (전에는 1분 뒤 끄기로 알아들었음)
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"say": f"아무것도 하지 않았어요. 순서대로 말씀해 주세요. 예: '{bf_.group(5).strip()}', 그다음 '컴퓨터 꺼줘' (끄기 전에는 물어봐요)."}}
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
@@ -3412,7 +3417,7 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"(이제\s*|다시\s*)*(말\s*걸어도\s*(돼|괜찮아)|알림\s*(다시\s*)?켜\S*|먼저\s*말\s*걸어도\s*(돼|괜찮아))", s):
         out.update(intent="focus", args={"op": "stop"})   # 전에는 '알림' 프로그램을 열려 했음
         return out
-    if re.fullmatch(r"(반복\s*|매일\s*|정해\s*둔\s*)?(예약|반복\s*알림|매일\s*알림|루틴\s*예약)\s*(을|를|들)?\s*(다|전부|모두|싹)\s*(취소|꺼|끄|없애|멈춰|그만)\S*", s):
+    if re.fullmatch(r"(반복\s*|매일\s*|정해\s*둔\s*)?(예약|반복\s*알림|매일\s*알림|루틴\s*예약)\s*(을|를|들)?\s*(다|전부|모두|싹)\s*(취소|꺼|끄|없애|멈춰|그만|지워|삭제)\S*", s):   # '예약 다 지워'도 지우지 않고 끔
         out.update(intent="schedule", args={"op": "cancel_all"})   # 지우지 않고 끔, 먼저 물음 (전에는 '반복 예약' 프로그램을 닫으려 했음)
         return out
     if re.fullmatch(r"(소리\s*내서\s*말하지\s*마|소리\s*내지\s*마|글로만\s*(대답|말)해?\s*(줘)?|말로\s*하지\s*마|(다시\s*)?말로\s*(대답\s*)?해\s*줘|(다시\s*)?소리\s*내서\s*(말|대답)해\s*줘?)", t.strip().rstrip(".!? ")) \

@@ -6006,6 +6006,12 @@ class Thinker:
                     self.memory.cancel_reminder(rid)
                 return Outcome(True, f"{len(hit)}개를 껐어요: " + ", ".join(_timer_label(t_) for _, _, t_ in hit))
             sch = [r for r in self.memory.schedules() if lab in r[2]]
+            if not sch:   # '물 마시기 알림 그만' ↔ '물 마시라고': 끝말(기·라고·하라고)을 빼고 견줌 (전에는 못 찾았음)
+                def _stem(s_: str) -> str:
+                    s_ = re.sub(r"\s+", "", str(s_))
+                    return re.sub(r"(하기|기|하라고|으라고|라고|하자|해)$", "", s_)
+                st_ = _stem(lab)
+                sch = [r for r in self.memory.schedules() if len(st_) >= 2 and st_ in _stem(r[2])]
             if len(sch) == 1:   # 반복 알림이면 그 예약을 끔 (지우지 않음)
                 from jarvis.mind.schedule import describe
 
