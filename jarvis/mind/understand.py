@@ -2247,6 +2247,21 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return {"intent": "routine", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "create", "name": rc_.group(3), "body": rc_.group(4).strip()}}
     if re.fullmatch(r"\s*(어제|그제|그저께)\s*(내가\s*)?(한\s*일|뭐\s*했지|뭐\s*했어|뭐\s*했더라|컴퓨터로\s*뭐\s*했어)\S*\s*[?？]?\s*", t):
         return {"intent": "activity", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"days_ago": 1 if t.strip().startswith("어제") else 2}}   # '어제 한 일' (전에는 대화)
+    if re.fullmatch(r"\s*(지금|올해|오늘)?\s*(은|는|이)?\s*(몇\s*년|몇\s*년도|몇\s*년\s*몇\s*월|몇\s*월)\s*(이야|이지|이에요|야|인가|지)?\s*[?？]?\s*", t) and re.search(r"(지금|올해|오늘)", t):
+        return {"intent": "clock", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {}}   # '올해 몇 년이야', '지금 몇 년 몇 월' (전에는 대화)
+    dm_ = re.fullmatch(r"\s*(디스코드|디코)\s*(에서|의)?\s*(내\s*)?(마이크|소리|스피커|헤드셋)?\s*(를|을)?\s*(음소거|뮤트|꺼|끄기|켜|켜기|풀어|헤드셋\s*음소거)\S*\s*", t)
+    if dm_ and (dm_.group(4) or re.match(r"(음소거|뮤트)", dm_.group(6))) and not (dm_.group(4) == "소리" and not re.match(r"(음소거|뮤트)", dm_.group(6))):   # '디스코드 음소거': 디스코드 창에서 누를 키를 알려 줌 (전에는 디스코드 글을 읽었음). 디스코드 도움말: Ctrl+Shift+M 마이크, Ctrl+Shift+D 헤드셋
+        deaf = bool(re.search(r"(소리|스피커|헤드셋)", t))
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"say": f"디스코드 {'헤드셋(소리 듣기)' if deaf else '마이크'} 음소거는 아직 제가 못 눌러요 (다른 창에 잘못 누를 수 있어서요). "
+                                f"디스코드 창에서 {'Ctrl+Shift+D' if deaf else 'Ctrl+Shift+M'}를 누르면 켜고 꺼져요 (디스코드 기본 단축키)."}}
+    if re.fullmatch(r"\s*(디스코드|디코)\s*(에|에서)?\s*(지금\s*)?(누가|누구|몇\s*명)\s*(접속|들어와|온라인|있어)\S*(\s*(있어|있나|해))?\s*[?？]?\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '디스코드 누가 접속해 있어' (전에는 글을 읽었음)
+                "args": {"say": "디스코드에 누가 접속해 있는지는 아직 못 봐요. 최근 글은 '디스코드 최근 글 보여줘'로 볼 수 있어요."}}
+    if re.fullmatch(r"\s*(시청자\s*|방송\s*|치지직\s*)?채팅\s*(을|를|좀)?\s*(이제\s*)?(읽지\s*마|읽지\s*말아\S*|그만\s*읽어\S*|안\s*읽어도\s*돼\S*)\s*", t):
+        return {"intent": "stream_chat", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "read_off", "what": "chat"}}   # '채팅 읽지 마': 읽어 주기를 끔 (전에는 '하지 않을게요'만 하고 계속 읽었음)
+    if re.fullmatch(r"\s*(방금|아까)\s*(장면|그\s*장면|거\s*리플레이로)\s*(좀\s*)?(저장|남겨)\S*\s*", t):
+        return {"intent": "obs", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "save_replay"}}   # '방금 장면 저장': OBS 리플레이 저장 (전에는 대화)
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}

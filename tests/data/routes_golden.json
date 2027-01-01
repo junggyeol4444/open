@@ -2301,7 +2301,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798754400,
+   "at_ts": 1798797600,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2312,7 +2312,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798754400,
+   "at_ts": 1798840800,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2323,7 +2323,7 @@
    "device": "거실 불",
    "action": "on",
    "value": null,
-   "at_ts": 1798788600,
+   "at_ts": 1798875000,
    "command": "거실 불 켜줘"
   }
  },
@@ -3166,7 +3166,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798754400,
+   "at_ts": 1798797600,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -4500,7 +4500,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798761600,
+   "at_ts": 1798848000,
    "command": "불 꺼줘"
   }
  },
@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 436
+   "minutes": 1065
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5749,7 +5749,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798751700,
+   "at_ts": 1798838100,
    "command": "거실 불 꺼줘"
   }
  },
@@ -6599,7 +6599,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798786800,
+   "at_ts": 1798873200,
    "text": "날씨 알려줘",
    "kind": "task"
   }
@@ -7207,7 +7207,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798758000,
+   "at_ts": 1798844400,
    "command": "불 꺼줘"
   }
  },
@@ -7628,10 +7628,10 @@
   "intent": "weather",
   "args": {
    "place": "",
-   "day": 2,
+   "day": 1,
    "days": [
-    2,
-    3
+    1,
+    2
    ]
   }
  },
@@ -7639,14 +7639,14 @@
   "intent": "weather",
   "args": {
    "place": "부산",
-   "day": 2
+   "day": 1
   }
  },
  "다음 주 토요일 날씨": {
   "intent": "weather",
   "args": {
    "place": "",
-   "day": 9
+   "day": 8
   }
  },
  "지난주 메일": {
@@ -10361,7 +10361,7 @@
  "아침에 알려줘 우유": {
   "intent": "remind",
   "args": {
-   "at_text": "내일 아침에 우유 알려줘",
+   "at_text": "오늘 아침에 우유 알려줘",
    "text": "우유"
   }
  },
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 436
+   "minutes": 345
   }
  },
  "컴퓨터 끄기 예약": {
@@ -11280,7 +11280,7 @@
   "intent": "schedule",
   "args": {
    "op": "once",
-   "at_ts": 1798790400,
+   "at_ts": 1798876800,
    "text": "메일 확인해",
    "kind": "task"
   }
@@ -12619,6 +12619,49 @@
   "intent": "activity",
   "args": {
    "days_ago": 1
+  }
+ },
+ "디스코드 음소거": {
+  "intent": "notyet",
+  "args": {
+   "say": "디스코드 마이크 음소거는 아직 제가 못 눌러요 (다른 창에 잘못 누를 수 있어서요). 디스코드 창에서 Ctrl+Shift+M를 누르면 켜고 꺼져요 (디스코드 기본 단축키)."
+  }
+ },
+ "디스코드 헤드셋 음소거": {
+  "intent": "notyet",
+  "args": {
+   "say": "디스코드 헤드셋(소리 듣기) 음소거는 아직 제가 못 눌러요 (다른 창에 잘못 누를 수 있어서요). 디스코드 창에서 Ctrl+Shift+D를 누르면 켜고 꺼져요 (디스코드 기본 단축키)."
+  }
+ },
+ "채팅 읽지 마": {
+  "intent": "stream_chat",
+  "args": {
+   "op": "read_off",
+   "what": "chat"
+  }
+ },
+ "디스코드 누가 접속해 있어": {
+  "intent": "notyet",
+  "args": {
+   "say": "디스코드에 누가 접속해 있는지는 아직 못 봐요. 최근 글은 '디스코드 최근 글 보여줘'로 볼 수 있어요."
+  }
+ },
+ "올해 몇 년이야": {
+  "intent": "clock",
+  "args": {}
+ },
+ "다음 주 금요일 며칠": {
+  "intent": "date_calc",
+  "args": {}
+ },
+ "새해 복 많이 받아": {
+  "intent": "chat",
+  "args": {}
+ },
+ "방금 장면 저장": {
+  "intent": "obs",
+  "args": {
+   "op": "save_replay"
   }
  },
  "자비스": {

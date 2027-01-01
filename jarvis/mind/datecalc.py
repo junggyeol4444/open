@@ -138,7 +138,7 @@ def answer(t: str, today: date | None = None, lunar=None, now=None) -> str | Non
 
         last = _cal.monthrange(today.year, today.month)[1]
         return f"이번 달은 {today.month}월 {last}일까지 있어요 (오늘을 빼고 {last - today.day}일 남았어요)."
-    if re.search(r"(무슨\s*요일|며칠이야|며칠이지|몇\s*일이야|날짜)", t) and not re.search(r"(부터|까지|뒤|후|전|남)", t) \
+    if re.search(r"(무슨\s*요일|며칠이야|며칠이지|몇\s*일이야|날짜|며칠\s*[?？]?\s*$)", t) and not re.search(r"(부터|까지|뒤|후|전|남)", t) \
             and not re.search(r"\d\s*(월|년)", t):
         rd = _relative_day(t, today)
         if rd is not None:   # '내일 무슨 요일', '다음 주 금요일 며칠이야'

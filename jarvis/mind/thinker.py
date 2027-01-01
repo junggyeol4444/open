@@ -120,6 +120,7 @@ def _small_talk(text: str) -> str:
     table = [
         (r"^(hello|hi there|good morning)$", "안녕하세요, 정결 님."),
         (r"^(thanks|thank you|thx)$", "천만에요."),
+        (r"^(새해\s*복\s*많이\s*(받아|받으세요|받아요|받아라)|해피\s*뉴\s*이어|happy\s*new\s*year|새해\s*축하(해|해요)?)\s*[!~.]*$", "새해 복 많이 받으세요, 정결 님. 올해도 옆에서 도울게요."),
         (r"^(stop|cancel|never\s*mind|quiet)$", "네, 알겠어요."),
         (r"^(응|ㅇㅇ|어|그래|좋아|오케이|ok|okay|ㅇㅋ)$", "네."),
         (r"^(아니|ㄴㄴ|아냐|싫어|no|nope)$", "알겠어요."),
