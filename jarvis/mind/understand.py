@@ -2283,6 +2283,24 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"\s*(반복|매주|매일)\s*(일정|스케줄)\s*(하나\s*)?(을|를)?\s*(만들어|추가해|넣어|잡아)\S*\s*", t):
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '반복 일정 만들어' (전에는 '반복 일정'이라는 일정을 넣으려 했음)
                 "args": {"say": "반복 일정은 자비스가 캘린더에 넣지 못해요. 캘린더 앱에서 반복으로 만들어 주세요. 반복 알림은 '매주 월요일 9시에 회의 알려줘'처럼 맡길 수 있어요."}}
+    pk_ = re.fullmatch(r"\s*(오늘\s*)?(아침|점심|저녁|야식|메뉴|저녁\s*메뉴|점심\s*메뉴|게임|영화|노래)?\s*(메뉴)?\s*(하나\s*)?(골라|정해|뽑아)\s*(줘|줄래|봐)?\s*[:：]?\s+(\S+(?:\s*,?\s+\S+){1,9})\s*", t)
+    if pk_:   # '저녁 메뉴 골라줘 짜장 짬뽕': 뒤에 온 것들 중 하나 (전에는 대화)
+        return {"intent": "random", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "pick", "items": ", ".join(x for x in re.split(r"\s*,\s*|\s+", pk_.group(7)) if x)}}
+    if re.fullmatch(r"\s*(오늘|내일)\s*(옷|뭐|뭘)\s*(뭐|뭘)?\s*(입지|입을까|입어|입어야\s*돼|입고\s*나가)\S*\s*[?？]?\s*", t):
+        return {"intent": "weather", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"place": "", "day": 1 if t.strip().startswith("내일") else 0}}   # '오늘 뭐 입지': 날씨를 봄 (전에는 대화)
+    if re.fullmatch(r"\s*(디스크|하드|ssd|SSD|c\s*드라이브|C\s*드라이브|저장\s*공간|용량)\s*(이|가)?\s*(꽉\s*찼어|다\s*찼어|부족해|모자라|없어|얼마\s*안\s*남았어)\S*\s*[?？]?\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "disk", "drive": "C"}}   # '디스크 꽉 찼어': C 드라이브 남은 공간 (보기만, 전에는 대화)
+    if re.fullmatch(r"\s*(메모리|램|ram|RAM)\s*(이|가)?\s*(부족해|모자라|꽉\s*찼어|없어)\S*\s*[?？]?\s*|\s*(컴퓨터|컴|pc|PC)?\s*(팬|쿨러)\s*(소리)?\s*(가|이)?\s*(너무\s*)?(커|시끄러워|세게\s*돌아)\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '메모리 부족해', '팬 소리 커': 많이 쓰는 프로그램 보기 (전에는 대화)
+                "args": {"op": "top", "by": "ram" if re.search(r"(메모리|램|ram)", t, re.I) else "both"}}
+    hg_ = re.fullmatch(r"\s*(크롬|엣지|디스코드|카톡|스팀|obs|OBS|메모장|게임|프로그램|창)\s*(이|가)?\s*(멈췄어|먹통이야|먹통|응답\s*없어|응답이\s*없어|안\s*움직여|얼었어|렉\s*걸렸어)\S*\s*", t)
+    if hg_:   # '크롬 멈췄어': 닫는 법을 알려 줌 (닫기는 물어보고 함, 전에는 대화)
+        w_ = hg_.group(1)
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,
+                "args": {"say": (f"'{w_} 꺼줘'라고 하시면 닫을지 먼저 물어보고 닫아요 (저장 안 한 건 날아갈 수 있어요). " if w_ not in ("게임", "프로그램", "창") else
+                                 "어느 프로그램인지 말씀해 주세요. 예: '크롬 꺼줘' (닫기 전에 물어봐요). ") + "작업 관리자를 열려면 '작업 관리자'라고 해 주세요."}}
+    if re.fullmatch(r"\s*(내|우리\s*집|이\s*컴퓨터|컴퓨터)\s*(ip|IP|아이피)\s*(주소)?\s*(뭐야|알려\S*|좀)?\s*[?？]?\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "ip"}}   # '내 ip' (전에는 대화)
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}

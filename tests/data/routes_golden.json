@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 436
+   "minutes": 270
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10354,7 +10354,7 @@
  "저녁에 운동 알려줘": {
   "intent": "remind",
   "args": {
-   "at_text": "오늘 저녁에 운동 알려줘",
+   "at_text": "내일 저녁에 운동 알려줘",
    "text": "운동"
   }
  },
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 436
+   "minutes": 270
   }
  },
  "컴퓨터 끄기 예약": {
@@ -12746,6 +12746,61 @@
   "intent": "notyet",
   "args": {
    "say": "반복 일정은 자비스가 캘린더에 넣지 못해요. 캘린더 앱에서 반복으로 만들어 주세요. 반복 알림은 '매주 월요일 9시에 회의 알려줘'처럼 맡길 수 있어요."
+  }
+ },
+ "내일 오후 3시 회의 잡고 김팀장한테 메일 보내": {
+  "intent": "mail",
+  "args": {
+   "op": "send",
+   "to": "",
+   "text": "내일 오후 3시 회의 잡고 김팀장한테 메일 보내"
+  }
+ },
+ "저녁 메뉴 골라줘 짜장 짬뽕": {
+  "intent": "random",
+  "args": {
+   "op": "pick",
+   "items": "짜장, 짬뽕"
+  }
+ },
+ "오늘 뭐 입지": {
+  "intent": "weather",
+  "args": {
+   "place": "",
+   "day": 0
+  }
+ },
+ "디스크 꽉 찼어": {
+  "intent": "system",
+  "args": {
+   "op": "disk",
+   "drive": "C"
+  }
+ },
+ "메모리 부족해": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "ram"
+  }
+ },
+ "팬 소리 커": {
+  "intent": "system",
+  "args": {
+   "op": "top",
+   "by": "both"
+  }
+ },
+ "내 ip": {
+  "intent": "system",
+  "args": {
+   "op": "ip"
+  }
+ },
+ "크롬 멈췄어": {
+  "intent": "notyet",
+  "args": {
+   "say": "'크롬 꺼줘'라고 하시면 닫을지 먼저 물어보고 닫아요 (저장 안 한 건 날아갈 수 있어요). 작업 관리자를 열려면 '작업 관리자'라고 해 주세요."
   }
  },
  "자비스": {
