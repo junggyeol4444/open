@@ -2301,6 +2301,26 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
                                  "어느 프로그램인지 말씀해 주세요. 예: '크롬 꺼줘' (닫기 전에 물어봐요). ") + "작업 관리자를 열려면 '작업 관리자'라고 해 주세요."}}
     if re.fullmatch(r"\s*(내|우리\s*집|이\s*컴퓨터|컴퓨터)\s*(ip|IP|아이피)\s*(주소)?\s*(뭐야|알려\S*|좀)?\s*[?？]?\s*", t):
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "ip"}}   # '내 ip' (전에는 대화)
+    if re.fullmatch(r"\s*(소리|볼륨|음량)\s*(을|를|좀)?\s*(끝까지|최대로|최대한|제일\s*크게)\s*(올려|키워|높여)\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "volume_set", "value": 100}}   # '소리 끝까지 올려' (전에는 10%만 키웠음)
+    if re.fullmatch(r"\s*(화면\s*|모니터\s*)?밝기\s*(를|을|좀)?\s*(반|반으로|절반|절반으로|중간|중간으로)\s*(해|해\s*줘|해줘|맞춰\S*|줄여\S*)?\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "brightness", "value": 50}}   # '밝기 반' (전에는 대화)
+    if re.fullmatch(r"\s*(모니터|화면)\s*(을|를|좀)?\s*(다시\s*)?(켜|켜\s*줘|켜줘|깨워\S*)\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '모니터 다시 켜' (전에는 '모니터 다시' 프로그램을 열려 했음)
+                "args": {"say": "꺼진 모니터는 마우스를 움직이거나 아무 키나 누르면 다시 켜져요."}}
+    if re.fullmatch(r"\s*(키보드|마우스|키보드\s*마우스|입력)\s*(를|을|좀)?\s*(잠가|잠궈|잠금|막아|못\s*쓰게)\S*(\s*(해|해\s*줘|줘))?\s*|\s*(잠금|화면\s*잠금)\s*(을|를|좀)?\s*(풀어|해제|열어)\S*\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '키보드 잠가', '잠금 해제' (전에는 대화)
+                "args": {"say": "키보드·마우스만 잠그기와 잠금 풀기는 하지 않아요 (잠금 풀기는 정결 님이 직접 하셔야 해요). 화면을 잠그려면 '화면 잠가'라고 해 주세요."}}
+    if re.fullmatch(r"\s*(화면\s*보호기)\s*(설정|켜|꺼|바꿔)?\S*\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '화면 보호기' (전에는 화면 읽기)
+                "args": {"say": "화면 보호기 설정은 아직 못 열어요. 윈도우 설정의 '개인 설정 > 잠금 화면 > 화면 보호기'에서 바꿀 수 있어요. 잠금 화면 설정은 '잠금 화면 설정 열어'로 열어 드려요."}}
+    if re.fullmatch(r"\s*(노트북\s*)?(덮개|뚜껑|노트북)\s*(를|을)?\s*(덮어도|닫아도)\s*(안\s*꺼지게|안\s*자게|그대로|계속\s*켜지게)\S*(\s*(해|해\s*줘|줘))?\s*"
+                    r"|\s*(전원\s*관리|전원\s*옵션|전원\s*모드|고성능\s*모드|최고\s*성능\s*모드|균형\s*모드)\s*(로|으로)?\s*(열어|설정|바꿔|켜|해)?\S*\s*|\s*절전\s*모드\s*(를|을)?\s*(풀어|꺼|해제|안\s*되게)\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '노트북 덮어도 안 꺼지게' (전에는 프로그램을 닫으려 했음), '고성능 모드'
+                "args": {"op": "settings_page", "page": "powersleep", "said": "전원 및 절전"}}
+    if re.fullmatch(r"\s*(모니터\s*)?(주사율|헤르츠|hz|Hz)\s*(바꿔|설정|몇|확인)?\S*\s*|\s*(듀얼|두\s*개|여러)\s*(모니터|화면)\s*(설정|바꿔|연결)?\S*\s*|\s*(화면|모니터)\s*(복제|확장)\s*(해|해\s*줘|로|으로)?\S*\s*", t, re.I):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '모니터 주사율', '화면 복제': 디스플레이 설정 화면 (전에는 대화·화면 읽기)
+                "args": {"op": "settings_page", "page": "display", "said": "디스플레이"}}
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}

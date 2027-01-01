@@ -2301,7 +2301,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798840800,
+   "at_ts": 1798884000,
    "command": "거실 불 꺼줘"
   }
  },
@@ -2312,7 +2312,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798840800,
+   "at_ts": 1798927200,
    "command": "거실 불 꺼줘"
   }
  },
@@ -3166,7 +3166,7 @@
    "device": "거실 불 켜고 에어컨",
    "action": "off",
    "value": null,
-   "at_ts": 1798840800,
+   "at_ts": 1798884000,
    "command": "거실 불 켜고 에어컨 꺼줘"
   }
  },
@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 270
+   "minutes": 1398
   }
  },
  "10분 뒤에 메일 보내": {
@@ -5749,7 +5749,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798838100,
+   "at_ts": 1798924500,
    "command": "거실 불 꺼줘"
   }
  },
@@ -7207,7 +7207,7 @@
    "device": "불",
    "action": "off",
    "value": null,
-   "at_ts": 1798844400,
+   "at_ts": 1798930800,
    "command": "불 꺼줘"
   }
  },
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 270
+   "minutes": 678
   }
  },
  "컴퓨터 끄기 예약": {
@@ -11265,7 +11265,7 @@
    "device": "거실 불",
    "action": "off",
    "value": null,
-   "at_ts": 1798833600,
+   "at_ts": 1799438400,
    "command": "거실 불 꺼"
   }
  },
@@ -12801,6 +12801,92 @@
   "intent": "notyet",
   "args": {
    "say": "'크롬 꺼줘'라고 하시면 닫을지 먼저 물어보고 닫아요 (저장 안 한 건 날아갈 수 있어요). 작업 관리자를 열려면 '작업 관리자'라고 해 주세요."
+  }
+ },
+ "노트북 덮어도 안 꺼지게": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "powersleep",
+   "said": "전원 및 절전"
+  }
+ },
+ "고성능 모드": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "powersleep",
+   "said": "전원 및 절전"
+  }
+ },
+ "절전 모드 풀어": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "powersleep",
+   "said": "전원 및 절전"
+  }
+ },
+ "모니터 다시 켜": {
+  "intent": "notyet",
+  "args": {
+   "say": "꺼진 모니터는 마우스를 움직이거나 아무 키나 누르면 다시 켜져요."
+  }
+ },
+ "소리 끝까지 올려": {
+  "intent": "system",
+  "args": {
+   "op": "volume_set",
+   "value": 100
+  }
+ },
+ "밝기 반": {
+  "intent": "system",
+  "args": {
+   "op": "brightness",
+   "value": 50
+  }
+ },
+ "키보드 잠가": {
+  "intent": "notyet",
+  "args": {
+   "say": "키보드·마우스만 잠그기와 잠금 풀기는 하지 않아요 (잠금 풀기는 정결 님이 직접 하셔야 해요). 화면을 잠그려면 '화면 잠가'라고 해 주세요."
+  }
+ },
+ "잠금 해제": {
+  "intent": "notyet",
+  "args": {
+   "say": "키보드·마우스만 잠그기와 잠금 풀기는 하지 않아요 (잠금 풀기는 정결 님이 직접 하셔야 해요). 화면을 잠그려면 '화면 잠가'라고 해 주세요."
+  }
+ },
+ "화면 보호기": {
+  "intent": "notyet",
+  "args": {
+   "say": "화면 보호기 설정은 아직 못 열어요. 윈도우 설정의 '개인 설정 > 잠금 화면 > 화면 보호기'에서 바꿀 수 있어요. 잠금 화면 설정은 '잠금 화면 설정 열어'로 열어 드려요."
+  }
+ },
+ "모니터 주사율": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "display",
+   "said": "디스플레이"
+  }
+ },
+ "듀얼 모니터 설정": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "display",
+   "said": "디스플레이"
+  }
+ },
+ "화면 복제": {
+  "intent": "system",
+  "args": {
+   "op": "settings_page",
+   "page": "display",
+   "said": "디스플레이"
   }
  },
  "자비스": {
