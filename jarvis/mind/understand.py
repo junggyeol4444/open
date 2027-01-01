@@ -2270,6 +2270,19 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return {"intent": "home", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "state", "device": re.sub(r"\s+", " ", hw_.group(1))}}
     if re.fullmatch(r"\s*(로또|lotto)\s*(번호)?\s*(좀\s*)?(하나\s*|한\s*줄\s*)?(뽑아|골라|찍어|만들어|추천해)\S*\s*", t, re.I):
         return {"intent": "random", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "lotto"}}   # '로또 번호 뽑아줘' (전에는 대화)
+    if re.fullmatch(r"\s*(새\s*)?(메일|이메일)\s*(알림|알람)\s*(을|를|좀)?\s*(켜|꺼|끄|켜\s*줘|꺼\s*줘|켜줘|꺼줘|설정\S*|켜져\s*있어\S*|꺼져\s*있어\S*)\s*[?？]?\s*", t):
+        return {"intent": "mail", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "notify_state"}}   # '메일 알림 켜': 지금 켜져 있는지와 바꾸는 곳을 알려 줌 (전에는 메일을 읽었음)
+    if re.fullmatch(r"\s*(스팸|스팸\s*함|스팸\s*메일|정크\s*메일)\s*(함)?\s*(좀\s*)?(보여\S*|읽어\S*|뭐\s*있어\S*|확인\S*|몇\s*개\S*)?\s*[?？]?\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '스팸 메일' (전에는 '스팸'이 보낸 메일을 찾았음)
+                "args": {"say": "스팸함은 아직 못 봐요. 스팸 정리나 지우기는 자비스가 하지 않아요. 메일 앱의 스팸함에서 직접 봐 주세요."}}
+    if re.fullmatch(r"\s*다음\s*(회의|미팅|약속|일정)\s*(은|는)?\s*(누구랑|누구와|어디서|어디|몇\s*시|언제)\s*(해|하지|야|이야|였지|있어|하더라)?\S*\s*[?？]?\s*", t):
+        return {"intent": "calendar", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "next", "text": t}}   # '다음 회의 누구랑 해' (전에는 대화)
+    if re.fullmatch(r"\s*(일정|회의|약속)\s*(알림|알람)\s*(을|를)?\s*(\d{1,3}\s*분|\d{1,2}\s*시간|하루)\s*전\S*(\s*(으로|에)?\s*(맞춰|해|바꿔|설정)\S*)?\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '일정 알림 10분 전에' (전에는 일정 목록을 보여 줬음)
+                "args": {"say": "캘린더 일정의 알림 시간은 아직 못 바꿔요. 캘린더 앱에서 바꿔 주세요. 자비스 알림이 필요하면 '3시 회의 10분 전에 알려줘'처럼 말씀해 주세요."}}
+    if re.fullmatch(r"\s*(반복|매주|매일)\s*(일정|스케줄)\s*(하나\s*)?(을|를)?\s*(만들어|추가해|넣어|잡아)\S*\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '반복 일정 만들어' (전에는 '반복 일정'이라는 일정을 넣으려 했음)
+                "args": {"say": "반복 일정은 자비스가 캘린더에 넣지 못해요. 캘린더 앱에서 반복으로 만들어 주세요. 반복 알림은 '매주 월요일 9시에 회의 알려줘'처럼 맡길 수 있어요."}}
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
