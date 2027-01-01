@@ -241,7 +241,12 @@ def find_units(text: str) -> tuple[float, str, str] | None:
     if m and not re.search(r"(섭씨|화씨|켈빈)\s*-?\d", t):   # '30도는 화씨로': 반대쪽 온도로 봄
         t = t[:m.start()] + ("섭씨 " if m.group(3) == "화씨" else "화씨 ") + m.group(1) + "도는 " + m.group(3) + "로" + t[m.end():]
     m = re.search(rf"(섭씨|화씨|켈빈)\s*(-?\d+(?:\.\d+)?)\s*도", t)
-    if m:
+    ms_ = re.search(r"(시속|초속)\s*(\d+(?:\.\d+)?)\s*(km|킬로미터|킬로|m|미터)?", t, re.I)
+    if ms_ and not m:   # '시속 100km 초속': 시속·초속이 앞에 오는 꼴 (전에는 대화)
+        v, u1 = float(ms_.group(2)), ms_.group(1)
+        rest = t[ms_.end():]
+        rest = re.sub(r"^\s*(은|는|이면|면)?\s*(초속|시속)\s*(으로|로)?\s*(몇|얼마|\?)?.*$", lambda q: f" {q.group(2)}로", rest)
+    elif m:
         v, u1 = float(m.group(2)), m.group(1)
         rest = t[m.end():]
     else:
@@ -250,6 +255,8 @@ def find_units(text: str) -> tuple[float, str, str] | None:
             return None
         v, u1 = float(m.group(1)), m.group(2)
         rest = t[m.end():]
+    if UNITS.get(u1.lower(), ("",))[0] == "무게":   # '1파운드 몇 킬로': 무게에서 '킬로'는 킬로그램 (전에는 길이로 봐서 못 바꿨음)
+        rest = re.sub(r"(몇\s*)킬로(?!미터|그램|바이트)", r"\1킬로그램", rest)
     # 바꿀 단위는 '몇 킬로미터', '화씨로', 'km 로' 처럼 물어보는 꼴일 때만 ('메일'의 '일' 같은 것 빼기)
     m2 = (re.search(rf"몇\s*({_UNIT_RE})(?![a-zA-Z])", rest, re.I)
           or re.search(rf"(?<![가-힣a-zA-Z])({_UNIT_RE})\s*(?:으로|로)(?![가-힣])", rest, re.I)
@@ -277,5 +284,9 @@ def convert(text: str) -> str | None:
     cm = re.search(r"\d+\s*시간\s*(\d+\s*분|반)", _korean_numbers(text))
     if cm and kind == "시간":   # '1시간 반은 몇 분' -> '1시간 반 = 90분'
         return f"{cm.group(0)} = {fmt(round(out, 6))}{u2}"
+    if u1 in ("시속", "초속") or u2 in ("시속", "초속"):   # '시속 100km = 초속 27.78m' (전에는 '100시속 = 27.777778초속')
+        def _sp(val, u):
+            return {"시속": f"시속 {fmt(round(val, 2))}km", "초속": f"초속 {fmt(round(val, 2))}m"}.get(u, f"{fmt(round(val, 2))}{u}")
+        return f"{_sp(v, u1)} = {_sp(out, u2)}"
     note = " (1KB = 1024바이트 기준, 윈도우 탐색기와 같음)" if kind == "데이터" else (" (1년 = 365일 기준, 윤년은 366일)" if "년" in (u1, u2) else "")
     return f"{fmt(v)}{u1} = {fmt(round(out, 6))}{u2}{note}"

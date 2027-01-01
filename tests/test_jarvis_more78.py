@@ -41,7 +41,8 @@ def test_yearly_and_reminder_order_and_todo_due_name(cfg):
     j = Jarvis(cfg, register_parts=False, ask=lambda q: True)
     assert "매년 반복하는 알림은 아직" in j.handle("매년 3월 5일 생일 알려줘")
     assert j.memory.pending_reminders() == []
-    assert "새해 인사" in j.handle("1월 1일에 알려줘 새해 인사")
+    d_ = datetime.now() + timedelta(days=3)   # 날을 박아 두면 그날 9시가 지나면 깨져서 사흘 뒤로 (전에는 '1월 1일'이라 1월 1일 9시부터 실패)
+    assert "새해 인사" in j.handle(f"{d_.month}월 {d_.day}일에 알려줘 새해 인사")
     out = j.handle("다음 주 수요일까지 보고서 할 일 넣어줘")
     assert "할 일에 넣었어요: 보고서 (기한" in out
     j.close()

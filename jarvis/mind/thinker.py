@@ -4275,6 +4275,11 @@ class Thinker:
             return Outcome(True, f"🎲 {', '.join(map(str, ds))}" + (f" (합 {sum(ds)})" if len(ds) > 1 else ""))
         if op == "coin":
             return Outcome(True, f"🪙 {rand.coin()}")
+        if op == "lotto":   # '로또 번호 뽑아줘': 1~45 중 서로 다른 6개 (로또 6/45), 재미로만. 사지는 않음
+            import random as random_
+
+            ns = sorted(random_.SystemRandom().sample(range(1, 46), 6))
+            return Outcome(True, "로또 번호 (1~45 중 6개, 재미로 뽑은 거예요. 사지는 않아요): " + ", ".join(map(str, ns)))
         if op == "number":
             lo, hi = int(a.get("lo", 1)), int(a.get("hi", 100))
             return Outcome(True, f"{min(lo, hi)}~{max(lo, hi)} 중에서: {rand.number(lo, hi)}")
@@ -5984,6 +5989,9 @@ class Thinker:
         if op == "left":
             label = str(a.get("label", ""))
             hit = [r for r in rows if label and label in r[2]]
+            if not hit and re.fullmatch(r"(세탁기|건조기|식기\s*세척기|로봇\s*청소기|청소기|밥솥|전기\s*밥솥|에어\s*프라이어|오븐)", label.strip()) \
+                    and self._part(Kind.HOME) is not None:   # '세탁기 몇 분 남았어': 맞춘 타이머가 없으면 그 기기 상태를 봄 (보기만)
+                return self._do_home({"op": "state", "device": label.strip()}, u, text)
             if not hit:
                 return Outcome(False, f"'{label}' 타이머가 없어요 (이미 울렸거나 안 맞췄어요).")
             rid, due, txt = min(hit, key=lambda r: r[1])

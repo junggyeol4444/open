@@ -2262,6 +2262,14 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return {"intent": "stream_chat", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "read_off", "what": "chat"}}   # '채팅 읽지 마': 읽어 주기를 끔 (전에는 '하지 않을게요'만 하고 계속 읽었음)
     if re.fullmatch(r"\s*(방금|아까)\s*(장면|그\s*장면|거\s*리플레이로)\s*(좀\s*)?(저장|남겨)\S*\s*", t):
         return {"intent": "obs", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "save_replay"}}   # '방금 장면 저장': OBS 리플레이 저장 (전에는 대화)
+    wl_ = re.fullmatch(r"\s*(세탁기|건조기|식기\s*세척기|로봇\s*청소기|밥솥|전기\s*밥솥)\s*(은|는|이|가)?\s*(언제\s*(끝나|끝나\S*|다\s*돼\S*|완료\S*)|다\s*됐어\S*|얼마나\s*남았\S*)\s*[?？]?\s*", t)
+    if wl_:   # '세탁기 언제 끝나': 맞춘 타이머나 그 기기 상태를 봄 (보기만, 전에는 대화)
+        return {"intent": "timer", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "left", "label": re.sub(r"\s+", " ", wl_.group(1))}}
+    hw_ = re.fullmatch(r"\s*(가습기|제습기|정수기|커피\s*머신)\s*(에|의)?\s*(물|물통)\s*(이|은|는)?\s*(없어|있어|다\s*찼어|찼어|비었어|부족해|얼마나\s*남았어)\S*\s*[?？]?\s*", t)
+    if hw_:   # '가습기 물 없어?': 그 기기 상태만 봄 (전에는 '가습기 물 없어'라는 기기를 찾았음)
+        return {"intent": "home", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "state", "device": re.sub(r"\s+", " ", hw_.group(1))}}
+    if re.fullmatch(r"\s*(로또|lotto)\s*(번호)?\s*(좀\s*)?(하나\s*|한\s*줄\s*)?(뽑아|골라|찍어|만들어|추천해)\S*\s*", t, re.I):
+        return {"intent": "random", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "lotto"}}   # '로또 번호 뽑아줘' (전에는 대화)
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
@@ -2764,7 +2772,8 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         if calculate(t) is not None:
             out.update(intent="calc", args={"op": "calc"})
             return out
-        if re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|로\s*$|이면|은\s|는\s)", t) and convert(t):
+        if (re.search(r"(몇|얼마|변환|바꿔|환산|으로|로\s*(바꾸|하면|치면)|로\s*$|이면|은\s|는\s)", t)
+                or re.fullmatch(r"\s*(시속|초속)\s*\d+(\.\d+)?\s*\S{0,6}\s+(초속|시속)\s*[?？]?\s*", t)) and convert(t):   # '시속 100km 초속' (전에는 대화)
             out.update(intent="calc", args={"op": "unit"})
             return out
     if re.fullmatch(r"(오늘|지금)\s*(부터|에서)\s*\d{1,5}\s*일\s*(뒤|후|째)\s*(는|은)?\s*(며칠|언제|무슨\s*요일)?\S*", t.strip().rstrip("? ")):
