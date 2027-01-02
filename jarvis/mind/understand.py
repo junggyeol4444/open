@@ -2338,6 +2338,14 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"\s*(자막|배속|재생\s*속도|화질)\s*(을|를|좀)?\s*(\d(\.\d+)?\s*배\s*(로|으로)?\s*)?(켜|꺼|바꿔|올려|내려|빠르게|느리게|해)?\S*\s*|\s*\d(\.\d+)?\s*배속\s*(으로|로)?\s*(해|틀어|바꿔)?\S*\s*", t):
         return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '자막 켜', '배속 2배' (전에는 '자막' 프로그램을 열려 했거나 대화)
                 "args": {"say": "자막·배속·화질은 재생하는 앱마다 누르는 키가 달라서 아직 못 바꿔요. 재생 화면의 설정 단추에서 바꿔 주세요. 재생·멈춤·다음 영상은 할 수 있어요."}}
+    if re.fullmatch(r"\s*(내\s*)?(컴퓨터|컴|pc|PC|노트북)?\s*(의\s*)?(cpu|CPU|씨피유|그래픽\s*카드|그래픽카드|gpu|GPU|윈도우\s*버전|운영\s*체제|os|OS)\s*(가|는|이|은)?\s*(뭐|뭐야|뭐지|뭔지|뭐\s*써|어떤\s*거|어떤\s*거야|몇\s*이야|알려\s*줘|알려줘|확인\S*)?\s*\??\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "specs"}}   # 'cpu 뭐야', '윈도우 버전' (전에는 대화)
+    if re.fullmatch(r"\s*(와이파이|wifi|WiFi|와파)\s*(비번|비밀번호|암호|패스워드)\s*(이|가)?\s*(뭐|뭐야|뭐지|알려\S*|보여\S*|찾아\S*)?\s*\??\s*", t, re.I):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '와이파이 비번': 비밀번호는 보여 드리지 않음 (전에는 대화)
+                "args": {"say": "비밀번호는 자비스가 찾거나 보여 드리지 않아요. 공유기 뒷면 스티커나 윈도우 설정의 '네트워크 및 인터넷 > Wi-Fi'에서 직접 확인해 주세요."}}
+    if re.fullmatch(r"\s*윈도우\s*업데이트\s*(있어|있나|있는지|확인|확인해|확인해\s*줘|봐\s*줘|봐줘)\S*\s*\??\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '윈도우 업데이트 확인해' ('업데이트 확인'만이면 자비스 업데이트 안내 그대로)
+                "args": {"op": "settings_page", "page": "windowsupdate", "said": "Windows 업데이트"}}
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}

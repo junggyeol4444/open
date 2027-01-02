@@ -28,7 +28,7 @@ for d, p, tm, dv, v in itertools.product(days, parts, times, devs, verbs):
     dev = str(a.get("device") or "")
     if u["intent"] == "home" and TIME_W.search(dev):
         bad.append((s, "기기 이름에 때 말", dev))
-    elif u["intent"] == "home" and a.get("op") == "act" and not (a.get("at_ts") or a.get("delay_min")):
+    elif u["intent"] == "home" and a.get("op") == "act" and not ("at_ts" in a or a.get("delay_min")):   # at_ts 0: 이미 지난 시각이라 바로 하지 않고 다시 말해 달라고 함 (오늘이 토요일 저녁이면 '이번 토요일 아침 7시')
         bad.append((s, "바로 함", a))
     elif re.search(r"(평일|주말마다|매일)", d) and u["intent"] != "schedule":
         bad.append((s, "반복이 아님", u["intent"]))

@@ -6033,6 +6033,9 @@ class Thinker:
                 return Outcome(True, f"{sch[0][0]}번 반복 예약을 껐어요: {describe(sch[0][3])} '{sch[0][2]}'")
             if len(sch) > 1:
                 return Outcome(False, f"'{lab}'이(가) 든 반복 예약이 {len(sch)}개예요. '예약 뭐 있어'로 보고 '1번 예약 취소'처럼 말해 주세요.")
+            if re.fullmatch(r"(카톡|카카오톡|유튜브|크롬|엣지|인스타|인스타그램|네이버|치지직|스팀|텔레그램|라인|슬랙|팀즈|줌|메일|아웃룩|지메일|윈도우|앱|프로그램)", lab.replace(" ", "")):
+                return Outcome(False, f"'{lab}' 이름의 타이머·알람·알림은 없어요. {lab} 앱이 띄우는 알림을 끄려면 윈도우 설정의 '시스템 > 알림'에서 그 앱을 끄면 돼요. "   # '카톡 알림 꺼': 앱 알림이었음 (전에는 없다고만 했음)
+                                      "'알림 설정 열어'라고 하시면 그 화면을 열지 물어봐요. 아무것도 끄지 않았어요.")
             return Outcome(False, f"'{lab}' 타이머·알람·알림이 없어요 (이미 울렸거나 안 맞췄어요).")
         if op == "cancel" and a.get("day"):   # '내일 알람 꺼': 그날 울릴 것만
             from datetime import timedelta as td_
