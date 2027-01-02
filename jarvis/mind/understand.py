@@ -2321,6 +2321,23 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"\s*(모니터\s*)?(주사율|헤르츠|hz|Hz)\s*(바꿔|설정|몇|확인)?\S*\s*|\s*(듀얼|두\s*개|여러)\s*(모니터|화면)\s*(설정|바꿔|연결)?\S*\s*|\s*(화면|모니터)\s*(복제|확장)\s*(해|해\s*줘|로|으로)?\S*\s*", t, re.I):
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '모니터 주사율', '화면 복제': 디스플레이 설정 화면 (전에는 대화·화면 읽기)
                 "args": {"op": "settings_page", "page": "display", "said": "디스플레이"}}
+    if re.fullmatch(r"\s*(좋아요|구독|알림\s*설정|싫어요)\s*(버튼)?\s*(을|를|좀)?\s*(눌러|클릭)\S*\s*", t):
+        return {"intent": "chat", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {}}   # '좋아요 눌러': 칭찬으로 세지 않음 (방금 본 화면에 그 버튼이 하나면 누름, 전에는 배움 점수를 올렸음)
+    if re.fullmatch(r"\s*(넷플릭스|netflix|유튜브\s*뮤직)\s*(을|를|좀)?\s*(틀어|열어|켜|켜줘|틀어줘|열어줘|들어가)\S*\s*", t, re.I):
+        u_ = "https://music.youtube.com" if "뮤직" in t else "https://www.netflix.com"
+        return {"intent": "act", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "open_url", "url": u_}}   # '넷플릭스 틀어', '유튜브 뮤직 틀어' (전에는 프로그램을 찾거나 '뮤직'을 검색했음)
+    if re.fullmatch(r"\s*(유튜브|넷플릭스|영상|동영상)\s*(을|를|좀)?\s*(꺼|꺼줘|끄기|닫아\S*)\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '유튜브 꺼': 브라우저 탭이라 프로그램으로는 못 닫음 (전에는 '유튜브' 프로그램을 찾았음)
+                "args": {"say": "유튜브는 브라우저 탭이라 따로 닫지 못해요. 그 탭을 보고 계시면 '탭 닫아', 잠깐 멈추려면 '영상 멈춰'라고 해 주세요."}}
+    if re.fullmatch(r"\s*(음악|노래|영상|유튜브)\s*(소리)?\s*(좀\s*)?(작게|줄여|낮춰)\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "volume_down", "amount": 10}}   # '음악 좀 작게' (전에는 대화)
+    if re.fullmatch(r"\s*(유튜브|넷플릭스|영상|동영상)\s*(좀\s*)?(일시\s*정지|멈춰|정지|다시\s*재생|재생)\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "media_play_pause"}}   # '유튜브 일시정지' (전에는 대화)
+    if re.fullmatch(r"\s*(유튜브\s*)?다음\s*(영상|동영상)\s*(틀어|으로|넘겨|재생)?\S*\s*", t):
+        return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "media_next"}}   # '유튜브 다음 영상': 미디어 '다음' 키 (전에는 대화)
+    if re.fullmatch(r"\s*(자막|배속|재생\s*속도|화질)\s*(을|를|좀)?\s*(\d(\.\d+)?\s*배\s*(로|으로)?\s*)?(켜|꺼|바꿔|올려|내려|빠르게|느리게|해)?\S*\s*|\s*\d(\.\d+)?\s*배속\s*(으로|로)?\s*(해|틀어|바꿔)?\S*\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '자막 켜', '배속 2배' (전에는 '자막' 프로그램을 열려 했거나 대화)
+                "args": {"say": "자막·배속·화질은 재생하는 앱마다 누르는 키가 달라서 아직 못 바꿔요. 재생 화면의 설정 단추에서 바꿔 주세요. 재생·멈춤·다음 영상은 할 수 있어요."}}
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
