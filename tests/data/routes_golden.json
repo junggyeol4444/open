@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 530
+   "minutes": 437
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 530
+   "minutes": 437
   }
  },
  "컴퓨터 끄기 예약": {
@@ -13052,6 +13052,67 @@
   "args": {
    "op": "command",
    "cmd": "gamerule minecraft:advance_weather false"
+  }
+ },
+ "크롬 시크릿 창 열어": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+shift+n",
+   "label": "시크릿 창",
+   "app": "크롬"
+  }
+ },
+ "크롬 북마크 열어": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+shift+o",
+   "label": "북마크 관리자",
+   "app": "크롬"
+  }
+ },
+ "크롬 확대해": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "ctrl+oem_plus",
+   "label": "페이지 확대",
+   "app": "크롬"
+  }
+ },
+ "작업 보기": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+tab",
+   "label": "작업 보기",
+   "app": ""
+  }
+ },
+ "가상 데스크톱 새로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+ctrl+d",
+   "label": "새 가상 데스크톱",
+   "app": ""
+  }
+ },
+ "다음 데스크톱으로": {
+  "intent": "act",
+  "args": {
+   "op": "shortcut",
+   "key": "win+ctrl+right",
+   "label": "오른쪽 가상 데스크톱",
+   "app": ""
+  }
+ },
+ "내일 할 일 추가 운동": {
+  "intent": "todo",
+  "args": {
+   "op": "add",
+   "text": "내일까지 운동"
   }
  },
  "자비스": {
