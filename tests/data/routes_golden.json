@@ -5682,7 +5682,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 705
+   "minutes": 530
   }
  },
  "10분 뒤에 메일 보내": {
@@ -10511,7 +10511,7 @@
   "intent": "system",
   "args": {
    "op": "shutdown",
-   "minutes": 705
+   "minutes": 530
   }
  },
  "컴퓨터 끄기 예약": {
@@ -13000,6 +13000,58 @@
    "op": "settings_page",
    "page": "windowsupdate",
    "said": "Windows 업데이트"
+  }
+ },
+ "방송 시작 몇 분 됐어": {
+  "intent": "stream_report",
+  "args": {}
+ },
+ "방송 켠 지 얼마나 됐어": {
+  "intent": "stream_report",
+  "args": {}
+ },
+ "방송 끊겨?": {
+  "intent": "obs",
+  "args": {
+   "op": "health"
+  }
+ },
+ "비트레이트 얼마": {
+  "intent": "obs",
+  "args": {
+   "op": "health"
+  }
+ },
+ "프레임 떨어져": {
+  "intent": "obs",
+  "args": {
+   "op": "health"
+  }
+ },
+ "obs 소리 확인": {
+  "intent": "obs",
+  "args": {
+   "op": "mics"
+  }
+ },
+ "인코더 뭐 써": {
+  "intent": "notyet",
+  "args": {
+   "say": "인코더는 OBS 설정 > 출력에서 볼 수 있어요. 자비스는 아직 인코더를 읽거나 바꾸지 못해요. '방송 끊겨?'라고 하시면 빠진 프레임 수는 알려 드려요."
+  }
+ },
+ "마크 시간 멈춰": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamerule minecraft:advance_time false"
+  }
+ },
+ "마크 날씨 고정": {
+  "intent": "minecraft",
+  "args": {
+   "op": "command",
+   "cmd": "gamerule minecraft:advance_weather false"
   }
  },
  "자비스": {

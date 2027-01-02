@@ -75,7 +75,11 @@ class FakeObs:
                 if ok:
                     self.scene = data["sceneName"]
             elif rt == "GetStreamStatus":
-                resp = {"outputActive": self.streaming, "outputTimecode": "00:10:00.000"}
+                resp = {"outputActive": self.streaming, "outputTimecode": "00:10:00.000", "outputReconnecting": False,
+                        "outputDuration": 600000 if self.streaming else 0, "outputBytes": 450000000 if self.streaming else 0,
+                        "outputSkippedFrames": 36 if self.streaming else 0, "outputTotalFrames": 36000 if self.streaming else 0}
+            elif rt == "GetStats":
+                resp = {"activeFps": 60.0, "renderSkippedFrames": 0, "renderTotalFrames": 36000, "cpuUsage": 12.0}
             elif rt == "GetRecordStatus":
                 resp = {"outputActive": self.recording, "outputTimecode": "00:00:00.000"}
             elif rt == "StartStream":

@@ -6263,6 +6263,22 @@ class Thinker:
                  f"녹화: {'중 ' + r['record_time'] if r['recording'] else '안 함'}",
                  f"지금 장면: {r['scene'] or '모름'}"]
             return Outcome(True, "\n".join(s))
+        if op == "health":   # '방송 끊겨?', '비트레이트 얼마', '프레임 떨어져': OBS 가 주는 숫자만 알려 줌 (원인은 짐작하지 않음)
+            def pct_(a_, b_):
+                return f" ({a_ / b_ * 100:.1f}%)" if b_ else ""
+            lines = []
+            if r.get("streaming"):
+                lines.append(f"방송 중이에요 ({r.get('stream_time') or '시간 모름'})." + (" 지금 다시 연결하는 중이에요." if r.get("reconnecting") else ""))
+                if r.get("duration_ms") and r.get("bytes"):
+                    lines.append(f"시작부터 평균 비트레이트: 약 {r['bytes'] * 8 / r['duration_ms']:,.0f}kbps")
+                lines.append(f"방송으로 보내면서 빠진 프레임: {int(r.get('skipped') or 0):,}개 / {int(r.get('total') or 0):,}개" + pct_(r.get("skipped") or 0, r.get("total") or 0))
+            else:
+                lines.append("지금 방송 중이 아니에요.")
+            if r.get("render_total"):
+                lines.append(f"화면 그리면서 빠진 프레임: {int(r.get('render_skipped') or 0):,}개 / {int(r['render_total']):,}개" + pct_(r.get("render_skipped") or 0, r["render_total"]))
+            if r.get("fps") is not None:
+                lines.append(f"지금 FPS: {float(r['fps']):.0f}")
+            return Outcome(True, "\n".join(lines))
         if op == "mics":   # '마이크 꺼져 있어?': 음소거 여부만 봄 (GetInputMute)
             ms = r.get("mics") or []
             if not ms:

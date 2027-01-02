@@ -7,6 +7,8 @@
   GetRecordStatus, StartRecord, StopRecord, GetInputList, ToggleInputMute, SetInputMute, SaveReplayBuffer,
   GetSceneItemList·SetSceneItemEnabled (지금 장면의 소스 보이기·숨기기),
   GetInputVolume·SetInputVolume (inputVolumeDb -100~26, inputVolumeMul 0~20 — protocol.md. 여기서는 0 dB·100% 를 넘기지 않음)
+- 방송 상태 ('방송 끊겨?'): GetStreamStatus 의 outputReconnecting·outputDuration·outputBytes·outputSkippedFrames·outputTotalFrames,
+  GetStats 의 activeFps·renderSkippedFrames·renderTotalFrames (protocol.md 응답 칸). 읽기만 함
 - 비밀번호는 SecretStore("obs:password") 에만 둔다.
 웹소켓 라이브러리: websocket-client (Apache-2.0)
 """
@@ -140,6 +142,17 @@ class ObsControl(Part):
                 return {"streaming": bool(st.get("outputActive")), "stream_time": st.get("outputTimecode", ""),
                         "recording": bool(rc.get("outputActive")), "record_time": rc.get("outputTimecode", ""),
                         "scene": sc.get("currentProgramSceneName") or "", "scenes": scene_names(sc)}
+            if op == "health":   # '방송 끊겨?', '비트레이트 얼마': GetStreamStatus·GetStats 값만 읽음 (protocol.md 의 응답 칸 이름 그대로)
+                st = c.request("GetStreamStatus")
+                try:
+                    gs = c.request("GetStats")
+                except Exception:
+                    gs = {}
+                return {"streaming": bool(st.get("outputActive")), "reconnecting": bool(st.get("outputReconnecting")),
+                        "stream_time": st.get("outputTimecode", ""), "duration_ms": st.get("outputDuration") or 0,
+                        "bytes": st.get("outputBytes") or 0, "skipped": st.get("outputSkippedFrames") or 0,
+                        "total": st.get("outputTotalFrames") or 0, "fps": gs.get("activeFps"),
+                        "render_skipped": gs.get("renderSkippedFrames") or 0, "render_total": gs.get("renderTotalFrames") or 0}
             if op == "live":   # 방송·녹화 중인지만 (자주 물어볼 때 가볍게)
                 st = c.request("GetStreamStatus")
                 rc = c.request("GetRecordStatus")

@@ -2346,6 +2346,17 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
     if re.fullmatch(r"\s*윈도우\s*업데이트\s*(있어|있나|있는지|확인|확인해|확인해\s*줘|봐\s*줘|봐줘)\S*\s*\??\s*", t):
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0,   # '윈도우 업데이트 확인해' ('업데이트 확인'만이면 자비스 업데이트 안내 그대로)
                 "args": {"op": "settings_page", "page": "windowsupdate", "said": "Windows 업데이트"}}
+    if re.fullmatch(r"\s*(방송|스트리밍|라방)\s*(시작한\s*지|시작|켠\s*지|켜고)?\s*(몇\s*분|몇\s*시간|얼마나)\s*(됐어|됐지|지났어|지났지|째|했어)?\S*\s*\??\s*", t) and not re.search(r"했어", t):
+        return {"intent": "stream_report", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {}}   # '방송 시작 몇 분 됐어': '방송 몇 분 했어'와 같은 방송 시간 보기 (전에는 방송을 시작하려고 했음)
+    if re.fullmatch(r"\s*(obs\s*|OBS\s*)?(방송|스트리밍)?\s*(비트레이트|비트\s*레이트|kbps)\s*(가|는)?\s*(얼마|몇|어때|확인\S*)?\S*\s*\??\s*"
+                    r"|\s*(obs\s*|OBS\s*|방송\s*)?(프레임|fps|FPS)\s*(이|가)?\s*(떨어져|떨어지|드랍|드롭|빠져|빠지|끊겨|몇|얼마|어때)\S*\s*\??\s*"
+                    r"|\s*(방송|스트리밍|송출)\s*(이|가)?\s*(끊겨|끊기|버벅|렉|랙|상태\s*어때|괜찮아|잘\s*나가|잘\s*돼)\S*\s*\??\s*", t, re.I):
+        return {"intent": "obs", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "health"}}   # '방송 끊겨?', '비트레이트 얼마' (전에는 대화)
+    if re.fullmatch(r"\s*(obs|OBS)\s*(소리|오디오|마이크)\s*(확인\S*|어때|괜찮아)\s*\??\s*", t):
+        return {"intent": "obs", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "mics"}}   # 'obs 소리 확인' (전에는 대화)
+    if re.fullmatch(r"\s*(obs\s*|OBS\s*|방송\s*)?인코더\s*(뭐|뭐야|뭐\s*써|확인\S*|바꿔\S*)\s*\??\s*", t):
+        return {"intent": "notyet", "goal": t, "topic": topic_of(t), "feedback": 0,   # '인코더 뭐 써' (전에는 대화)
+                "args": {"say": "인코더는 OBS 설정 > 출력에서 볼 수 있어요. 자비스는 아직 인코더를 읽거나 바꾸지 못해요. '방송 끊겨?'라고 하시면 빠진 프레임 수는 알려 드려요."}}
     ar_ = re.fullmatch(r"\s*(크롬|엣지|웨일|디스코드|카톡|카카오톡|스팀|obs|OBS|메모장|계산기|그림판|탐색기|파일\s*탐색기|작업\s*관리자|vs\s*code|VS\s*Code|비주얼\s*스튜디오\s*코드|포토샵|프리미어|줌|팀즈|슬랙|노션|스포티파이|멜론|유튜브\s*뮤직)\s*(?:이|가|은|는)?\s*(?:지금\s*)?(?:켜져|열려|실행\s*중|실행되고|돌아가고|떠\s*)\s*(?:있어|있나|있니|있어요|있는\s*거야|있는지\s*봐\S*|이야|이니|인가|인지\s*봐\S*)?\s*[?？]?\s*", t, re.I)
     if ar_:   # '크롬 켜져 있어?', '스팀 켜져 있어': 실행 중인지 보기만 (전에는 스팀을 켜거나 디스코드 글을 읽었음)
         return {"intent": "system", "goal": t, "topic": topic_of(t), "feedback": 0, "args": {"op": "app_running", "target": re.sub(r"\s+", " ", ar_.group(1)).strip()}}
@@ -3789,6 +3800,11 @@ def rule_understand(text: str, _inner: bool = False) -> dict:
         return out
     if re.search(r"(시청자|시청\s*인원|동접)\s*(수|가|이)?\s*(최고\s*|최대\s*)?(몇\s*명|얼마|몇)|^\s*(지금|현재|방송에)?\s*몇\s*명\s*(이나|이|정도)?\s*(보고|시청|들어와|와\s*있)", t):
         out.update(intent="notyet", args={"say": "시청자 수 보기는 아직 만들지 않았어요 (치지직 공식 문서에서 값 이름을 확인하지 못했어요). 방송 화면에서 확인해 주세요."})
+        return out
+    tm_ = re.fullmatch(r"\s*(?:마크|마인크래프트)\s*(?:서버\s*)?(?:에서\s*)?(?:의\s*)?(시간|날씨)\s*(?:을|를|좀)?\s*(멈춰\S*|고정\S*|정지\S*|다시\s*흐르게\S*|흐르게\S*)(?:\s*(?:해|해\s*줘|줘))?\s*", t)
+    if tm_:   # '마크 시간 멈춰' (전에는 서버 상태만 봤음). 1.21.11 게임 규칙 minecraft:advance_time·advance_weather. 보내기 전에 물음
+        rule_ = "minecraft:advance_time" if tm_.group(1) == "시간" else "minecraft:advance_weather"
+        out.update(intent="minecraft", args={"op": "command", "cmd": f"gamerule {rule_} {'true' if '흐르' in tm_.group(2) else 'false'}"})
         return out
     gr_ = re.fullmatch(r"\s*(?:마크|마인크래프트)\s*(?:서버\s*)?(?:에서\s*)?(키프\s*인벤|킵\s*인벤|인벤\s*(?:세이브|유지)|keep\s*inventory|pvp|PVP|피브이피|몹\s*(?:스폰|생성)|낮밤|시간\s*흐름|날씨\s*바뀜|날씨\s*변화)\s*(?:을|를|좀)?\s*(켜|꺼|끄|켜\s*줘|꺼\s*줘|켜줘|꺼줘|고정\S*|멈춰\S*|풀어\S*|다시\s*\S+)\s*", t, re.I)
     if gr_:   # '마크 키프인벤 켜' (전에는 '마크 키프인벤' 앱을 열려 했음). 1.21.11 부터 바뀐 게임 규칙 이름 (minecraft:keep_inventory 등, Paper 26.x 대상). 보내기 전에 물음
